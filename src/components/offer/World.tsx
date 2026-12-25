@@ -13,9 +13,9 @@
  *
  * Inside, the page is /journey in all but how it was reached: the address says so, and Back returns to the hand.
  */
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ArchiveDocument } from '@/components/archive/ArchiveDocument';
 import { ArchiveLayerControls } from '@/components/archive/ArchiveLayerControls';
 import { enterJourney, startScore } from '@/components/experience/entry';
 import { Experience } from '@/components/experience/Experience';
@@ -24,6 +24,9 @@ import { isAvailable } from '@/content/media';
 import { backstage } from '@/experience/backstage';
 import { useExperience } from '@/store/experience';
 import { music } from '@/systems/audio/music';
+
+/** The chapter as a page, over the journey: fetched and set out when somebody asks to read it. */
+const ArchiveDocument = dynamic(() => import('@/components/archive/ArchiveDocument').then((m) => m.ArchiveDocument), { ssr: false });
 
 const PATH = '/journey';
 /** How long the intro's first strikes and its handwriting take (start.ts, art.ts), in ms. */
@@ -37,6 +40,12 @@ export default function World() {
     backstage.covered = true;
     return false;
   });
+
+  const reading = useExperience((s) => s.textVersionOpen || s.webgl === 'failed');
+  const [read, setRead] = useState(false);
+  useEffect(() => {
+    if (reading) setRead(true);
+  }, [reading]);
 
   const world = webgl === 'unsupported' || webgl === 'failed' ? 'none' : built && webgl === 'ok' ? 'ready' : 'building';
   useEffect(() => {
@@ -139,11 +148,11 @@ export default function World() {
       <main id="journey">
         <Experience threshold={false} />
       </main>
-      {/* The text version, as on /journey (app/journey/page.tsx); its pictures needn't be fetched before then. */}
+      {/* The text version, as on /journey (app/journey/page.tsx). */}
       {inside && (
         <div id="archive" className="archive-layer" data-lenis-prevent inert>
           <ArchiveLayerControls />
-          <ArchiveDocument headingLevel={2} />
+          {read && <ArchiveDocument headingLevel={2} />}
         </div>
       )}
     </div>

@@ -26,7 +26,7 @@
  * (content/dossiers.ts).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import { Photo } from '@/components/editorial/Photo';
 import { essenceOf } from '@/components/experience/Dossier';
 import { DOSSIERS, type DossierFlow } from '@/content/dossiers';
 import { EVENTS, type EventRecord } from '@/content/events';
@@ -180,7 +180,7 @@ function Record({ index }: { index: number }) {
             About
           </h3>
           {photo && <figure className="evx-photograph">
-            <Image src={photo.src} alt={photo.alt} width={1200} height={1200} sizes="(max-width: 640px) 94vw, (max-width: 1000px) 55vw, 33vw" quality={90} loading="lazy" />
+            <Photo src={photo.src} alt={photo.alt} shown={[[640, 94], [1000, 55], [0, 33]]} />
             {photo.caption && <figcaption>{photo.caption}</figcaption>}
           </figure>}
           <p className="evx-text evx-said">{record || e.description}</p>

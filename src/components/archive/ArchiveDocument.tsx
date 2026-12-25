@@ -2,7 +2,6 @@
  * One server-rendered chapter publication, shared by the printed route, Text
  * Version and no-WebGL fallback. Content stays in the existing content modules.
  */
-import Image from 'next/image';
 import { ALUMNI } from '@/content/alumni';
 import { CHAPTER } from '@/content/chapter';
 import { EVENTS } from '@/content/events';
@@ -12,6 +11,7 @@ import { NEWSLETTER } from '@/content/newsletter';
 import { PRODIGY_PROGRAMME } from '@/content/prodigy';
 import { FACULTY } from '@/content/team';
 import { CrewPeople } from '@/components/editorial/CrewPublication';
+import { PagePhoto } from '@/components/editorial/PagePhoto';
 import type { MediaAsset } from '@/content/media';
 
 const TOC = [
@@ -37,8 +37,7 @@ function EditorialRow({ title, image, text }: { title: string; image: MediaAsset
   return <section className="publication-row">
     <h3>{title}</h3>
     <figure>
-      <Image src={image.src} alt={image.alt} width={1200} height={1200}
-        sizes="(max-width: 640px) 94vw, (max-width: 1000px) 54vw, 33vw" quality={90} loading="lazy" />
+      <PagePhoto src={image.src} alt={image.alt} shown={[[640, 94], [1000, 54], [0, 32]]} />
     </figure>
     <p>{text}</p>
   </section>;
@@ -110,8 +109,7 @@ export function ArchiveDocument({ headingLevel = 1 }: { headingLevel?: 1 | 2 }) 
       <section id="gallery" className="chapter-section" aria-labelledby="gallery-h">
         <SectionHeading id="gallery-h" number="03 · In photographs" title="Gallery" />
         <div className="chapter-gallery">{GALLERY.map((item, i) => <figure key={item.media.id}>
-          <Image src={item.media.src} alt={item.media.alt} width={1200} height={900}
-            sizes="(max-width: 640px) 94vw, (max-width: 1000px) 47vw, 33vw" quality={90} loading="lazy" />
+          <PagePhoto src={item.media.src} alt={item.media.alt} shown={[[640, 94], [1000, 47], [0, 32]]} />
           <figcaption><span>{String(i + 1).padStart(2, '0')} · {item.media.caption ?? item.category}</span><span>{item.category}</span></figcaption>
         </figure>)}</div>
       </section>
@@ -120,8 +118,7 @@ export function ArchiveDocument({ headingLevel = 1 }: { headingLevel?: 1 | 2 }) 
         <SectionHeading id="team-h" number="04 · The chapter's people" title="Founder & faculty" />
         <div className="chapter-faculty">{FACULTY.map(faculty => <article key={faculty.id} className="publication-row faculty-row">
           <header><h3>{faculty.name}</h3><p className="publication-label">{faculty.role}</p></header>
-          <figure><Image src={faculty.photo.src} alt={faculty.name} width={faculty.photoSize[0]} height={faculty.photoSize[1]}
-            sizes="(max-width: 640px) 80vw, 30vw" quality={90} loading="lazy" /></figure>
+          <figure><PagePhoto src={faculty.photo.src} alt={faculty.name} shown={[[640, 94], [1000, 54], [0, 32]]} /></figure>
           {faculty.bio && <p>{faculty.bio}</p>}
         </article>)}</div>
         <CrewPeople prefix="archive-crew" />

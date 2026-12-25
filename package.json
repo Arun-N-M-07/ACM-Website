@@ -6,9 +6,10 @@
   "scripts": {
     "media:scan": "node scripts/scan-media.mjs",
     "campus:build": "node scripts/build-campus.mjs",
-    "predev": "node scripts/scan-media.mjs",
+    "photos": "node scripts/photos.mjs",
+    "predev": "node scripts/scan-media.mjs && node scripts/photos.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/scan-media.mjs",
+    "prebuild": "node scripts/scan-media.mjs && node scripts/photos.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"

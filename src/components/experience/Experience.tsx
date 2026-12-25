@@ -114,6 +114,7 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
     document.documentElement.dataset.fallback = webgl === 'unsupported' || webgl === 'failed' ? 'true' : 'false';
     const layer = document.getElementById('archive');
     if (layer) {
+      if (archiveOpen) layer.removeAttribute('data-unread');
       if (archiveOpen) layer.removeAttribute('inert');
       else layer.setAttribute('inert', '');
     }

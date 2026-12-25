@@ -19,6 +19,10 @@
 .publication :is(a,button,summary):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .publication button { font-family: inherit; color: inherit; font-weight: inherit; cursor: pointer; }
 .publication :is(p,h1,h2,h3,h4,a,dd) { overflow-wrap: anywhere; }
+/* A photograph's <picture> only chooses its file: the <img> in it is laid out as if it stood alone. Until it comes, its
+   sixteen pixels hold its place (Photo.tsx). */
+.publication picture, .evx-photograph picture { display: contents; }
+.photo { background: center / cover no-repeat; }
 .publication [id] { scroll-margin-top: 88px; }
 .publication-kicker { font-size: clamp(12px, .95vw, 16px); line-height: 1.35; letter-spacing: .025em; }
 .publication-label { font-size: clamp(16px, 1.35vw, 24px); line-height: 1.12; letter-spacing: -.025em; color: var(--muted); }
@@ -90,7 +94,7 @@
 .faculty-row h3 { font-size: clamp(36px, 4.5cqw, 86px); max-width: none; }
 .faculty-row header > p { margin-top: 16px; }
 .faculty-row figure { aspect-ratio: auto; }
-.faculty-row img { height: auto; max-height: 480px; object-fit: contain; object-position: top; }
+.faculty-row img { height: auto; max-height: 480px; object-fit: contain; object-position: top; background-size: contain; background-position: top; }
 .crew-people { margin-top: clamp(56px, 6vw, 104px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap: var(--gutter); }
 .crew-people-heading { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.6fr) minmax(0,.4fr); gap: var(--gutter); align-items: end; }
 .crew-people-heading h2, .crew-count { font-size: clamp(64px, 7cqw, 132px); line-height: .9; letter-spacing: -.055em; }
@@ -105,7 +109,7 @@
 .crew-role { font-size: 11px; text-align: right; color: var(--muted); }
 .crew-photo-wall { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; align-content: start; }
 .crew-photo-wall button { position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 3 / 4; overflow: hidden; border: 1px solid var(--rule); }
-.crew-photo-wall img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); transform: scale(1.8); }
+.crew-photo-wall img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
 .crew-photo-name { position: absolute; bottom: 10px; left: 10px; right: 10px; color: #e0dfda; font-size: 14px; line-height: 1.08; overflow-wrap: anywhere; opacity: 0; transition: opacity .2s ease; }
 .crew-people [data-person] { color: inherit; transition: opacity .2s ease, border-color .2s ease; }
 .crew-people[data-has-active='true'] [data-person]:not([data-active='true']) { opacity: .42; }

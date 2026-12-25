@@ -31,7 +31,7 @@ npm run typecheck  # TypeScript only
 npm run campus:build  # refresh public/data/campus.json from OpenStreetMap (needs internet)
 ```
 
-Node 20+ (tested with Node 22). `npm run dev` / `build` first run `scripts/scan-media.mjs`, which records which optional photos / GLB models exist in `public/` so missing ones degrade to typographic stand-ins instead of broken requests.
+Node 20+ (tested with Node 22). `npm run dev` / `build` first run `scripts/scan-media.mjs`, which records which optional photos / GLB models exist in `public/` so missing ones degrade to typographic stand-ins instead of broken requests, and `scripts/photos.mjs`, which cuts any new photograph into the sizes it is shown at (docs/ASSETS.md).
 
 ## Project structure
 

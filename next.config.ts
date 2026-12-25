@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // The photographs as they are sent (scripts/photos.mjs): the name changes with the photograph, so a browser that
+        // has one never needs to ask again.
+        source: '/photos/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
         // Large static media and (future) GLB models are content-addressed by name,
         // so let browsers cache them aggressively.
         source: '/:dir(models|media|brand|offer)/:path*',

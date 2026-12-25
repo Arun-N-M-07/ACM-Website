@@ -1533,6 +1533,13 @@ html[data-archive='open'] .archive-layer {
   visibility: visible;
   opacity: 1;
 }
+/* Until it is first opened, the journey pays nothing for it: it isn't laid out, and none of its photographs are fetched. */
+.archive-layer[data-unread] > .publication {
+  content-visibility: hidden;
+}
+.archive-layer[data-unread] .photo {
+  display: none;
+}
 html[data-fallback='true'] .archive-layer {
   position: relative;
   inset: auto;

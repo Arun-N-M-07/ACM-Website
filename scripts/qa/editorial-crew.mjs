@@ -7,6 +7,9 @@ import puppeteer from 'puppeteer-core';
 const [, , base = 'http://localhost:3350', out = '/tmp/acm-editorial-crew-qa'] = process.argv;
 mkdirSync(out, { recursive: true });
 const mapping = JSON.parse(readFileSync('src/content/generated/crew-portraits.json', 'utf8')).members;
+// (What each photograph is sent as: scripts/photos.mjs. The rest of that is scripts/qa/photos.mjs.)
+const cuts = JSON.parse(readFileSync('src/content/generated/photos.json', 'utf8'));
+const itself = p => assert.ok(new URL(p.file).pathname.startsWith(`/photos/${cuts[p.src].id}-`), `${p.src}: the file shown is cut from this photograph`);
 assert.equal(Object.keys(mapping).length, 15);
 assert.equal(readdirSync('acm photos').filter(f => /\.png$/i.test(f)).length, 15);
 const hash = p => createHash('sha256').update(readFileSync(p)).digest('hex');
@@ -86,7 +89,7 @@ try {
     }
     const document = await page.$eval('.chapter-publication', e => ({
       text:e.textContent.replace(/\s+/g,' ').trim(), links:[...e.querySelectorAll('a')].map(a=>a.getAttribute('href')),
-      gallery:[...e.querySelectorAll('.chapter-gallery img')].map(i=>new URL(i.currentSrc).searchParams.get('url')),
+      gallery:[...e.querySelectorAll('.chapter-gallery img')].map(i=>({src:i.dataset.photo,file:i.currentSrc})),
       programmes:e.querySelectorAll('.chapter-event').length,
       faculty:[...e.querySelectorAll('.chapter-faculty h3')].map(e=>e.textContent),
       faq:e.querySelectorAll('details').length, old:e.querySelectorAll('.archive-section,.archive-mast,.crew-publication').length,
@@ -99,7 +102,8 @@ try {
     }));
     assert.equal(document.old,0,'No old structure pasted into the new publication');
     assert.equal(document.programmes,9); assert.equal(document.faq,11);
-    assert.deepEqual(document.gallery, [1,2,3,4,5,6,7,8,10,11,12,13,14,15,16].map(n=>`/media/explore/gallery/${n}.jpg`));
+    assert.deepEqual(document.gallery.map(p=>p.src), [1,2,3,4,5,6,7,8,10,11,12,13,14,15,16].map(n=>`/media/explore/gallery/${n}.jpg`));
+    document.gallery.forEach(itself);
     assert.deepEqual(document.faculty,['Dr. Ranjani Parthasarathi','Dr. Bama Srinivasan','Dr. R Arockia Xavier Annie']);
     assert.equal(document.overflow,false);
     const order=['about','programmes','gallery','team','alumni','newsletter','faq','contact'];
@@ -114,7 +118,7 @@ try {
     }
     const data = await page.$eval('.crew-people', e => ({
       names:[...e.querySelectorAll('.crew-index button')].map(b=>b.firstElementChild.textContent),
-      photos:[...e.querySelectorAll('.crew-photo-wall img')].map(i=>({alt:i.alt,src:new URL(i.currentSrc).searchParams.get('url')})),
+      photos:[...e.querySelectorAll('.crew-photo-wall img')].map(i=>({alt:i.alt,src:i.dataset.photo,file:i.currentSrc})),
       titles:[...e.querySelectorAll('.crew-index h3')].map(h=>h.textContent),
       anchors:[...e.querySelectorAll('.crew-index section')].map(e=>e.id),
       columns:getComputedStyle(e.querySelector('.crew-photo-wall')).gridTemplateColumns.split(' ').length,
@@ -126,7 +130,8 @@ try {
     assert.equal(data.links,0); assert.equal(/2023\d{6}/.test(data.text),false);
     for(const photo of data.photos) {
       const expected=mapping[photo.alt];
-      assert.equal(decodeURIComponent(photo.src),`/media/crew/originals/${expected.source.file}${expected.revision ? `?v=${expected.revision}` : ''}`);
+      assert.equal(photo.src,`/media/crew/originals/${expected.source.file}`);
+      itself(photo);
     }
     if(w===1440) {
       for(const id of ['renuka-devi-a-c','suhasri-s','swayamprabha-narayanan','janis-miracline-a']) {
@@ -201,3 +206,4 @@ try {
   await browser.close(); writeFileSync(`${out}/results.json`,JSON.stringify({passed,errors,observations},null,2));
 }
 console.log(passed.join('\n'));
+process.exit(0);

@@ -16,6 +16,16 @@ Every photo slot mirrors a path on the current site's `assets/img/` folder. **Co
 
 Until a file exists, rooms show a typographic poster and the archive shows a captioned slot.
 
+### How they are sent
+
+Nobody is sent an original (some are 6000 pixels wide, 2 MB each). `scripts/photos.mjs` cuts every photograph beforehand into the sizes it is shown at — AVIF, with WebP for browsers that don't know it — in `public/photos/`, and writes the tables the pages read (`src/content/generated/photos.json`, `photos-tiny.json`). It runs by itself before `npm run dev` and `npm run build` and cuts only what has changed; `npm run photos` runs it alone. **Commit what it makes**: that way nothing is encoded while a visitor waits, on any host.
+
+- **To add or replace a photograph:** put the file in its folder under `public/media/` (keep the name to replace one), then run `npm run photos`. Any size will do.
+- Its file names carry a mark of the photograph, so browsers keep them for good and a replaced photograph is always fetched anew.
+- The crew's wall is cut close about each face (the faces found by `crew-portraits.mjs`), as it is shown.
+- `<PagePhoto>` (`components/editorial`) puts one on a page: it picks the size for the screen, holds its place, and asks for it only as it nears the screen.
+- `node scripts/qa/photos.mjs <url> <page,page…>` checks all of that in a browser.
+
 ## 1a. Crew portraits (the member cards)
 
 The member cards in THE CREW carry the chapter's own portraits, made from its photographs by `scripts/crew-portraits.mjs`:
