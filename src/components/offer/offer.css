@@ -54,6 +54,13 @@ html:has(.offer:not([data-state='gone'])) body {
   opacity: 0;
   transition: opacity 0.45s ease;
 }
+/* (The hand lit by a pill is the plain one everywhere but round it: only that much of it is drawn over.) */
+.offer[data-view='wide'] .offer-still:not([data-still='rest']) {
+  clip-path: inset(0 18% 0 31%);
+}
+.offer[data-view='tall'] .offer-still:not([data-still='rest']) {
+  clip-path: inset(11% 0 25% 13%);
+}
 /* As the figure stops, the picture comes to rest at the size that leaves the words their room. */
 .offer[data-near] .offer-film {
   transform: var(--rest);
@@ -207,17 +214,29 @@ html:has(.offer:not([data-state='gone'])) body {
   60%, 84% { opacity: 0.95; }
   85.5% { opacity: 0.74; }
 }
-/* As the strike that stands changes, the old one goes out and the new one catches. */
+/* As the strike that stands changes, the old one goes out and the new one catches. (Out, it is not only clear but gone, or
+   the graphics chip would put all three together for every dip of the light.) */
 .offer-charge .arc {
   opacity: var(--others);
-  transition: opacity 0.12s linear;
-  will-change: opacity;
+  visibility: hidden;
+  transition:
+    opacity 0.12s linear,
+    visibility 0s linear 0.12s;
 }
 .offer-charge[data-strike='0'] .arc[data-n='0'],
 .offer-charge[data-strike='1'] .arc[data-n='1'],
 .offer-charge[data-strike='2'] .arc[data-n='2'] {
   opacity: var(--stands);
   animation: offer-strike 0.55s linear;
+}
+.offer-charge[data-strike='0'] .arc[data-n='0'],
+.offer-charge[data-strike='1'] .arc[data-n='1'],
+.offer-charge[data-strike='2'] .arc[data-n='2'],
+.offer[data-lit='red'] .offer-charge[data-pill='red'] .arc,
+.offer[data-lit='blue'] .offer-charge[data-pill='blue'] .arc {
+  visibility: visible;
+  transition: opacity 0.12s linear;
+  will-change: opacity;
 }
 @keyframes offer-strike {
   0%, 16%, 38%, 66% { opacity: 1; }

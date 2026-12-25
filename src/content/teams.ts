@@ -38,7 +38,5 @@ export const TEAM_DOMAINS: readonly TeamDomain[] = [
 
 export const DOMAIN_COUNT = TEAM_DOMAINS.length;
 
-export const domainBySlug = (slug: string) => TEAM_DOMAINS.find((d) => d.slug === slug);
-
 /** "01 / 07" */
 export const domainIndexLabel = (i: number) => `${String(i + 1).padStart(2, '0')} / ${String(DOMAIN_COUNT).padStart(2, '0')}`;

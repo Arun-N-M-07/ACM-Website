@@ -10,14 +10,6 @@ const DONE = 'done';
 /** The front door asked for by name (from the pages): it is shown, whoever asks. */
 export const FRONT_DOOR = '/?choose';
 
-export function journeyDone(): boolean {
-  try {
-    return localStorage.getItem(KEY) === DONE;
-  } catch {
-    return false;
-  }
-}
-
 /** Remembers it. False where nothing can be kept. */
 export function rememberJourney(): boolean {
   try {

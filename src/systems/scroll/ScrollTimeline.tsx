@@ -19,6 +19,8 @@ import { eventsState } from '@/scenes/events/state';
 
 let lenis: Lenis | null = null;
 let trigger: ScrollTrigger | null = null;
+/** ScrollTrigger has been put down (its own loop with it), and is to be taken up again. */
+let resting = false;
 /** Where the page is being scrolled to (scrollToProgress): until it is there, is sent somewhere else, or the visitor takes the scroll. */
 let heading: { p: number; duration: number; from: number; opts: TravelOptions } | null = null;
 export const headingTo = () => heading?.p ?? null;
@@ -158,6 +160,7 @@ export function ScrollTimeline() {
   const track = useRef<HTMLDivElement>(null);
   const reducedMotion = useExperience((s) => s.reducedMotion);
   const phase = useExperience((s) => s.phase);
+  const asleep = useExperience((s) => s.asleep);
   const overlay = useExperience((s) => s.menuOpen || !!s.dossier || s.textVersionOpen);
   const teamsLock = useTeams((s) => LOCKING.includes(s.state));
 
@@ -166,7 +169,12 @@ export function ScrollTimeline() {
   }, []);
 
   useEffect(() => {
+    // Behind the front door, ready and waiting to be wanted, the journey has nothing to scroll: neither this loop nor the
+    // library's own runs until it is.
+    if (asleep) return;
     gsap.registerPlugin(ScrollTrigger);
+    if (resting) ScrollTrigger.enable();
+    resting = false;
     const instance = reducedMotion
       ? null
       : new Lenis({
@@ -257,8 +265,10 @@ export function ScrollTimeline() {
       }
       lenis = null;
       heading = null;
+      ScrollTrigger.disable(false);
+      resting = true;
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, asleep]);
 
   // Scrolling only drives the journey in cinematic mode.
   useEffect(() => {
@@ -266,7 +276,7 @@ export function ScrollTimeline() {
     document.documentElement.classList.toggle('scroll-locked', locked);
     if (locked) lenis?.stop();
     else lenis?.start();
-  }, [phase, overlay, teamsLock, reducedMotion]);
+  }, [phase, overlay, teamsLock, reducedMotion, asleep]);
 
   return <div ref={track} className="scroll-track" style={{ ['--track' as string]: SCROLL_LENGTH_VH }} aria-hidden="true" />;
 }

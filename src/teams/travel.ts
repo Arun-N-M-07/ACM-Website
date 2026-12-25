@@ -283,5 +283,3 @@ export function placeOutside() {
   teamsFrame.arrival = 0;
   teams().set({ state: 'outside', selected: null });
 }
-
-export const travelBusy = () => tl !== null;

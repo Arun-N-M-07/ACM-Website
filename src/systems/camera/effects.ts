@@ -25,4 +25,6 @@ export const fx = {
    */
   mosaic: 0,
   mosaicSide: 0,
+  /** An event's record covers all of the world for now: it isn't drawn, and the grain over it rests. */
+  under: false,
 };

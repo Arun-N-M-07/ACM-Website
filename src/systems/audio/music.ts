@@ -52,7 +52,9 @@ class MusicPlayer {
     if (this.el) return;
     const el = new Audio(MUSIC.src);
     el.loop = true;
-    el.preload = 'auto';
+    // (What it is, not the whole of it: the browser took five megabytes ahead, half as much again as all the rest of the
+    // journey, for visitors who then came in without sound. Played, it is fetched as it goes.)
+    el.preload = 'metadata';
     el.crossOrigin = 'anonymous';
     el.volume = 1;
     el.addEventListener('error', this.onMediaError);
@@ -91,25 +93,15 @@ class MusicPlayer {
     }
   }
 
-  /** Start fetching the file while the world loads (no sound, no gesture needed). */
+  /** Have the file looked up while the world loads (no sound, no gesture needed), so that a press finds its place in it at once. */
   preload() {
     this.build();
     this.el?.load();
   }
 
-  /** Enough of the file is buffered to start without a stall. */
+  /** The file has been found, and can be started at any point of it. */
   get ready() {
-    return !!this.el && this.el.readyState >= 3;
-  }
-
-  /**
-   * The browser is holding the file until a gesture — not enough of it buffered to play, and nothing
-   * more being fetched (iOS loads no media data before one; a data saver may stop at the metadata).
-   * It plays, from within the Enter, all the same.
-   */
-  get held() {
-    const el = this.el;
-    return !!el && el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && el.networkState !== HTMLMediaElement.NETWORK_LOADING;
+    return !!this.el && this.el.readyState >= 1;
   }
 
   /** The file can't be played (missing, or refused). */

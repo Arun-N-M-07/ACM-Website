@@ -20,32 +20,6 @@ function noise(ctx: CanvasRenderingContext2D, w: number, h: number, amount: numb
   ctx.putImageData(img, 0, 0);
 }
 
-/** CEG red brick in English bond with lime mortar. One tile = 1.2m × 1.2m. */
-export function brickTexture(scale = 1): { texture: Texture; tile: number } {
-  const size = Math.round(512 * scale);
-  const { canvas, ctx } = makeCanvas(size, size);
-  const r = rng(1794);
-  ctx.fillStyle = '#cdb89c';
-  ctx.fillRect(0, 0, size, size);
-  const rows = 16;
-  const bh = size / rows;
-  for (let row = 0; row < rows; row++) {
-    const header = row % 2 === 1;
-    const bw = header ? size / 16 : size / 8;
-    const offset = header ? bw / 2 : 0;
-    for (let x = -offset; x < size; x += bw) {
-      const hue = 8 + r() * 8;
-      const sat = 48 + r() * 14;
-      const lig = 30 + r() * 9;
-      ctx.fillStyle = `hsl(${hue} ${sat}% ${lig}%)`;
-      ctx.fillRect(x + 1.2 * scale, row * bh + 1.2 * scale, bw - 2.4 * scale, bh - 2.4 * scale);
-    }
-  }
-  noise(ctx, size, size, 16, 3);
-  const texture = toTexture(canvas, { repeat: true });
-  return { texture, tile: 1.2 };
-}
-
 /**
  * CEG red: painted lime plaster with soft mottling and faint rain streaks.
  * One tile = 4 m. Colour sampled from photographs of the building in daylight.

@@ -2,17 +2,6 @@
    Restrained on purpose: mono labels, one display face, hairlines. The world
    is the interface; these are its captions. */
 
-.sr-only {
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
 
 /* Inside the world, the domain index replaces the chapter rail (and the Events' interface is out of the way). */
 html[data-teams='inside'] .rail,
@@ -531,82 +520,13 @@ html[data-teams-hover='true'] body {
   color: var(--bone-2);
   white-space: nowrap;
 }
-.domain-panel {
-  position: fixed;
-  left: var(--gutter);
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
-  width: min(780px, 76vw);
-  max-height: calc(100svh - 160px);
-  overflow-y: auto;
-  font-size: 11px;
-  line-height: 1.55;
-  letter-spacing: 0.06em;
-  color: var(--bone);
-  pointer-events: none;
-}
-.domain-detail[data-open='true'] .domain-panel {
-  pointer-events: auto;
-}
-.domain-title {
-  margin: 0 0 12px;
-  font: var(--w-title) clamp(28px, 4.3vw, 68px)/1.05 var(--sans);
-  letter-spacing: var(--t-title);
-  outline: none;
-}
-.domain-meta {
-  margin: 0 0 12px;
-  color: #8fb3e8;
-}
-.domain-members,
-.domain-placeholders {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-}
-.domain-members li {
-  color: var(--bone);
-  font-size: clamp(15px, 1.5vw, 22px);
-}
 
 html[data-teams='inside'] .fx-grain { opacity: 0; }
-.domain-placeholders li {
-  color: var(--bone-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-}
-.domain-step {
-  margin: 0 0 6px;
-  color: var(--bone-dim);
-}
-.domain-step button,
-.domain-close {
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: var(--bone);
-  padding: 4px 0;
-}
-.domain-step button:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-.domain-step button:not(:disabled):hover,
-.domain-close:hover {
-  color: #cbbfff;
-}
 
 /* ── Archive: names without portraits ───────────────────────────────────── */
 .archive .people.names {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 6px 28px;
-}
-.archive .domain-no {
-  font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 0.7em;
-  color: var(--paper-dim);
-  margin-right: 6px;
 }
 
 /* ── Small screens ──────────────────────────────────────────────────────── */
@@ -637,12 +557,6 @@ html[data-teams='inside'] .fx-grain { opacity: 0; }
   }
   .teams-nav li[data-current='true'] .num {
     border-bottom: 1px solid var(--bone);
-  }
-  .domain-panel {
-    left: var(--gutter);
-    right: var(--gutter);
-    width: auto;
-    font-size: 11px;
   }
   .domain-scroll {
     /* (Below the bar's controls, not against them.) */

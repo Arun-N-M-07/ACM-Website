@@ -62,17 +62,18 @@ export function Legacy() {
   </div>;
 }
 
-export function GalleryPhotographs() {
+/** `first`: they are what the page opens on (rather than a long way down it). */
+export function GalleryPhotographs({ first = false }: { first?: boolean }) {
   return <div className="chapter-gallery">{GALLERY.map((item, i) => <figure key={item.media.id} data-category={item.category}>
-    <PagePhoto src={item.media.src} alt={item.media.alt} shown={[[640, 94], [1000, 47], [0, 32]]} />
+    <PagePhoto src={item.media.src} alt={item.media.alt} shown={[[640, 94], [1000, 47], [0, 32]]} first={first && i === 0} />
     <figcaption><span>{pad2(i + 1)}{item.media.caption ? ` · ${item.media.caption}` : ''}</span><span>{item.category}</span></figcaption>
   </figure>)}</div>;
 }
 
-export function Faculty() {
-  return <div className="chapter-faculty">{FACULTY.map((faculty) => <article key={faculty.id} className="publication-row faculty-row">
+export function Faculty({ first = false }: { first?: boolean }) {
+  return <div className="chapter-faculty">{FACULTY.map((faculty, i) => <article key={faculty.id} className="publication-row faculty-row">
     <header><h3>{faculty.name}</h3><p className="publication-label">{faculty.role}</p></header>
-    <figure><PagePhoto src={faculty.photo.src} alt={faculty.name} shown={[[640, 94], [1000, 54], [0, 32]]} /></figure>
+    <figure><PagePhoto src={faculty.photo.src} alt={faculty.name} shown={[[640, 94], [1000, 54], [0, 32]]} first={first && i === 0} /></figure>
     {faculty.bio && <p>{faculty.bio}</p>}
   </article>)}</div>;
 }

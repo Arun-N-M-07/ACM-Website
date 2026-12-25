@@ -452,6 +452,3 @@ export function updateEvents(dt: number, shot: CameraPose, apply: boolean, reduc
   shot.y += lean.y * w * 0.22;
   shot.yaw -= lean.x * w * 0.014;
 }
-
-/** How far through the portal segment the matrix's opening sits (for the camera's keys: shots.ts). */
-export const SPLIT_AT = PORTAL_SPLIT;

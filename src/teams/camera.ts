@@ -55,7 +55,6 @@ export function shotToPose(s: Shot, out: CameraPose) {
 }
 
 const frac = (x: number) => x - Math.floor(x);
-const _a = new Vector3();
 const _b = new Vector3();
 
 /**
@@ -216,16 +215,6 @@ export const FOCUS_PUSH = 0.55;
 export const BEYOND_EYE = 0.9;
 /** The lens once through the card. */
 export const beyondFov = (comp: Composition) => (comp.portrait ? 64 : 52);
-
-/** Settled just through the card, looking on towards the spine. */
-export function focusShot(k: number, comp: Composition, out: Shot) {
-  const a = cardAngle(k);
-  cardCenter(k, comp, out.pos, FOCUS_PUSH - BEYOND_EYE);
-  out.target.set(out.pos.x - Math.sin(a) * 4, out.pos.y, out.pos.z - Math.cos(a) * 4);
-  out.fov = beyondFov(comp);
-  out.roll = 0;
-  return out;
-}
 
 /** Where each key falls on the focus scalar (key 2 moves with the distances: see entryShot). */
 const ENTRY_U = [0, 0.14, 0.5, 0.8, 1];

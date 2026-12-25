@@ -47,9 +47,6 @@ export const UNDERGROUND = {
   corridor: { halfWidth: 3.4, height: 6.2 },
 } as const;
 
-/** Positions in the facility hall authored relative to the well at z = 18. */
-export const hallZ = (z: number) => z + (WELL_Z - 18);
-
 export const FLOOR_Y = UNDERGROUND.floorY;
 export const EYE_Y = FLOOR_Y + EYE_HEIGHT;
 

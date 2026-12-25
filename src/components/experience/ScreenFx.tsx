@@ -14,6 +14,7 @@
  * thinner there, so the world goes into it unevenly, as into weather.
  */
 import { useEffect, useRef } from 'react';
+import { useExperience } from '@/store/experience';
 import { fx } from '@/systems/camera/effects';
 import { useProgressFrame } from './useProgressFrame';
 
@@ -24,33 +25,45 @@ function cloudTexture(seed: number) {
   c.width = c.height = N;
   const g = c.getContext('2d');
   if (!g) return '';
-  const hash = (x: number, y: number, s: number) => {
-    const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
-    return v - Math.floor(v);
-  };
-  const noise = (x: number, y: number, period: number, s: number) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    const xf = x - xi;
-    const yf = y - yi;
-    const u = xf * xf * (3 - 2 * xf);
-    const v = yf * yf * (3 - 2 * yf);
-    const at = (i: number, j: number) => hash(((i % period) + period) % period, ((j % period) + period) % period, s);
-    const a = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * u;
-    const b = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * u;
-    return a + (b - a) * v;
-  };
-  const img = g.createImageData(N, N);
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      let f = 0;
-      let amp = 0.55;
-      for (let o = 0, period = 4; o < 5; o++, period *= 2, amp *= 0.5) f += amp * noise((x / N) * period, (y / N) * period, period, seed + o);
-      const d = Math.min(1, Math.max(0, (f - 0.32) / 0.5));
-      const i = (y * N + x) * 4;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
-      img.data[i + 3] = Math.round(255 * d * d * (3 - 2 * d));
+  // Five octaves of value noise that repeats at the edges, each over a lattice of its own: the lattice, and the easing between
+  // its points, are worked out once, not again for every pixel.
+  const sum = new Float64Array(N * N);
+  for (let o = 0, period = 4, amp = 0.55; o < 5; o++, period *= 2, amp *= 0.5) {
+    const lattice = new Float64Array(period * period);
+    for (let j = 0; j < period; j++)
+      for (let i = 0; i < period; i++) {
+        const v = Math.sin(i * 127.1 + j * 311.7 + (seed + o) * 74.7) * 43758.5453;
+        lattice[j * period + i] = v - Math.floor(v);
+      }
+    const step = N / period;
+    const ease = new Float64Array(step);
+    for (let k = 0; k < step; k++) {
+      const t = (k / N) * period;
+      ease[k] = t * t * (3 - 2 * t);
     }
+    for (let y = 0; y < N; y++) {
+      const row = Math.floor(y / step);
+      const v = ease[y % step];
+      const top = row * period;
+      const bottom = ((row + 1) % period) * period;
+      for (let x = 0; x < N; x++) {
+        const xi = Math.floor(x / step);
+        const xn = (xi + 1) % period;
+        const u = ease[x % step];
+        const p = lattice[top + xi];
+        const q = lattice[bottom + xi];
+        const a = p + (lattice[top + xn] - p) * u;
+        const b = q + (lattice[bottom + xn] - q) * u;
+        sum[y * N + x] += amp * (a + (b - a) * v);
+      }
+    }
+  }
+  const img = g.createImageData(N, N);
+  for (let i = 0; i < sum.length; i++) {
+    const d = Math.min(1, Math.max(0, (sum[i] - 0.32) / 0.5));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
+    img.data[i * 4 + 3] = Math.round(255 * d * d * (3 - 2 * d));
+  }
   g.putImageData(img, 0, 0);
   return c.toDataURL('image/png');
 }
@@ -63,12 +76,18 @@ export function ScreenFx() {
   const mistBase = useRef<HTMLDivElement>(null);
   const mistA = useRef<HTMLDivElement>(null);
   const mistB = useRef<HTMLDivElement>(null);
-  const last = useRef({ blur: -1, mist: -1, vignette: '', fade: '', flash: '' });
+  const last = useRef({ blur: -1, mist: -1, vignette: '', fade: '', flash: '', under: false });
+  const grain = useRef<HTMLDivElement>(null);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
+  const covered = useExperience((s) => s.menuOpen || s.textVersionOpen);
 
   useEffect(() => {
-    if (mistA.current) mistA.current.style.backgroundImage = `url(${cloudTexture(3)})`;
-    if (mistB.current) mistB.current.style.backgroundImage = `url(${cloudTexture(11)})`;
+    // (Each in a moment of its own: it is some time before there is any mist.)
+    const later = [
+      window.setTimeout(() => { if (mistA.current) mistA.current.style.backgroundImage = `url(${cloudTexture(3)})`; }, 60),
+      window.setTimeout(() => { if (mistB.current) mistB.current.style.backgroundImage = `url(${cloudTexture(11)})`; }, 160),
+    ];
+    return () => later.forEach((id) => window.clearTimeout(id));
   }, []);
 
   useProgressFrame(() => {
@@ -96,6 +115,11 @@ export function ScreenFx() {
     if (flash.current && fl !== was.flash) {
       flash.current.style.opacity = fl;
       was.flash = fl;
+    }
+    // (The grain is a sheet the size of the screen, blended over the world: it stands still while something covers both.)
+    if (grain.current && fx.under !== was.under) {
+      grain.current.style.animationPlayState = fx.under ? 'paused' : '';
+      was.under = fx.under;
     }
     // The mist: the clouds come first, unevenly; the even body of the mist closes behind them.
     const m = Math.round(fx.mist * 1000) / 1000;
@@ -133,7 +157,7 @@ export function ScreenFx() {
         <div className="fx-mist-cloud fx-mist-cloud-b" ref={mistB} />
       </div>
       <div className="fx-vignette" ref={vignette} aria-hidden="true" />
-      <div className="fx-grain" aria-hidden="true" />
+      <div className="fx-grain" ref={grain} data-still={covered || undefined} aria-hidden="true" />
       <div className="fx-fade" ref={fade} aria-hidden="true" />
       <div className="fx-flash" ref={flash} aria-hidden="true" />
     </>

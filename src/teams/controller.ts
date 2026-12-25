@@ -21,7 +21,6 @@ import { stage } from '@/systems/anchors/anchors';
 import { fx } from '@/systems/camera/effects';
 import { progress } from '@/systems/scroll/progress';
 import {
-  blendShots,
   copyShot,
   entryShot,
   letterClearance,
@@ -32,9 +31,8 @@ import {
   travelInPose,
   travelOutPose,
   tunnelFor,
-  type Shot,
 } from './camera';
-import { C_ENTRY, O, cardAngle, cardCenter, carouselAt, composition, nearestCard, type Composition } from './layout';
+import { C_ENTRY, cardAngle, cardCenter, carouselAt, composition, nearestCard, type Composition } from './layout';
 import { FOCUS_PUSH } from './camera';
 import { updatePointerField } from './pointer';
 import { teams, teamsFrame } from './state';
@@ -239,7 +237,6 @@ const travelFrom = emptyPose();
 const exitFrom = makeShot();
 const lastShot = makeShot();
 const A = makeShot();
-const F = makeShot();
 const OUT = makeShot();
 const _right = new Vector3();
 const _up = new Vector3(0, 1, 0);

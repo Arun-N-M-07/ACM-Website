@@ -16,7 +16,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
-import { QUALITY } from '@/config/quality';
 import { useExperience } from '@/store/experience';
 import { useDisposable } from '@/systems/performance/useDisposable';
 import { world } from '@/scenes/shared/blend';

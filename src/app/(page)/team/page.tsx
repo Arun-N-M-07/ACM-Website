@@ -15,7 +15,7 @@ export default function TeamPage() {
         <a href="#crew">The Crew</a>
       </nav>
       <h2 id="faculty" className="page-subhead">Founder &amp; faculty</h2>
-      <Faculty />
+      <Faculty first />
       <div id="crew"><Crew prefix="crew" /></div>
     </PageFrame>
   );

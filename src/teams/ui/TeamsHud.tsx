@@ -21,7 +21,7 @@
  * card in view changes.
  */
 import { useEffect, useRef, useState } from 'react';
-import { DOMAIN_COUNT, TEAM_DOMAINS } from '@/content/teams';
+import { TEAM_DOMAINS } from '@/content/teams';
 import { useExperience } from '@/store/experience';
 import { scrollToProgress } from '@/systems/scroll/ScrollTimeline';
 import { smooth, useProgressFrame } from '@/components/experience/useProgressFrame';

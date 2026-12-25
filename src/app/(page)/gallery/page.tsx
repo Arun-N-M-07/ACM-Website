@@ -20,7 +20,7 @@ export default function GalleryPage() {
           </label>
         ))}
       </fieldset>
-      <GalleryPhotographs />
+      <GalleryPhotographs first />
     </PageFrame>
   );
 }

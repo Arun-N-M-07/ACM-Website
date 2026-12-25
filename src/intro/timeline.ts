@@ -143,8 +143,6 @@ export const T = {
 /** The track's first beat (the mist before the film — the film itself begins at T.prologue) and its last. */
 export const INTRO_START = T.mist;
 export const INTRO_END = T.end;
-export const INTRO_SPAN = INTRO_END - INTRO_START;
-
 /** Preserve the previous early-only 18% reduction within the opening's authored cadence. */
 const EARLY_SCROLL_SCALE = 0.82;
 /** About a third less scroll from the film's first frame through shaft entry than it was authored at, not a playback-rate change. */

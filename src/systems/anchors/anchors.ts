@@ -53,7 +53,7 @@ export function emitProjected() {
 
 /**
  * The canvas's size on screen (CSS px; its top-left is the viewport's). On a phone it is the large
- * viewport, taller than the window while the browser's bars show (globals.css, .stage), so a point
+ * viewport, taller than the window while the browser's bars show (journey.css, .stage), so a point
  * on screen is placed in the picture with this, not the window's size. (Set by AnchorProjector.)
  */
 export const stage = { w: 0, h: 0 };

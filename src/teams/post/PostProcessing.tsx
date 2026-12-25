@@ -38,6 +38,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { PORTAL_DWELL, segmentProgress } from '@/config/timeline';
 import { onStage, onView, passesOf } from '@/experience/backstage';
+import { eventsFrame } from '@/scenes/events/state';
 import { LENS_IDLE_RELEASE, type Lens, lenses } from '@/experience/lens';
 import { MosaicStage } from '@/experience/mosaic';
 import { fx } from '@/systems/camera/effects';
@@ -299,7 +300,9 @@ export function PostProcessing() {
   css.current = { width, height };
   useEffect(() => onStage({ roots: () => [], draw: () => mosaic.draw(renderer, 0.5, 0, css.current.width, css.current.height) }), [mosaic, renderer]);
   useFrame(({ gl, scene, camera, size }, dt) => {
-    if (!onView()) return;
+    // (An event's record is a sheet the size of the screen and more: under it only this, the drawing, stops.)
+    fx.under = eventsFrame.view.unfold >= 1 && !teamsFrame.inside;
+    if (!onView() || fx.under) return;
     const st = teams().state;
     const nearPortal = progress.value > 0 && segmentProgress(progress.value, 'portal') > PORTAL_DWELL * 0.5 && progress.value <= 1;
     // (…and in the whole mist before the film, where the loop comes round into this world from the

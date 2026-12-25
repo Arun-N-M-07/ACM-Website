@@ -2,9 +2,10 @@
 /**
  * The threshold. While the world is built behind it, a mark and a count — no
  * headline, no map, nothing that explains what is on the other side. When
- * everything the opening needs is ready (the world, its compiled shaders, the
- * score buffered), one word: Enter. Entering is the user gesture browsers
- * need for sound — the score is started right there, inside the click — and
+ * everything the opening needs is ready (the world, its compiled shaders),
+ * one word: Enter. Entering is the user gesture browsers need for sound —
+ * the score is started right there, inside the click, and fetched as it plays:
+ * nobody waits for it, or downloads it who comes in without sound — and
  * it hands the page's scroll to the visitor: the journey (the opening first)
  * moves only as they scroll.
  *
@@ -24,9 +25,6 @@ import { music } from '@/systems/audio/music';
 import { CHAPTER } from '@/content/chapter';
 import { enterJourney, startScore } from './entry';
 
-/** How long Enter may wait for the score to buffer before the film starts without waiting. */
-const SCORE_WAIT_MS = 9000;
-
 export function LoadingScreen() {
   const phase = useExperience((s) => s.phase);
   const loadProgress = useExperience((s) => s.loadProgress);
@@ -34,7 +32,6 @@ export function LoadingScreen() {
   const [gone, setGone] = useState(false);
   const [slow, setSlow] = useState(false);
   const hasTrack = isAvailable(MUSIC.src);
-  const [scoreReady, setScoreReady] = useState(!hasTrack);
   const enterRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -42,23 +39,11 @@ export function LoadingScreen() {
     return () => window.clearTimeout(t);
   }, []);
 
-  // Buffer the score while the world builds, so the film never starts on a stall. (Where the browser
-  // won't fetch it before a gesture — iOS — there is nothing to wait for once the world is ready.)
   useEffect(() => {
-    if (!hasTrack) return;
-    music.preload();
-    const t0 = performance.now();
-    const id = window.setInterval(() => {
-      const held = music.held && useExperience.getState().phase === 'ready';
-      if (music.ready || music.failed || held || performance.now() - t0 > SCORE_WAIT_MS) {
-        setScoreReady(true);
-        window.clearInterval(id);
-      }
-    }, 200);
-    return () => window.clearInterval(id);
+    if (hasTrack) music.preload();
   }, [hasTrack]);
 
-  const ready = phase === 'ready' && scoreReady;
+  const ready = phase === 'ready';
 
   useEffect(() => {
     if (ready) enterRef.current?.focus({ preventScroll: true });

@@ -98,10 +98,13 @@ export default function World() {
       if (music.wantsSound && !music.running) startScore();
     };
     let heard = 0;
+    let begin = 0;
     const press = () => {
       useExperience.getState().set({ asleep: false });
       if (!isAvailable(MUSIC.src)) return;
-      startScore();
+      // (A moment after it, so that the screen answers first: setting up the sound holds the page a tenth of a second on
+      // a phone. It is still the press's to start: browsers allow a second.)
+      begin = window.setTimeout(startScore, 40);
       heard = window.setTimeout(() => {
         if (!music.running) gestures.forEach((g) => window.addEventListener(g, again, true));
       }, 2500);
@@ -131,6 +134,7 @@ export default function World() {
     offer.addEventListener('entered', show);
     return () => {
       window.clearTimeout(heard);
+      window.clearTimeout(begin);
       gestures.forEach((g) => window.removeEventListener(g, again, true));
       offer.removeEventListener('enter', press);
       offer.removeEventListener('entered', show);

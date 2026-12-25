@@ -7,7 +7,6 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { type BufferGeometry, CylinderGeometry } from 'three';
 import { merge, metricBox, place } from '@/systems/geometry/build';
-import { text } from '@/systems/textures/typeset';
 import { useKit } from '../underground/kit';
 import { CanvasPanel, type DrawFn } from './CanvasPanel';
 
@@ -139,52 +138,5 @@ export function Laptop({ position, rotation, draw, drawKey, animate }: Placed & 
         </group>
       ) : null}
     </group>
-  );
-}
-
-export function Plinth({ w = 1.2, h = 0.9, d = 1.2, position, rotation, children }: Placed & { w?: number; h?: number; d?: number; children?: ReactNode }) {
-  const kit = useKit();
-  const geo = useCachedGeometry(`plinth-${w}-${h}-${d}`, () => place(metricBox(w, h, d), { position: [0, h / 2, 0] }));
-  return (
-    <group position={position} rotation={rotation}>
-      <mesh geometry={geo} material={kit.concrete} />
-      <group position={[0, h, 0]}>{children}</group>
-    </group>
-  );
-}
-
-/** A small typeset label (engraved plate / sign). */
-export function Label({
-  value,
-  sub,
-  width = 1.2,
-  height = 0.3,
-  position,
-  rotation,
-  color = '#efe9df',
-  background,
-  align = 'left',
-}: Placed & { value: string; sub?: string; width?: number; height?: number; color?: string; background?: string; align?: 'left' | 'center' }) {
-  return (
-    <CanvasPanel
-      width={width}
-      height={height}
-      pxPerMeter={360}
-      position={position}
-      rotation={rotation}
-      shading="glow"
-      glowStrength={0.85}
-      transparent={!background}
-      drawKey={`${value}|${sub}|${color}|${background}`}
-      draw={(ctx, w, h) => {
-        if (background) {
-          ctx.fillStyle = background;
-          ctx.fillRect(0, 0, w, h);
-        }
-        const x = align === 'center' ? w / 2 : h * 0.18;
-        text(ctx, value, x, sub ? h * 0.5 : h * 0.66, { family: 'mono', size: h * (sub ? 0.3 : 0.42), color, tracking: 0.14, align });
-        if (sub) text(ctx, sub, x, h * 0.84, { family: 'mono', size: h * 0.2, color: 'rgba(239,233,223,0.55)', tracking: 0.14, align });
-      }}
-    />
   );
 }

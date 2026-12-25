@@ -158,15 +158,36 @@ function Resolution({ q }: { q: QualitySettings }) {
   );
 }
 
-/** Stops the frame loop while the world is asleep (store: asleep), and starts it again. */
-function Sleep() {
+/** How long what opens over the world takes to cover it (ms). */
+const COVERING = 700;
+/** Up to this wide, a dossier is the whole screen (journey.css). */
+const DOSSIER_FILLS = 980;
+
+/**
+ * Stops the frame loop while nobody can see the world, and starts it again: asleep behind the front
+ * door (store: asleep), or under what covers all of it — Explore, the text version, a dossier on a
+ * small screen — once that is all the way up. Uncovered, or another size, it is drawn at once.
+ */
+function Rest() {
+  const width = useThree((s) => s.size.width);
+  const height = useThree((s) => s.size.height);
   const asleep = useExperience((s) => s.asleep);
+  const under = useExperience((s) => s.phase === 'cinematic' && (s.menuOpen || s.textVersionOpen || (!!s.dossier && width <= DOSSIER_FILLS)));
   const internal = useThree((s) => s.internal);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     internal.active = !asleep;
-    if (!asleep) invalidate();
-  }, [asleep, internal, invalidate]);
+    if (asleep) return;
+    invalidate();
+    if (!under) return;
+    const id = window.setInterval(() => {
+      // (A new canvas after a lost context is built on this loop: that is seen through first.)
+      if (backstage.held) return;
+      internal.active = false;
+      window.clearInterval(id);
+    }, COVERING);
+    return () => window.clearInterval(id);
+  }, [asleep, under, width, height, internal, invalidate]);
   return null;
 }
 
@@ -224,7 +245,7 @@ export default function ExperienceCanvas() {
       <SceneDirector />
       <PostProcessing />
       <Boot />
-      <Sleep />
+      <Rest />
     </Canvas>
   );
 }

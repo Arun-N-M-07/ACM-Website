@@ -28,10 +28,11 @@ import {
 } from 'three';
 import { QUALITY } from '@/config/quality';
 import { CAMPUS } from '@/config/world';
+import { unhurried } from '@/experience/backstage';
 import { rng } from '@/lib/random';
 import { experience, useExperience } from '@/store/experience';
 import { merge, paint, place } from '@/systems/geometry/build';
-import { useDisposable } from '@/systems/performance/useDisposable';
+import { disposeDeep, useDisposable } from '@/systems/performance/useDisposable';
 import { makeCanvas, toTexture } from '@/systems/textures/typeset';
 import { ModelSlot } from '../shared/ModelSlot';
 import { type CampusData, GridIndex, loadCampus, pointInRing } from './campusData';
@@ -134,7 +135,19 @@ interface Built {
   palms: { x: number; z: number; h: number; lean: number }[];
 }
 
-function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Built {
+/** A ring, and the box it is in: a point outside the box needn't be tried against the ring. */
+const boxed = (ring: [number, number][]) => {
+  const xs = ring.map((p) => p[0]);
+  const zs = ring.map((p) => p[1]);
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const z0 = Math.min(...zs);
+  const z1 = Math.max(...zs);
+  return (x: number, z: number) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && pointInRing(ring, x, z);
+};
+
+/** (In steps: it yields wherever it may be put down, for experience/backstage's `unhurried`.) */
+function* buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Generator<void, Built> {
   const r = rng(1794);
   const walls: BufferGeometry[] = [];
   const roofs: BufferGeometry[] = [];
@@ -163,7 +176,9 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
       z1 = Math.max(z1, z);
     }
     blockers.insert(b.p, x0 - 2, z0 - 2, x1 + 2, z1 + 2);
+    if (walls.length % 12 === 0) yield;
   }
+  yield;
 
   // Roads: ribbons with rounded joints.
   const roadGeos: BufferGeometry[] = [];
@@ -190,7 +205,9 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
       roadIndex.insert({ a, b: bb, w: road.w }, Math.min(a[0], bb[0]) - road.w, Math.min(a[1], bb[1]) - road.w, Math.max(a[0], bb[0]) + road.w, Math.max(a[1], bb[1]) + road.w);
     }
     for (const p of road.p) roadGeos.push(paint(place(new CircleGeometry(road.w / 2, 10), { position: [p[0], y - 0.002, p[1]], rotation: [-Math.PI / 2, 0, 0] }), col));
+    if (roadGeos.length % 6 === 0) yield;
   }
+  yield;
 
   // Grounds.
   const AREA: Record<string, { c: string; y: number; blocks: boolean }> = {
@@ -206,7 +223,7 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     pool: { c: '#3f8fb0', y: 0.09, blocks: true },
   };
   const areaGeos: BufferGeometry[] = [];
-  const areaBlockers: [number, number][][] = [];
+  const areaBlockers: ((x: number, z: number) => boolean)[] = [];
   for (const a of data.areas) {
     const spec = AREA[a.k];
     if (!spec) continue;
@@ -220,7 +237,8 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     g.rotateX(-Math.PI / 2);
     g.translate(0, spec.y, 0);
     areaGeos.push(paint(g, spec.c));
-    if (spec.blocks) areaBlockers.push(a.p);
+    if (spec.blocks) areaBlockers.push(boxed(a.p));
+    yield;
   }
 
   // Trees: dense canopy wherever nothing else is, thinning with distance.
@@ -235,7 +253,8 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     return false;
   };
   const inBuilding = (x: number, z: number) => blockers.query(x, z).some((ring) => pointInRing(ring, x, z));
-  const inMain = (x: number, z: number) => pointInRing(CEG_OUTER, x, z) && !pointInRing(CEG_INNER, x, z);
+  const inOuter = boxed(CEG_OUTER);
+  const inMain = (x: number, z: number) => inOuter(x, z) && !pointInRing(CEG_INNER, x, z);
   const inGarden = (x: number, z: number) => x > GARDEN.x0 - 1 && x < GARDEN.x1 + 1 && z > GARDEN.z0 - 1 && z < GARDEN.z1 + 1;
   const trees: Built['trees'] = [];
   const greens = ['#3e5c2b', '#48672f', '#53723a', '#35502a', '#5a773b', '#415f33', '#4d6a2c'];
@@ -250,13 +269,16 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
       candidates.push({ x: px, z: pz, w: (1.25 - d / CAMPUS.radius) * r() });
     }
   candidates.sort((a, b) => b.w - a.w);
+  yield;
+  let tried = 0;
   for (const c of candidates) {
     if (trees.length >= treeCap) break;
+    if (++tried % 300 === 0) yield;
     const { x, z } = c;
     if (inMain(x, z) || inGarden(x, z) || inBuilding(x, z) || near(x, z)) continue;
     // Keep procedural crowns out of the opening camera's immediate flight envelope.
     if (Math.abs(x) < 9 && z > GARDEN.z1 && z < GARDEN.z1 + 24) continue;
-    if (areaBlockers.some((ring) => pointInRing(ring, x, z))) continue;
+    if (areaBlockers.some((inside) => inside(x, z))) continue;
     // Keep the forecourt mostly open.
     if (x > -60 && x < 60 && z > 6 && z < 31 && r() > 0.12) continue;
     const flowering = r();
@@ -279,7 +301,13 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     palms.push({ x: side * (GARDEN.x1 - 2.5 - r() * 3), z, h: 9 + r() * 4, lean: (r() - 0.5) * 0.25 });
   }
 
-  return { walls: merge(walls, true), roofs: merge(roofs, true), roads: merge(roadGeos, true), areas: merge(areaGeos, true), trees, palms };
+  const allWalls = merge(walls, true);
+  yield;
+  const allRoofs = merge(roofs, true);
+  yield;
+  const allRoads = merge(roadGeos, true);
+  yield;
+  return { walls: allWalls, roofs: allRoofs, roads: allRoads, areas: merge(areaGeos, true), trees, palms };
 }
 
 function canopyGeometry() {
@@ -326,7 +354,22 @@ function ProceduralCampus() {
     };
   }, []);
 
-  const built = useDisposable(() => (data ? buildCampus(data, q.trees, quality === 'low') : null), [data, q.trees, quality]);
+  const [built, setBuilt] = useState<Built | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    let made: Built | null = null;
+    let alive = true;
+    void unhurried(buildCampus(data, q.trees, quality === 'low')).then((b) => {
+      if (!alive) return disposeDeep(b);
+      made = b;
+      setBuilt(b);
+    });
+    return () => {
+      alive = false;
+      setBuilt(null);
+      if (made) disposeDeep(made);
+    };
+  }, [data, q.trees, quality]);
   const res = useDisposable(() => {
     const facade = facadeTextures(q.textureScale);
     facade.map.repeat.set(1 / facade.tile, 1 / facade.tile);

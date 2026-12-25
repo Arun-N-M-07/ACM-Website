@@ -156,16 +156,3 @@ export function teamsWorldActive() {
   const state = teams().state;
   return teamsFrame.inside || state === 'portalEntering' || state === 'portalExiting';
 }
-
-type Listener = () => void;
-const rectListeners = new Set<Listener>();
-/** Subscribe to per-frame updates of teamsFrame.cardRect (fires after the camera is placed). */
-export function onCardRect(l: Listener) {
-  rectListeners.add(l);
-  return () => {
-    rectListeners.delete(l);
-  };
-}
-export function emitCardRect() {
-  for (const l of rectListeners) l();
-}

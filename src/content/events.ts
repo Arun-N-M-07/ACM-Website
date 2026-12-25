@@ -223,7 +223,6 @@ export const EVENTS: EventRecord[] = [
   },
 ];
 
-export const FLAGSHIPS = EVENTS.filter((e) => e.flagship);
 export const eventBySlug = (slug: string) => EVENTS.find((e) => e.slug === slug);
 
 /** Where an event's record leads outside the site: its report first, once the chapter has given its link (reports.ts). */

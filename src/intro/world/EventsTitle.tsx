@@ -21,7 +21,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
 import { AdditiveBlending, Color, ExtrudeGeometry, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderChunk, ShaderMaterial, Vector3 } from 'three';
 import { useKit } from '@/scenes/underground/kit';
-import { merge, metricBox, place } from '@/systems/geometry/build';
+import { metricBox, place } from '@/systems/geometry/build';
 import { useGainedLightAnchors } from '@/systems/lighting/lightPool';
 import { useDisposable } from '@/systems/performance/useDisposable';
 import { introCameraAt } from '../camera';

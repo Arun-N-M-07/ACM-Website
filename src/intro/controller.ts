@@ -11,10 +11,9 @@
  */
 import { INTRO_PROGRESS_END, SCROLL_LENGTH_VH, SEGMENTS } from '@/config/timeline';
 import { experience } from '@/store/experience';
-import { progress } from '@/systems/scroll/progress';
 import { jumpToProgress } from '@/systems/scroll/ScrollTimeline';
 import { intro, introFrame } from './state';
-import { introBeatAt, introScrollAt, introChapterAt, T } from './timeline';
+import { introBeatAt, introScrollAt, introChapterAt } from './timeline';
 import { STORY_LINES } from './story/fragments';
 
 /** The beat at scroll progress p (the film runs from INTRO_START — the prologue's beats are negative — to INTRO_END). */

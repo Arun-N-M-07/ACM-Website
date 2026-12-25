@@ -42,11 +42,7 @@ export const smoothstep = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 export const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
-export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-export const easeInCubic = (t: number) => t * t * t;
-export const easeInOutQuint = (t: number) => (t < 0.5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2);
-
 /** Shortest signed angular difference b − a. */
 export function angleDelta(a: number, b: number) {
   let d = (b - a) % (Math.PI * 2);
@@ -82,20 +78,6 @@ export function copyPose(src: CameraPose, out: CameraPose): CameraPose {
 }
 
 export const emptyPose = (): CameraPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 45 });
-
-/** Quadratic Bézier on Vec3. */
-export function bezier3(a: Vec3, c: Vec3, b: Vec3, t: number): Vec3 {
-  const u = 1 - t;
-  return [
-    u * u * a[0] + 2 * u * t * c[0] + t * t * b[0],
-    u * u * a[1] + 2 * u * t * c[1] + t * t * b[1],
-    u * u * a[2] + 2 * u * t * c[2] + t * t * b[2],
-  ];
-}
-
-export function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
 
 /** Keyframed pose track with per-span easing. Keys must be sorted by t. */
 export interface PoseKey {

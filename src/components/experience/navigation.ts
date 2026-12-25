@@ -44,13 +44,6 @@ function jumpOutside(p: number) {
 /** Standing before the portal. */
 const PORTAL_STAND = SEGMENTS.portal.start + (SEGMENTS.portal.end - SEGMENTS.portal.start) * (PORTAL_DWELL + 0.1);
 
-/** Resume the journey at progress p (default: standing before the portal). */
-export function backToJourney(p = PORTAL_STAND) {
-  close();
-  resetEvents();
-  jumpOutside(p);
-}
-
 /**
  * Into the Teams world — optionally straight to a domain. From outside,
  * stand before the portal and go through it.

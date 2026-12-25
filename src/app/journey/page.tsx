@@ -28,7 +28,7 @@ export default function JourneyPage() {
       <main id="journey">
         <Experience />
       </main>
-      {/* (data-unread: not laid out, nor its photographs asked for, until somebody opens it — globals.css.) */}
+      {/* (data-unread: not laid out, nor its photographs asked for, until somebody opens it — journey.css.) */}
       <div id="archive" className="archive-layer" data-lenis-prevent data-unread inert>
         <ArchiveLayerControls />
         <ArchiveDocument headingLevel={2} />

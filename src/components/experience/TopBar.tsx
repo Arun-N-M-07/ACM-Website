@@ -4,7 +4,7 @@
  * journey is, and the ways to everything else — the chapter as pages, the sound, and Explore, which has all of it: every
  * chapter, room and domain, the pages, and whom to write to. Nothing of the site waits for the journey to be finished.
  *
- * (It steps aside only in the deep of the mist the journey comes round through: globals.css, data-mist.)
+ * (It steps aside only in the deep of the mist the journey comes round through: journey.css, data-mist.)
  */
 import type { MouseEvent } from 'react';
 import { CHAPTERS, isIntroChapter } from '@/config/timeline';

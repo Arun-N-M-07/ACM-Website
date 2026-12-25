@@ -25,9 +25,9 @@ const nextConfig: NextConfig = {
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
     },
     {
-      // Large static media and (future) GLB models are content-addressed by name,
-      // so let browsers cache them aggressively.
-      source: '/:dir(models|media|brand|offer)/:path*',
+      // Large static media, the campus's map, the soundtrack and (future) GLB models:
+      // kept for a week, and looked up again behind the visitor's back after that.
+      source: '/:dir(models|media|brand|offer|data|audio)/:path*',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
     },
   ],

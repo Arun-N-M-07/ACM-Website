@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { SiteBar } from '@/components/page/SiteBar';
 import { SiteFoot } from '@/components/page/SiteFoot';
 import { MARK_RETURNING } from '@/lib/visits';
+import '@/components/editorial/editorial.css';
 import '@/components/page/page.css';
 
 /**

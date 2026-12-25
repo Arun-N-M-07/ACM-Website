@@ -10,7 +10,7 @@
   pointer-events: none;
 }
 
-/* Skip, bottom right. (Its look is the journey's controls': .hud-btn, globals.css.) */
+/* Skip, bottom right. (Its look is the journey's controls': .hud-btn, journey.css.) */
 .intro-skip {
   position: fixed;
   right: var(--gutter);
