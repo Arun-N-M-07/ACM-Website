@@ -4,15 +4,14 @@
  * itself. It takes no input: the page's own scroll (Lenis, as everywhere in
  * the journey) moves the opening, and nothing here intercepts it.
  *
- *   – "Skip intro", bottom right; and opposite it, the sound (the top bar,
- *     with its own, waits for the Events)
+ *   – "Skip intro", bottom right
  *   – the story's words (and the chapter's name) for assistive technology,
  *     announced as each becomes legible
  *
- * How to go on is said, when it is wanted, by the journey's own cue
- * (components/experience/TravelCue).
+ * The mark, the sound and Explore are the journey's own bar, here as everywhere
+ * (components/experience/TopBar); how to go on is said, when it is wanted, by
+ * its cue (TravelCue).
  */
-import { SoundToggle } from '@/components/experience/SoundToggle';
 import { skipIntro } from './controller';
 import { useIntro } from './state';
 import { STORY_LINES } from './story/fragments';
@@ -23,11 +22,6 @@ export function IntroExperience() {
 
   return (
     <div className="intro-layer" data-running={active}>
-      {active && (
-        <div className="intro-sound">
-          <SoundToggle />
-        </div>
-      )}
       {active && (
         <button
           type="button"

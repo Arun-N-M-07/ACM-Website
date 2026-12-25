@@ -127,7 +127,8 @@ try {
     await page.keyboard.press('Escape'); await wait(700);
     assert.equal((await snap(page)).visiting, false);
     await page.click('.wordmark'); await page.waitForSelector('.index');
-    assert.equal(await page.$('.index a[href="/archive"]'), null, 'Redundant printed-edition link is removed');
+    // (It was once a redundant printed edition. It is a website now, and Explore is the way to its pages.)
+    assert.deepEqual(await page.$$eval('.index-pages a', (l) => l.map((a) => a.getAttribute('href'))), ['/archive', '/about', '/events', '/gallery', '/team', '/alumni', '/newsletter', '/faq', '/contact']);
     await page.click('.index-more button');
     await page.waitForFunction(() => document.documentElement.dataset.archive === 'open');
     assert.ok((await page.$eval('#archive .chapter-title', h => h.textContent)).includes('ACM'));

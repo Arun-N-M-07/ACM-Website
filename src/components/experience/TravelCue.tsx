@@ -66,7 +66,8 @@ export function TravelCue() {
         </span>
       ) : (
         <span>
-          Swipe up<small>, or tap to continue</small>
+          Swipe up<small>, or tap</small>
+          <small className="cue-more"> to continue</small>
         </span>
       )}
       <svg viewBox="0 0 16 22" width="14" height="19" aria-hidden="true">

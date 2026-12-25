@@ -129,8 +129,10 @@ export function stepEventsTrack(dt = 0) {
   // Selection at the hub is allowed to wait indefinitely. End a visit only when the visitor has
   // actually scrolled back across the seam, not merely because selection began there.
   if (st.visiting && entry?.rejoin && prev !== null && prev < entry.from - entry.pixel && t >= entry.from - entry.pixel) return endVisit();
-  const exitAt = eventsFrame.entry?.from ?? HUB_SEAM;
-  if (st.visiting && !eventsFrame.entry?.rejoin && prev !== null && prev >= exitAt && t < exitAt - 1e-5) return endVisit();
+  // (By a few pixels: the page can only be put on a whole one, and the camera's own place is a frame behind it. A way back
+  // that goes on into the next room ends and begins again just here, and must not be taken for scrolling away.)
+  const exitAt = (eventsFrame.entry?.from ?? HUB_SEAM) - 2.5 / Math.max(1, scrollSpan());
+  if (st.visiting && !eventsFrame.entry?.rejoin && prev !== null && prev >= exitAt && t < exitAt) return endVisit();
   if (st.visiting || !(t > HUB_SEAM && t < REJOIN_SEAM)) return;
   // No event chosen, and the scroll between the seams: carry it across, the way it came — a step of
   // the scroll's own (however fast, far less than the room part is long). Anything else put it there

@@ -140,6 +140,24 @@ const CHECKS = {
     await space(page);
     await page.waitForFunction(() => window.__acm.store.getState().activeRoom === 1, { timeout: 12000 });
   },
+  'from one room into the next, whatever the height of the window': async (enter) => {
+    // (The page is put on whole pixels: at about half of all heights, the step used to end half a pixel short of the matrix and be lost there.)
+    const page = await enter(DESK);
+    for (const height of [900, 870, 845, 820, 768]) {
+      await page.setViewport({ ...DESK, height });
+      await wait(500);
+      await jump(page, () => { const a = window.__acm; a.jump(a.events.hubRest); });
+      await page.evaluate(() => window.__acm.events.visit(0));
+      await wait(3400);
+      await jump(page, () => { const a = window.__acm; a.jump(a.events.track.read.start + 0.004); });
+      await page.evaluate(() => document.querySelector('.evx-next').click());
+      await page.waitForFunction(() => window.__acm.store.getState().activeRoom === 1, { timeout: 12000 }).catch(() => assert.fail(`at ${height} px high, the next room never opened`));
+      await settle(page);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !window.__acm.events.snapshot().visiting, { timeout: 8000 });
+      await settle(page);
+    }
+  },
   'Space belongs to what is pressed or read: buttons, Explore, the text version, an open domain': async (enter) => {
     const page = await enter(DESK);
     await page.focus('.intro-skip');
@@ -285,6 +303,53 @@ const CHECKS = {
       assert.ok(await page.$('.intro-skip'));
       await page.close();
     }
+  },
+  'the mark and Explore are there from the start, with everything the site has': async (enter) => {
+    for (const viewport of [DESK, PHONE]) {
+      const page = await enter(viewport);
+      const press = (s) => (viewport.hasTouch ? page.tap(s) : page.click(s));
+      const start = await at(page);
+      assert.ok(start.line === 0 && start.chapter === 'arrival', 'the film has only begun');
+      const mark = await page.$eval('.wordmark-logo', (i) => { const r = i.getBoundingClientRect(); return { loaded: i.complete && i.naturalWidth > 0, w: r.width, in: r.top >= 0 && r.left >= 0, seen: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.wordmark') !== null, alt: i.alt }; });
+      assert.ok(mark.loaded && mark.in && mark.seen && mark.w >= 70 && mark.alt.includes('ACM-CEG'), JSON.stringify(mark));
+      await press('.ctl-index');
+      await page.waitForSelector('.index', { timeout: 3000 });
+      const has = await page.evaluate(() => { const i = document.querySelector('.index'), t = i.textContent; return { chapters: i.querySelectorAll('.index-chapters li').length, rooms: i.querySelectorAll('[aria-label="Event rooms"] li').length, domains: i.querySelectorAll('[aria-label="Meet the crew"] li').length, pages: [...i.querySelectorAll('.index-pages a')].map((a) => a.getAttribute('href')), contact: !!i.querySelector('a[href^="mailto:"]') && i.querySelectorAll('a[href^="tel:"]').length === 2, follow: /Instagram/.test(t) && /LinkedIn/.test(t), space: /Space/.test(t) }; });
+      assert.deepEqual(has, { chapters: 8, rooms: 9, domains: 7, pages: ['/archive', '/about', '/events', '/gallery', '/team', '/alumni', '/newsletter', '/faq', '/contact'], contact: true, follow: true, space: true });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.index', { hidden: true });
+      assert.equal((await at(page)).target, start.target, 'closed, the journey is where it was');
+      await space(page);
+      assert.ok((await settle(page)).target > start.target, 'and goes on');
+      // Straight from the film to a room: nothing has to be finished first.
+      await press('.wordmark');
+      await page.waitForSelector('.index', { timeout: 3000 });
+      await page.evaluate(() => document.querySelectorAll('[aria-label="Event rooms"] li')[6].querySelector('button').click());
+      await page.waitForFunction(() => window.__acm.store.getState().activeRoom === 6, { timeout: 12000 });
+      if (!viewport.hasTouch) {
+        await Promise.all([page.waitForNavigation({ timeout: 15000 }), page.click('.ctl-page')]);
+        assert.equal(new URL(page.url()).pathname.replace(/([^/])\/$/, '$1'), '/archive', 'and from anywhere, the pages');
+        assert.equal(await page.$('canvas'), null);
+      }
+      await page.close();
+    }
+  },
+  'the bar fits every screen, in the film and after it': async (enter) => {
+    const page = await enter(DESK);
+    const look = async (where) => {
+      for (const [w, h] of [[320, 568], [360, 640], [390, 780], [600, 900], [768, 1024], [821, 1100], [1024, 768], [1081, 800], [1440, 900], [1920, 1080], [844, 390]]) {
+        await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
+        await wait(160);
+        const l = await page.evaluate(() => [...document.querySelectorAll('.wordmark,.chapter-indicator,.controls > *')].filter((e) => e.getBoundingClientRect().width && getComputedStyle(e).display !== 'none').map((e) => { const r = e.getBoundingClientRect(); return { is: e.className || e.tagName, x: r.x, y: r.y, r: r.right, b: r.bottom, h: r.height, press: e.matches('button,a') }; }));
+        assert.ok(l.some((b) => b.is.includes('wordmark')) && l.some((b) => b.is.includes('ctl-index')) && l.some((b) => b.is.includes('sound')), `${where} ${w}x${h}: the mark, the sound and Explore`);
+        for (const b of l) assert.ok(b.x >= 0 && b.r <= w && b.y >= 0 && (!b.press || b.h >= 44), `${where} ${w}x${h}: ${JSON.stringify(b)}`);
+        l.sort((a, b) => a.x - b.x).forEach((b, i) => assert.ok(!l[i + 1] || b.r <= l[i + 1].x + 0.5, `${where} ${w}x${h}: ${b.is} and ${l[i + 1]?.is} don't touch`));
+      }
+    };
+    await look('film');
+    await page.setViewport(DESK);
+    await jump(page, () => { const a = window.__acm; a.jump(a.events.hubRest); });
+    await look('events');
   },
   'progress: from nothing to all of it, evenly, wherever the journey is': async (enter) => {
     const page = await enter(DESK);

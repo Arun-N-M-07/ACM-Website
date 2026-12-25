@@ -31,7 +31,6 @@ export function LoadingScreen() {
   const phase = useExperience((s) => s.phase);
   const loadProgress = useExperience((s) => s.loadProgress);
   const label = useExperience((s) => s.loadLabel);
-  const set = useExperience((s) => s.set);
   const [gone, setGone] = useState(false);
   const [slow, setSlow] = useState(false);
   const hasTrack = isAvailable(MUSIC.src);
@@ -80,11 +79,8 @@ export function LoadingScreen() {
   const pct = Math.round(loadProgress * 100);
   return (
     <div className="loader threshold" data-state={leaving ? 'leaving' : ready ? 'ready' : 'loading'} role="dialog" aria-modal="true" aria-label="ACM-CEG">
-      <p className="threshold-mark" aria-hidden="true">
-        <span>ACM</span>
-        <i />
-        <span>CEG</span>
-      </p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="threshold-mark" src="/offer/logo.webp" alt="" width={243} height={132} />
       <div className="threshold-center">
         <div className="threshold-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={ready ? 'Ready' : label}>
           <span className="threshold-count">{String(pct).padStart(3, '0')}</span>
@@ -109,9 +105,9 @@ export function LoadingScreen() {
             Sound: {MUSIC.title} — {MUSIC.artist}
           </span>
         )}
-        <button className="text-link" onClick={() => set({ textVersionOpen: true })}>
-          Read the chapter as a page
-        </button>
+        <a className="hud-btn threshold-page" href="/archive">
+          Read as Page
+        </a>
         {slow && !ready ? <span> — this is taking longer than usual.</span> : null}
       </p>
       <p className="sr-only">

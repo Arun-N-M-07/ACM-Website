@@ -10,22 +10,16 @@
   pointer-events: none;
 }
 
-/* Skip, bottom right; the sound, opposite. (Their look is the journey's controls': .hud-btn, globals.css.) */
-.intro-skip,
-.intro-sound {
+/* Skip, bottom right. (Its look is the journey's controls': .hud-btn, globals.css.) */
+.intro-skip {
   position: fixed;
+  right: var(--gutter);
   bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
   pointer-events: auto;
-  animation: intro-arrive 0.7s var(--ease) 0.7s both;
-}
-.intro-skip {
-  right: var(--gutter);
   min-height: 52px;
   padding: 0 20px 0 22px;
   font-size: 16px;
-}
-.intro-sound {
-  left: var(--gutter);
+  animation: intro-arrive 0.7s var(--ease) 0.7s both;
 }
 @keyframes intro-arrive {
   from {
@@ -41,8 +35,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro-skip,
-  .intro-sound {
+  .intro-skip {
     animation: none;
   }
 }
@@ -70,22 +63,12 @@
 }
 .threshold-mark {
   position: absolute;
-  top: calc(30px + env(safe-area-inset-top));
+  top: calc(26px + env(safe-area-inset-top));
   left: 50%;
+  width: 118px;
+  height: auto;
   transform: translateX(-50%);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font: var(--w-meta) 11px/1 var(--mono);
-  letter-spacing: var(--t-mark);
-  color: var(--bone-dim);
   transition: opacity 0.5s ease;
-}
-.threshold-mark i {
-  width: 5px;
-  height: 5px;
-  background: var(--ceg);
 }
 .threshold-center {
   display: grid;
@@ -176,11 +159,12 @@
   outline-offset: 4px;
 }
 .threshold-quiet {
-  font: var(--w-label) 10px/1 var(--mono);
-  letter-spacing: var(--t-mark);
+  min-height: 44px;
+  font: var(--w-label) 13px/1 var(--mono);
+  letter-spacing: var(--t-ui);
   text-transform: uppercase;
-  color: var(--bone-dim);
-  padding: 6px 4px;
+  color: var(--bone-2);
+  padding: 6px 16px;
   transition: color 0.3s var(--ease);
 }
 .threshold-quiet:hover {
@@ -201,9 +185,11 @@
   color: var(--bone-dim);
   transition: opacity 0.5s ease;
 }
-.threshold-foot .text-link {
-  font-size: 10px;
-  color: var(--bone-2);
+.threshold-foot {
+  align-items: center;
+}
+.threshold-page {
+  min-height: 48px;
 }
 .threshold-credit {
   opacity: 0.7;

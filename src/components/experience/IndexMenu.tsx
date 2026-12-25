@@ -4,6 +4,7 @@
  * any event room, any of the six domains; open the text version; contact.
  */
 import { useEffect, useRef } from 'react';
+import { HOME, PAGES } from '@/components/page/pages';
 import { CHAPTERS } from '@/config/timeline';
 import { EVENT_ROOMS } from '@/config/world';
 import { CHAPTER } from '@/content/chapter';
@@ -41,6 +42,13 @@ export function IndexMenu() {
         </button>
       </div>
       <div className="index-intro"><h2>Follow your <em>curiosity.</em></h2><p>Travel the world at your own pace.<br />Every room has a story. Every domain has a place.</p></div>
+      <nav className="index-pages" aria-label="Read as Page">
+        <p className="kicker">Read as Page</p>
+        <ul>
+          <li><a href={HOME}>The chapter, page by page</a></li>
+          {PAGES.slice(1).map((p) => <li key={p.href}><a href={p.href}>{p.label}</a></li>)}
+        </ul>
+      </nav>
       <div className="index-grid">
         <nav aria-label="Chapters">
           <p className="kicker">The journey</p>
@@ -123,7 +131,7 @@ export function IndexMenu() {
           <ul className="index-more">
             <li>
               <button className="text-link" onClick={() => set({ textVersionOpen: true, menuOpen: false })}>
-                Text version — the whole chapter as a page
+                Text version — the whole chapter, here, over the journey
               </button>
             </li>
             <li className="credit">
