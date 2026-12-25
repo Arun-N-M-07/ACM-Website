@@ -38,7 +38,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   return (
     <main className="archive-page event-page" style={{ ['--accent' as string]: ev.accent }}>
       <p className="archive-back">
-        <a className="text-link" href="/archive#programmes">
+        <a className="text-link" href="/events">
           ← All programmes
         </a>
         <a className="text-link" href={`/journey#${ev.slug}`}>
@@ -72,7 +72,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </dl>
           {ev.programme && (
             <>
-              <h2>Programme</h2>
+              <h2>At {ev.title}</h2>
               <ol className="programme">
                 {ev.programme.map((p) => (
                   <li key={p.title}>

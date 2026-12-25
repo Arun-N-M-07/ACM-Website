@@ -23,9 +23,16 @@ for (const [name, photo] of Object.entries(mapping)) {
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const errors = [], passed = [], observations = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// The complete edition is the journey's text version, and what stands in for the journey in a browser that can't draw it: here
+// it is a page of its own, as it was at /archive before that became a website (whose own test is pages.mjs).
+const edition = async (p, at) => {
+  await p.goto(`${at}/journey`, {waitUntil:'networkidle0'});
+  if (await p.$('.publication')) await p.waitForFunction(()=>document.documentElement.dataset.fallback==='true');
+};
 const active = p => p.$eval('.crew-people', e => [...e.querySelectorAll('[data-active="true"]')].map(e => e.dataset.person));
 try {
   const page = await browser.newPage();
+  const cannotDraw = await page.evaluateOnNewDocument(()=>{ HTMLCanvasElement.prototype.getContext=()=>null; });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', message => { if (message.type()==='error') errors.push(message.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
@@ -62,7 +69,7 @@ try {
       await page.evaluate(()=>document.fonts.ready);
       if(await page.$('.chapter-publication')) beforeEdition=await page.evaluate(chapterSnapshot);
     }
-    await page.goto(`${base}/archive`, {waitUntil:'networkidle0'});
+    await edition(page, base);
     await page.evaluate(() => document.fonts.ready);
     // Inspect every section, not only the photographs at the end.
     for (const id of ['about','programmes','gallery','team','alumni','newsletter','faq','contact']) {
@@ -156,18 +163,22 @@ try {
     await next.tap(); await page.$eval('#team-h',e=>e.scrollIntoView()); await page.click('#team-h'); assert.deepEqual(await active(page),[]);
     await page.$eval('.crew-people-heading',e=>e.scrollIntoView()); await page.screenshot({path:`${out}/${w}x${h}-crew.png`});
     await page.$eval('.chapter-mast',e=>e.scrollIntoView()); await page.screenshot({path:`${out}/${w}x${h}-hero.png`});
+    // (Its contents move within it, and leave the journey's address alone: ArchiveLayerControls.)
+    const reached = id => page.waitForFunction(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.top<innerHeight && r.bottom>0;},{timeout:15000},id);
     for(const id of order) {
-      await page.click(`.editorial-index a[href="#${id}"]`); await wait(100);
-      assert.equal(await page.evaluate(()=>location.hash),'#'+id);
-      assert.ok(await page.$eval('#'+id,e=>{const r=e.getBoundingClientRect();return r.top<innerHeight && r.bottom>0;}),'Section anchor remains reachable');
+      await page.$eval('.chapter-mast',e=>e.scrollIntoView({block:'start',behavior:'instant'}));
+      await page.click(`.editorial-index a[href="#${id}"]`);
+      await reached(id);
+      assert.equal(await page.evaluate(()=>location.hash),'',`Section anchor: ${id}`);
     }
-    await page.click('.editorial-index a[href="#faq"]'); await wait(100);
+    await page.$eval('.chapter-mast',e=>e.scrollIntoView({block:'start',behavior:'instant'}));
+    await page.click('.editorial-index a[href="#faq"]'); await reached('faq'); await wait(600);
     await page.click('details summary'); assert.equal(await page.$eval('details',e=>e.open),true);
     passed.push(`${w}x${h}: all sections fit; 15 gallery + 15 verified portraits; ${data.columns} photo columns; names/photo hover, touch, focus; stable layout; anchors and FAQ`);
     observations.push({w,h,data,document});
   }
   await page.setViewport({width:1440,height:900,isMobile:false,hasTouch:false});
-  await page.goto(`${base}/archive`,{waitUntil:'networkidle0'});
+  await edition(page, base);
   await page.$eval('#programmes',e=>e.scrollIntoView());
   const y0=await page.evaluate(()=>scrollY);
   await page.mouse.wheel({deltaY:240}); await wait(350);
@@ -176,8 +187,9 @@ try {
   await page.mouse.wheel({deltaY:-240}); await wait(350);
   assert.equal(await page.evaluate(()=>scrollY),y0,'Native scroll is reversible');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
-  await page.goto(`${base}/archive`,{waitUntil:'networkidle0'});
+  await edition(page, base);
   assert.ok(await page.$eval('.crew-index button',e=>parseFloat(getComputedStyle(e).transitionDuration)<.001),'Reduced motion disables perceptible transitions');
+  await page.removeScriptToEvaluateOnNewDocument(cannotDraw.identifier);
   // Text Version uses its original native scroller; it must not move the 3D journey.
   await page.goto(`${base}/journey?debug#archive`,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__acm && document.documentElement.dataset.archive==='open',{timeout:180000});

@@ -1,6 +1,6 @@
 # Updating content
 
-Everything the chapter changes year to year lives in `src/content/`. Nothing in the 3D world is hard-coded to a person or an event — rooms, signage, the Teams world's cards, the archive and the sitemap are all generated from these files.
+Everything the chapter changes year to year lives in `src/content/`. Nothing in the 3D world is hard-coded to a person or an event — rooms, signage, the Teams world's cards, the pages of Read as Page and the sitemap are all generated from these files.
 
 | File | What it holds |
 |---|---|
@@ -8,7 +8,7 @@ Everything the chapter changes year to year lives in `src/content/`. Nothing in 
 | `events.ts` | this year's lineup (2026) — **array order = corridor order** |
 | `prodigy.ts` | Prodigy sub-events (shown on the puzzle wall) |
 | `teams.ts` | **CORE and the six domains, with their members** — order = order around the spine in the Teams world |
-| `team.ts` | the founder and faculty (shown in the archive) |
+| `team.ts` | the founder and faculty (shown on the Team page) |
 | `alumni.ts` | past office bearers by year |
 | `gallery.ts` | gallery photographs + categories |
 | `faq.ts` | FAQ |

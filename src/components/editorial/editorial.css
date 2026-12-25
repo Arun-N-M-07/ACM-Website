@@ -22,6 +22,7 @@
 /* A photograph's <picture> only chooses its file: the <img> in it is laid out as if it stood alone. Until it comes, its
    sixteen pixels hold its place (Photo.tsx). */
 .publication picture, .evx-photograph picture { display: contents; }
+.publication source, .evx-photograph source { display: none; }
 .photo { background: center / cover no-repeat; }
 .publication [id] { scroll-margin-top: 88px; }
 .publication-kicker { font-size: clamp(12px, .95vw, 16px); line-height: 1.35; letter-spacing: .025em; }
@@ -82,15 +83,18 @@
 .chapter-issues li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
 .chapter-issues a { font-size: clamp(22px, 2.4vw, 40px); line-height: 1.08; letter-spacing: -.035em; }
 .chapter-issues time { font-size: 14px; color: var(--muted); }
-.chapter-reading details { border-bottom: 1px solid var(--rule); padding: 0 0 18px; }
-.chapter-reading details + details { padding-top: 18px; }
-.chapter-reading summary { cursor: pointer; font-size: clamp(22px, 2vw, 34px); line-height: 1.15; letter-spacing: -.03em; }
-.chapter-reading details > p { padding-top: 18px; max-width: 65ch; }
+.chapter-reading details { border-bottom: 1px solid var(--rule); }
+/* (The space around a question is the question's: all of it can be pressed.) */
+.chapter-reading summary { padding: 0 0 18px; cursor: pointer; font-size: clamp(22px, 2vw, 34px); line-height: 1.15; letter-spacing: -.03em; }
+.chapter-reading details + details summary { padding-top: 18px; }
+.chapter-reading details > p { padding-bottom: 18px; max-width: 65ch; }
 .chapter-reading address { font-style: normal; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; }
 .chapter-reading address > span { display: block; }
 .chapter-reading address > p { margin-top: 20px; max-width: 28ch; color: var(--muted); }
 .chapter-contact li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; border-bottom: 1px solid var(--rule); padding: 16px 0; font-size: clamp(18px, 2vw, 32px); line-height: 1.15; letter-spacing: -.025em; }
 .chapter-contact li > span { color: var(--muted); }
+/* (Lines of links: each can be pressed a little above and below its words.) */
+.chapter-contact a, .chapter-issues a, .chapter-alumni a, .publication-links a { padding-block: 10px; }
 .faculty-row h3 { font-size: clamp(36px, 4.5cqw, 86px); max-width: none; }
 .faculty-row header > p { margin-top: 16px; }
 .faculty-row figure { aspect-ratio: auto; }
@@ -154,7 +158,7 @@
   .publication-row figure { aspect-ratio: 4 / 3; }
   .publication-row { padding-bottom: 32px; }
   .chapter-legacy ul { gap: 12px; }
-  .chapter-legacy strong { font-size: clamp(40px,12vw,68px); }
+  .chapter-legacy strong { font-size: clamp(32px,10.4vw,68px); }
   .chapter-legacy li span { font-size: 13px; }
   .chapter-programme li { grid-template-columns: 28px minmax(0,1fr); gap: 12px; }
   .chapter-programme li > p { grid-column: 2; }

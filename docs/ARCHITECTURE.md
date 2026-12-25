@@ -13,6 +13,16 @@
 - **The exits** end on the next page's own background (the threshold in `intro.css`, the page in `editorial.css`): change one, change `.offer-next` with it.
 - **Checking** — `node scripts/qa/offer.mjs <base> [out]`, against a production build: two dozen shapes of screen, and every way through it. The films and stills are cached for a week: a new cut of any of them takes a new number in `start.ts` (`CUT`).
 
+## Read as Page
+
+`/archive` and its pages (`src/app/(page)`) are a small website: Home, About, Events, Gallery, Team, Alumni, Newsletter, FAQ and Contact, and a page for every event. They are static, load none of the journey (`scripts/qa/pages.mjs` checks), and nothing on them moves by itself.
+
+- **One list** — `components/page/pages.ts` names the pages in order; the tabs, the numbered index, the way on from each page and the sitemap are made from it.
+- **One of each part** — what is on them is `components/archive/sections.tsx`, which the journey's text version (`ArchiveDocument`) is made of too, so the two can't disagree.
+- **The bar** — tabs where they fit (900 px and up); below that, one button that says which page this is and opens them all, with the browser's own popover. Its script is small; the pages themselves are the server's.
+- **Going between them** — by the router, so the bar stays and the page is there at the press. A page is fetched when somebody reaches for its link (`PageLink`), not all of them for everybody.
+- **Old addresses** — it used to be one long page: `/archive#faq` is passed on to `/faq`, `/archive#prodigy` to `/events/prodigy`, and so on.
+
 ## One world, one timeline
 
 The whole journey is one continuous coordinate system (metres, +y up):
@@ -157,7 +167,7 @@ One site, adapting: the same camera path, scroll track, worlds and effects, with
 
 ## Accessibility
 
-- **Text version** (T, top bar, skip link, loader): the complete chapter as semantic HTML, server-rendered in the journey's page (`#archive`), also at `/archive`.
+- **Text version** (T, top bar, skip link, loader): the complete chapter as semantic HTML, server-rendered in the journey's page (`#archive`). The same parts, a page each, are Read as Page (`/archive`).
 - **Reduced motion** (OS setting or toggle): the camera cuts between framed stills behind fades instead of flying; no shake, blur, bob or smooth-scroll.
 - **Keyboard**: scroll keys travel; hold Space or Enter on the portal to go through; N / P step between framed stops (N at the portal goes through); inside, the domain index is buttons, Enter opens, ← / → move between open domains, Esc closes; M index; T text version.
 - **Index** (M): jump to any chapter, event room, CORE or any of the six domains (entering through the portal).

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { ArchiveDocument } from '@/components/archive/ArchiveDocument';
 import { ArchiveLayerControls } from '@/components/archive/ArchiveLayerControls';
 import { Experience } from '@/components/experience/Experience';
+import { OwnsItsScroll } from '@/components/experience/OwnsItsScroll';
 import { SITE_DESCRIPTION } from '@/lib/seo';
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ export const metadata: Metadata = {
 export default function JourneyPage() {
   return (
     <>
+      <OwnsItsScroll />
       <a className="skip-link" href="#archive">
         Skip the 3D journey — read ACM-CEG as a page
       </a>

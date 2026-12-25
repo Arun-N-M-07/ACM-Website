@@ -1,5 +1,6 @@
 import type { Viewport } from 'next';
 import { Behind } from '@/components/offer/Behind';
+import { OwnsItsScroll } from '@/components/experience/OwnsItsScroll';
 import { Offer } from '@/components/offer/Offer';
 import { SEGMENTS } from '@/config/timeline';
 import { EVENTS } from '@/content/events';
@@ -20,6 +21,7 @@ const SECTIONS = ['crew', 'team', 'teams', ...Object.keys(SEGMENTS), ...TEAM_DOM
 export default function Home() {
   return (
     <>
+      <OwnsItsScroll />
       <Offer sections={[...new Set(SECTIONS)]} />
       <Behind />
     </>

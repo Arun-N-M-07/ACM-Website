@@ -1,0 +1,166 @@
+/* Read as Page: the small website around the chapter's parts. The type, colours and measures are the publication's
+   (components/editorial/editorial.css); this adds the bar, the pages' heads and lists, and what is under them. */
+.page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.page > main { flex: 1; outline: none; }
+
+/* ── The bar ── */
+.site-bar {
+  --bar: 60px;
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 24px;
+  height: var(--bar);
+  padding: 0 max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px));
+  background: #080808; border-bottom: 1px solid var(--rule);
+  font-size: 15px; line-height: 1; letter-spacing: -.01em;
+}
+.site-mark { flex: none; display: flex; align-items: center; min-height: 44px; }
+.site-mark img { display: block; width: 74px; height: auto; }
+.page .site-bar a:hover { text-decoration: none; }
+.site-journey {
+  flex: none; margin-left: auto; display: flex; align-items: center; min-height: 44px; padding: 0 16px;
+  border: 1px solid #55544f; white-space: pre; transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.site-journey:hover { background: var(--paper); border-color: var(--paper); }
+.page .site-journey:hover { color: #080808; }
+.site-menu { display: none; }
+.site-tab-number { display: none; }
+
+/* The tabs, where they fit: one row in the bar, the page's own underlined. (They are a popover below, where they don't:
+   here its own frame is undone.) */
+@media (min-width: 900px) {
+  .page .site-tabs { display: block; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
+  .site-tabs ul { display: flex; gap: clamp(12px, 1.7vw, 30px); }
+  .site-tabs a { position: relative; display: flex; align-items: center; height: var(--bar); }
+  .page .site-tabs a:not([aria-current]) { color: #9b9a94; }
+  .page .site-tabs a:hover { color: var(--paper); }
+  .site-tabs a[aria-current]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--paper); }
+}
+
+/* Where they don't: a menu over the page, opened by the button that says which page this is. */
+@media (max-width: 899px) {
+  .site-bar { gap: 10px; }
+  .site-journey span { display: none; }
+  .site-journey { padding: 0 12px; }
+  .site-menu { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 64px; min-height: 44px; padding: 0 0 0 8px; border: 0; background: none; font-size: 15px; line-height: 1; letter-spacing: -.01em; }
+  .site-menu i { position: relative; width: 18px; height: 8px; border: solid currentColor; border-width: 2px 0; }
+  .site-menu i[data-open='true'] { height: 2px; border-bottom: 0; transform: rotate(45deg); }
+  .site-menu i[data-open='true']::after { content: ''; position: absolute; inset: -2px 0 auto; height: 2px; background: currentColor; transform: rotate(-90deg); }
+  .page .site-tabs {
+    position: fixed; inset: var(--bar) 0 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0;
+    padding: 6px max(var(--gutter), env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+    background: #080808; color: var(--paper); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .site-tabs a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; min-height: 56px; border-bottom: 1px solid var(--rule); font-size: 25px; letter-spacing: -.035em; }
+  .site-tab-number { display: block; font-size: 12px; letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .site-tabs a[aria-current]::after { content: ''; width: 9px; height: 9px; background: var(--paper); }
+}
+@media (max-width: 899px) and (orientation: landscape) { .site-tabs ul { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); column-gap: 28px; } .site-tabs a { min-height: 48px; } }
+/* A browser without popovers: the tabs in a strip of their own, under the bar. */
+@supports not selector(:popover-open) {
+  @media (max-width: 899px) {
+    .site-menu { display: none; }
+    .site-bar { height: auto; flex-wrap: wrap; row-gap: 0; padding-top: 6px; }
+    .page .site-tabs { order: 3; position: static; width: 100%; padding: 0; overflow-x: auto; }
+    .site-tabs ul { display: flex; gap: 22px; }
+    .site-tabs a { display: flex; min-height: 46px; border: 0; font-size: 15px; letter-spacing: -.01em; white-space: nowrap; }
+    .site-tab-number { display: none; }
+    .site-tabs a[aria-current] { box-shadow: inset 0 -2px var(--paper); }
+    .page .site-tabs a[aria-current]::after { display: none; }
+  }
+}
+
+/* ── A page ── */
+.page-body { padding-bottom: 0; }
+.page-head { padding-top: clamp(36px, 4.6vw, 88px); }
+.page-head h1 { max-width: 18ch; font-size: clamp(48px, 6.2cqw, 120px); line-height: .92; letter-spacing: -.055em; }
+.page-head .publication-label { padding-top: .3em; }
+.page-subhead { border-top: 1px solid var(--rule); padding: 18px 0 !important; font-size: clamp(24px, 2vw, 36px); line-height: 1.06; letter-spacing: -.03em; }
+.page-gap { margin-top: clamp(48px, 5vw, 88px); }
+.page-say { font-size: clamp(24px, 2.55vw, 46px); line-height: 1.05; letter-spacing: -.04em; text-wrap: pretty; }
+.page-intro { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px var(--gutter); border-top: 1px solid var(--rule); padding-top: 20px; }
+.page-intro .chapter-membership > p:not(.publication-copy) { font-size: clamp(20px, 1.9vw, 34px); }
+/* (Words that lead somewhere, tall enough for a thumb.) */
+.page-more a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; line-height: 1.2; letter-spacing: -.01em; text-decoration: underline; text-decoration-color: #6b6a65; text-underline-offset: .3em; }
+.page .page-more a:hover { text-decoration-color: currentColor; text-underline-offset: .3em; }
+.publication-intro .page-more, .page-intro .page-more { padding-top: 14px; }
+.page-next { margin-top: clamp(56px, 6vw, 112px); border-top: 1px solid var(--rule); }
+.page .page-next { margin-top: clamp(56px, 6vw, 112px); }
+.page-next a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gutter); align-items: baseline; padding: 20px 0 28px; font-size: clamp(36px, 4vw, 76px); line-height: 1; letter-spacing: -.05em; }
+
+/* ── Home ── */
+.page-part { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 24px; padding-bottom: 16px; }
+.page-part h2 { font-size: clamp(36px, 4vw, 76px); line-height: 1; letter-spacing: -.05em; }
+.page-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); }
+.page-list li { border-top: 1px solid var(--rule); }
+.page-list a { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-content: start; height: 100%; min-height: 116px; padding: 14px 0 22px; }
+.page .page-list a:hover { text-decoration: none; }
+.page .page-list a:hover .page-list-title { text-decoration: underline; text-underline-offset: .12em; text-decoration-thickness: 2px; }
+.page-list-number { padding-top: .45em; font-size: 12px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
+.page-list-title { font-size: clamp(22px, 2vw, 36px); line-height: 1.05; letter-spacing: -.035em; text-wrap: balance; }
+.page-list-kind { grid-column: 2; margin-top: 8px; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.page-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border-top: 1px solid var(--rule); padding-top: 20px; }
+.page-strip img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; filter: grayscale(1); }
+.page-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px var(--gutter); }
+.page-pair > div { border-top: 1px solid var(--rule); padding-top: 18px; }
+.page-pair h2 { padding-top: 18px !important; font-size: clamp(24px, 2.6vw, 46px); line-height: 1.05; letter-spacing: -.04em; }
+
+/* ── Programmes & events: the whole of a row is its link ── */
+.page-event { position: relative; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.5fr) minmax(0, .6fr); }
+.page-event h2 { margin-top: 14px !important; font-size: clamp(32px, 3.6cqw, 72px); line-height: 1; letter-spacing: -.045em; }
+.page-event h2 a::after { content: ''; position: absolute; inset: 0; }
+.page .page-event h2 a:hover { text-decoration: none; }
+.page-event .publication-kicker { color: var(--muted); }
+.page-event-on { justify-self: end; font-size: 16px; line-height: 1.3; letter-spacing: -.01em; color: #a9a8a1; text-align: right; }
+.page-event:hover .page-event-on, .page-event:focus-within .page-event-on { color: var(--paper); text-decoration: underline; text-underline-offset: .3em; }
+.page-event h2 a:focus-visible { outline: none; }
+.page-event h2 a:focus-visible::after { outline: 2px solid currentColor; outline-offset: -2px; }
+
+/* ── Gallery: one kind at a time (and, on the Team's page, where each part of it is) ── */
+.page-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 0 20px; border: 0; }
+.page-kinds input { position: absolute; opacity: 0; pointer-events: none; }
+.page-kinds span, .page-kinds a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid #44433f; font-size: 15px; line-height: 1; text-transform: capitalize; cursor: pointer; }
+.page-kinds small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.page-kinds a { text-transform: none; }
+.page-kinds label:hover span, .page-kinds a:hover { border-color: #8a8983; }
+.page .page-kinds a:hover { text-decoration: none; }
+.page-kinds :checked + span { background: var(--paper); border-color: var(--paper); color: #080808; }
+.page-kinds :checked + span small { color: #4c4b47; }
+.page-kinds :focus-visible + span { outline: 2px solid currentColor; outline-offset: 3px; }
+.page-body:has([value='events']:checked) figure:not([data-category='events']),
+.page-body:has([value='workshops']:checked) figure:not([data-category='workshops']),
+.page-body:has([value='competitions']:checked) figure:not([data-category='competitions']),
+.page-body:has([value='social']:checked) figure:not([data-category='social']) { display: none; }
+@supports not selector(:has(a)) { .page-kinds { display: none; } }
+
+/* ── Under every page ── */
+.site-foot { padding: 0 max(var(--gutter), env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px)); }
+.page .site-foot .editorial-index { margin-top: clamp(20px, 3vw, 48px); }
+.site-foot-ways { display: flex; flex-wrap: wrap; gap: 0 28px; border-top: 1px solid var(--rule); padding-top: 8px; font-size: 16px; line-height: 1.2; letter-spacing: -.01em; }
+.site-foot-ways a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-foot-ways li:last-child { margin-left: auto; }
+.page .site-foot .chapter-foot { margin-top: 20px; }
+
+/* (On a wide screen the bar already has every page: the contents list under the title is for the screens where it doesn't.) */
+@media (min-width: 900px) {
+  .page .chapter-mast .editorial-index { display: none; }
+  .page .chapter-mast { padding-bottom: 0; }
+}
+@media (max-width: 1000px) {
+  .page-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-event { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+  .page .page-event-on { display: none; }
+}
+@media (max-width: 640px) {
+  .page-head { gap: 12px; }
+  .page-intro, .page-pair, .page-next a { grid-template-columns: minmax(0, 1fr); }
+  .page-next a { gap: 10px; }
+  .page-list { grid-template-columns: minmax(0, 1fr); }
+  .page-list a { grid-template-columns: 34px minmax(0, 1fr); min-height: 72px; padding: 14px 0 16px; }
+  .page-list-kind { margin-top: 4px; }
+  .page-strip { gap: 6px; }
+  .page-event { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 0 26px; }
+  .page-event h2 { font-size: clamp(34px, 10vw, 56px); }
+  .page .chapter-event-lede { font-size: 20px; line-height: 1.2; }
+  .site-foot-ways li:last-child { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .site-journey { transition: none; } }

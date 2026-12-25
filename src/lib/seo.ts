@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { CHAPTER } from '@/content/chapter';
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? CHAPTER.siteUrl;
@@ -19,6 +20,15 @@ export const KEYWORDS = [
   'competitive programming',
   'Chennai',
 ];
+
+/** What a page of the mini-website says of itself, to a search engine and on a share card. (A page's own openGraph replaces the layout's whole.) */
+export const pageMetadata = (path: string, title: string, description: string, image = '/opengraph-image'): Metadata => ({
+  title,
+  description,
+  alternates: { canonical: path },
+  openGraph: { title: `${title} · ACM-CEG`, description, url: path, type: 'website', siteName: 'ACM-CEG Student Chapter', locale: 'en_IN', images: image },
+  twitter: { card: 'summary_large_image', title: `${title} · ACM-CEG`, description, images: image },
+});
 
 export function organizationJsonLd() {
   return {

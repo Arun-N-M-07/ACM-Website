@@ -53,13 +53,14 @@ try {
       page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
       await page.goto(`${base}${path}`, { waitUntil: 'load' });
       await wait(700);
-      const opening = asked.length;
-      const every = await page.evaluate(() => [...document.images].map((i) => ({ photo: i.dataset.photo, w: i.getAttribute('width'), h: i.getAttribute('height'), loading: i.loading, held: getComputedStyle(i).backgroundImage.startsWith('url("data:'), box: i.getBoundingClientRect().height })).filter((i) => i.photo));
+      const opening = asked.filter((u) => u.pathname.startsWith('/photos/')).length;
+      const every = await page.evaluate(() => [...document.images].map((i) => ({ photo: i.dataset.photo, away: i.getBoundingClientRect().top - innerHeight, came: !!i.currentSrc, w: i.getAttribute('width'), h: i.getAttribute('height'), loading: i.loading, held: getComputedStyle(i).backgroundImage.startsWith('url("data:'), box: i.getBoundingClientRect().height })).filter((i) => i.photo));
       for (const i of every) {
         assert.ok(+i.w > 0 && +i.h > 0 && i.box > 0, `${kind} ${path}: ${i.photo} has its place before it comes`);
         assert.ok(i.held, `${kind} ${path}: ${i.photo} is held by its preview`);
       }
-      if (every.length > 12) assert.ok(opening < every.length, `${kind} ${path}: only what is near the screen is asked for (${opening} of ${every.length})`);
+      // (Browsers begin on a photograph up to some 2500 px before it is reached.)
+      assert.deepEqual(every.filter((i) => i.away > 3000 && i.came).map((i) => i.photo), [], `${kind} ${path}: what is far down the page isn’t asked for yet`);
       // Read down the page as a person does.
       for (let i = 0; i < 90; i++) {
         const end = await page.evaluate(() => { scrollBy({ top: innerHeight * 0.95, behavior: 'instant' }); return scrollY + innerHeight >= document.documentElement.scrollHeight - 4; });

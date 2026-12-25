@@ -8,7 +8,7 @@ CEG red building → drone ascent → the campus → straight down the light-wel
 → travel through it → THE TEAM → the Teams world: CORE and six domain cards around a spine
 ```
 
-**Two ways in.** The site opens on a short film: a figure walks out of a lit doorway and holds out two pills. While it plays, the 3D journey is loaded behind it, so the red pill opens straight into it; the blue one opens the same chapter as a light, readable page (`/archive`). See [the front door](docs/ARCHITECTURE.md#the-front-door-componentsoffer).
+**Two ways in.** The site opens on a short film: a figure walks out of a lit doorway and holds out two pills. While it plays, the 3D journey is loaded behind it, so the red pill opens straight into it; the blue one opens the same chapter as a light, readable website (Read as Page, `/archive`): a page for each part of it, and one for every event. See [the front door](docs/ARCHITECTURE.md#the-front-door-componentsoffer).
 
 The event rooms are walk-in installations that perform their event as you scroll (columns that sort themselves for Head First, balloons rising over a contest for CodeX, a machine that boots for Bell Labs…). The corridor ends at a portal: press and hold it (mouse, touch or keyboard) and the world reacts stage by stage for two seconds, then carries you through a tunnel of light to **THE TEAM** — the words built as architecture, which scrolling flies you through into the **Teams world**: a massive vertebral spine with CORE and the chapter's six domains on frosted cards around it. Scroll orbits the spine card by card; choose any card and the camera flies through its surface into the domain's room: its name and members, on a screen at the end of a space in the domain's tone. See [docs/TEAMS_WORLD.md](docs/TEAMS_WORLD.md).
 
@@ -18,7 +18,7 @@ Content is never loose text over the 3D: every piece is a **plate** — a crisp 
 
 No WASD: scrolling does everything, including the orbit of the Teams world; pointer and touch add a restrained parallax and open cards.
 
-All factual content comes from the current site (https://auceg.acm.org) and lives in typed modules under `src/content/`. Every fact is also published as semantic HTML (the text version, `/archive`, `/events/[slug]`), so the site stays crawlable, accessible and usable without WebGL.
+All factual content comes from the current site (https://auceg.acm.org) and lives in typed modules under `src/content/`. Every fact is also published as semantic HTML (the text version, and the pages of Read as Page), so the site stays crawlable, accessible and usable without WebGL.
 
 ## Quick start
 
@@ -37,7 +37,7 @@ Node 20+ (tested with Node 22). `npm run dev` / `build` first run `scripts/scan-
 
 ```
 src/
-  app/                    Next.js App Router: / (the intro), /journey (the 3D), /archive, /events/[slug], sitemap, robots, OG image
+  app/                    Next.js App Router: / (the intro), /journey (the 3D), (page)/ (Read as Page: a small website, a page for each part), sitemap, robots, OG image
   content/                ← everything a committee edits: chapter, events, prodigy, teams (CORE + the
                             six domains + members), faculty, alumni, gallery, faq, newsletter, media manifest
   config/                 world layout, scroll timeline, camera states, quality tiers, palette, asset slots
@@ -67,7 +67,8 @@ src/
     offer/                the intro at / (a film, three stills and a drawing), and the journey loaded behind it
     experience/           HTML layer: loader, top bar, rail, chapter copy, captions, dossier,
                           content plates, index, keyboard, music director
-    archive/              the printed edition (server-rendered)
+    page/                 Read as Page: its bar and tabs (pages.ts lists them), a page's frame, what is under every page
+    archive/              the parts of the chapter (sections.tsx), and all of them in one: the journey's text version
   store/                  Zustand store (discrete state only)
 docs/
   ARCHITECTURE.md         how the chapters connect, systems, performance
