@@ -55,11 +55,11 @@ html[data-teams='inside'] .evx {
   align-items: center;
   gap: 10px;
   font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 12px;
+  font-weight: var(--w-ui);
+  font-size: 16px;
   letter-spacing: var(--t-mark);
   color: var(--bone);
-  text-shadow: 0 0 18px rgba(11, 11, 12, 0.9);
+  text-shadow: 0 0 3px rgba(11, 11, 12, 0.9), 0 0 18px rgba(11, 11, 12, 0.9);
   white-space: nowrap;
   pointer-events: none;
   will-change: transform, opacity;
@@ -82,10 +82,10 @@ html[data-teams='inside'] .evx {
   transform: scaleX(0);
 }
 .portal-label-sub {
-  font-size: 9px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--bone-dim);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  color: var(--bone-2);
 }
 .portal-label[data-stage='idle'] .portal-label-main {
   animation: portal-breathe 3.2s ease-in-out infinite;

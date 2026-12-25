@@ -238,10 +238,10 @@
   margin: 0;
   font-family: var(--mono);
   font-weight: var(--w-meta);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: var(--t-ui);
   text-transform: uppercase;
-  color: var(--bone-dim);
+  color: var(--bone-2);
   white-space: nowrap;
 }
 /* The way on: an invitation, set as a line of the page — not a button's box. A hairline under it draws
@@ -255,7 +255,7 @@
   padding: 10px 2px 8px;
   font-family: var(--sans);
   font-weight: var(--w-title);
-  font-size: 17px;
+  font-size: 19px;
   letter-spacing: -0.01em;
   white-space: nowrap;
   color: var(--bone);
@@ -800,7 +800,7 @@
 /* In the Events the site's chapter rail is a quiet index (it says where the journey is; it never moves
    the scroll), and while a record is on the screen it steps back altogether: the event is the page. */
 html[data-evx-quiet='true'] .rail {
-  opacity: 0.38;
+  opacity: 0.8;
   transition: opacity 0.3s var(--ease);
 }
 html[data-evx-quiet='true'] .rail:hover,

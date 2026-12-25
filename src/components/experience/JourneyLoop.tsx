@@ -81,7 +81,7 @@ const mosaicAtStart = (p: number) => 1 - smooth((introTimeAt(p) - (T.mist + 4)) 
  * both must be in the mist when the journey comes round; and past each seam there is room still
  * before the track's hard end, so the scroll (and its smoothing) never runs into a wall there.
  */
-const END_SEAM = SEGMENTS.return.start + 0.8 * (SEGMENTS.return.end - SEGMENTS.return.start);
+export const END_SEAM = SEGMENTS.return.start + 0.8 * (SEGMENTS.return.end - SEGMENTS.return.start);
 const START_SEAM = progressAtIntroTime(T.mist + 3);
 /**
  * With reduced motion there is no mist or mosaic to cross (the picture holds its still), so the loop

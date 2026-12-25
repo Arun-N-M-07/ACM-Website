@@ -19,7 +19,12 @@ import { eventsState } from '@/scenes/events/state';
 
 let lenis: Lenis | null = null;
 let trigger: ScrollTrigger | null = null;
-const WHEEL_MULTIPLIER = 0.85;
+/** Where the page is being scrolled to (scrollToProgress): until it is there, is sent somewhere else, or the visitor takes the scroll. */
+let heading: { p: number; duration: number; from: number; opts: TravelOptions } | null = null;
+export const headingTo = () => heading?.p ?? null;
+const WHEEL_MULTIPLIER = 0.95;
+/** How soon the page follows the wheel (Lenis's own measure, a frame at 60): smooth, and soon enough to feel like the hand's. */
+const FOLLOW = 0.11;
 
 /**
  * The page's scroll position for progress `p`, by the same measure the ScrollTrigger reads progress
@@ -42,19 +47,29 @@ export function scrollSpan() {
 export function cancelScrollMotion() {
   // Lenis exposes cancellation through its public stop/start pair. Both happen in this input
   // callback, so no frame is locked; do not reach into its private animation/reset internals.
+  heading = null;
   if (lenis && !lenis.isStopped) { lenis.stop(); lenis.start(); }
   // Also cancel native touch momentum at the current position. The next actual scroll input is
   // still free to move; this is not a scroll lock or a new animation controller.
   window.scrollTo({ top: window.scrollY, behavior: 'instant' });
 }
 
+interface TravelOptions {
+  easing?: (t: number) => number;
+  onComplete?: () => void;
+}
 /**
  * Smoothly scroll the journey to progress `p` — the page's own scroll, moved (any input takes it
  * back at once). `easing` shapes the move; `onComplete` runs if it arrives (not if input took over).
  */
-export function scrollToProgress(p: number, duration = 2.4, opts: { easing?: (t: number) => number; onComplete?: () => void } = {}) {
+export function scrollToProgress(p: number, duration = 2.4, opts: TravelOptions = {}) {
   const y = scrollAt(p);
-  if (lenis) lenis.scrollTo(y, { duration, force: true, easing: opts.easing ?? ((t: number) => 1 - Math.pow(1 - t, 3)), onComplete: opts.onComplete ? () => opts.onComplete?.() : undefined });
+  const move = (heading = lenis ? { p, duration, from: performance.now(), opts } : null);
+  const onComplete = () => {
+    if (heading === move) heading = null;
+    opts.onComplete?.();
+  };
+  if (lenis) lenis.scrollTo(y, { duration, force: true, easing: opts.easing ?? ((t: number) => 1 - Math.pow(1 - t, 3)), onComplete });
   else {
     window.scrollTo({ top: y, behavior: 'auto' });
     opts.onComplete?.();
@@ -69,6 +84,7 @@ export function scrollToProgress(p: number, duration = 2.4, opts: { easing?: (t:
  */
 export function shiftProgress(delta: number) {
   const dy = scrollAt(delta) - scrollAt(0);
+  heading = null;
   progress.target += delta;
   progress.value += delta;
   if (lenis) {
@@ -88,6 +104,7 @@ export function shiftProgress(delta: number) {
  */
 export function jumpToProgress(p: number, lead = 0, opts: { fade?: boolean } = {}) {
   p = progress.clampToLock(p);
+  heading = null;
   progress.target = p;
   progress.snap = true;
   progress.snapFade = opts.fade ?? true;
@@ -153,12 +170,13 @@ export function ScrollTimeline() {
     const instance = reducedMotion
       ? null
       : new Lenis({
-          lerp: 0.085,
+          lerp: FOLLOW,
           wheelMultiplier: WHEEL_MULTIPLIER,
           touchMultiplier: 1.4,
           autoRaf: false,
           // Wheel and trackpad: a fling is compressed, deliberate scrolling isn't (wheelShape.ts).
           virtualScroll: (data) => {
+            heading = null;
             if (data.event.type === 'wheel') {
               // Keep the physical approach normally smoothed; the editorial responds immediately.
               // Use the SAME Lenis target for both so no unconsumed wheel distance is dropped at the
@@ -170,7 +188,7 @@ export function ScrollTimeline() {
               // The portal passage is the SAME physical hall. Returning to Intro's velocity
               // compression at the matrix seam made one gesture abruptly slow down mid-walk.
               const inHall = progress.target >= progressAtIntroTime(T.door) - 1 / Math.max(1, scrollSpan()) && progress.target <= PORTAL_GATE;
-              if (lenis) lenis.options.lerp = inHall && eventsState().visiting && progress.target >= EVENTS_TRACK.unfold.start ? 1 : 0.085;
+              if (lenis) lenis.options.lerp = inHall && eventsState().visiting && progress.target >= EVENTS_TRACK.unfold.start ? 1 : FOLLOW;
               const g = inHall ? 1 / WHEEL_MULTIPLIER : wheelGain(data.deltaX, data.deltaY);
               data.deltaX *= g;
               data.deltaY *= g;
@@ -221,6 +239,8 @@ export function ScrollTimeline() {
       if (instance) instance.scrollTo(y, { immediate: true, force: true });
       else window.scrollTo({ top: y, behavior: 'auto' });
       progress.target = kept;
+      // (On its way somewhere as the screen was turned: it goes on, in what was left of its time.)
+      if (heading) scrollToProgress(heading.p, Math.max(0.4, heading.duration - (performance.now() - heading.from) / 1000), heading.opts);
     };
     ScrollTrigger.addEventListener('refreshInit', beforeRefresh);
     ScrollTrigger.addEventListener('refresh', afterRefresh);
@@ -236,6 +256,7 @@ export function ScrollTimeline() {
         instance.destroy();
       }
       lenis = null;
+      heading = null;
     };
   }, [reducedMotion]);
 

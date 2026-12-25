@@ -40,7 +40,7 @@ export const INTRO_VH_PER_BEAT = 10;
  * a hard fling still reads as a move, not a cut. Ordinary scrolling never
  * reaches it.
  */
-export const INTRO_MAX_BEATS_PER_SECOND = 10;
+export const INTRO_MAX_BEATS_PER_SECOND = 9;
 
 /** Where the score starts when the visitor enters with sound (s into the recording). */
 export const SCORE_IN = 70.0;
@@ -147,8 +147,8 @@ export const INTRO_SPAN = INTRO_END - INTRO_START;
 
 /** Preserve the previous early-only 18% reduction within the opening's authored cadence. */
 const EARLY_SCROLL_SCALE = 0.82;
-/** ~20% less scroll from the film's first frame through shaft entry, not a playback-rate change. */
-const OPENING_SCROLL_SCALE = 0.8;
+/** About a third less scroll from the film's first frame through shaft entry than it was authored at, not a playback-rate change. */
+const OPENING_SCROLL_SCALE = 0.68;
 const INTRO_SCROLL = [
   [INTRO_START, T.prologue, 1],
   [T.prologue, T.clearing, 0.94 * EARLY_SCROLL_SCALE * OPENING_SCROLL_SCALE],

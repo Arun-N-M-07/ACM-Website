@@ -595,12 +595,7 @@ html[data-mist='deep'] .intro-layer {
   background: var(--warm);
   border-color: var(--warm);
 }
-.ctl-index {
-  border: 1px solid var(--line);
-  padding: 8px 16px;
-  background: rgba(11, 11, 12, .45);
-}
-.index-symbol { font-size: 20px; font-weight: 300; margin-left: 12px; }
+.index-symbol { font-size: 22px; font-weight: 400; line-height: 1; }
 .chapter-indicator,
 .ctl {
   white-space: nowrap;
@@ -618,37 +613,53 @@ html[data-mist='deep'] .intro-layer {
   }
 }
 
+.journey-line {
+  /* How far along: a line along the top of every screen, in as many parts as there are chapters. */
+  position: fixed;
+  z-index: 46;
+  top: calc(5px + env(safe-area-inset-top, 0px));
+  left: var(--gutter);
+  right: var(--gutter);
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(239, 233, 223, 0.34);
+  box-shadow: 0 0 0 1px rgba(6, 6, 8, 0.5), 0 1px 8px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.journey-line span {
+  position: absolute;
+  inset: 0;
+  background: var(--warm);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+/* (The parts: a gap at each chapter's end.) */
+.journey-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--parts) - 3px), rgba(6, 6, 8, 0.92) calc(100% / var(--parts) - 3px) calc(100% / var(--parts)));
+}
+
 .rail {
-  /* One column: label (on hover) · number · tick — the track runs through the ticks. */
-  --rail-row: 34px;
-  --rail-tick: 14px;
+  /* One column: label (on hover) · number · tick — the track runs through the ticks, and on to the percentage. */
+  --rail-row: 40px;
+  --rail-tick: 20px;
   position: fixed;
   right: var(--gutter);
   top: 50%;
   transform: translateY(-50%);
   z-index: 30;
-  /* A secondary guide, not a headline: subdued over the film until it is wanted — hovered, or
-     focused from the keyboard — then clear. (Only its opacity changes: nothing moves.) */
-  opacity: 0.5;
-  transition: opacity 0.5s var(--ease);
 }
-.rail:hover,
-.rail:focus-within {
-  opacity: 1;
-}
-/* (Touch screens can't hover: a little more present at rest.) */
-@media (hover: none) {
-  .rail {
-    opacity: 0.62;
-  }
-}
-/* Not a panel: a soft pool of shade under the column, so its type holds over the brightest frames
-   (the cloud, the aerial campus, the lit rooms) and all but vanishes over dark ones. */
+/* A plate under the figures and the track, as under the other controls, so they hold over the brightest frames (the cloud,
+   the aerial campus) as over the dark ones. (The active chapter's name, beside it, has its own.) */
 .rail::before {
   content: '';
   position: absolute;
-  inset: -40px -22px -40px -40px;
-  background: radial-gradient(ellipse 50% 50% at 66% 50%, rgba(6, 6, 8, 0.3), rgba(6, 6, 8, 0.14) 55%, rgba(6, 6, 8, 0) 100%);
+  inset: -14px -12px -16px auto;
+  width: 80px;
+  background: rgba(9, 9, 11, 0.5);
   pointer-events: none;
   z-index: -1;
 }
@@ -666,16 +677,16 @@ html[data-mist='deep'] .intro-layer {
   justify-content: flex-end;
   align-items: center;
 }
-/* The track: from the first tick's centre to the last's, through the ticks. */
+/* The track: from the first tick's centre, through the others, to one row past the last: the whole of the last chapter. */
 .rail-track {
   position: absolute;
-  right: calc(var(--rail-tick) / 2);
+  right: calc(var(--rail-tick) / 2 - 1.5px);
   top: calc(var(--rail-row) / 2);
-  bottom: calc(var(--rail-row) / 2);
-  width: 1px;
-  background: var(--line);
+  bottom: calc(var(--rail-row) / -2);
+  width: 3px;
+  background: rgba(239, 233, 223, 0.36);
   /* (A breath of shade so the track still reads over bright scenes — the aerial campus, the cloud.) */
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 5px rgba(0, 0, 0, 0.65);
   pointer-events: none;
 }
 .rail-fill {
@@ -687,25 +698,24 @@ html[data-mist='deep'] .intro-layer {
 }
 .rail button {
   display: grid;
-  grid-template-columns: auto 2.2em var(--rail-tick);
+  grid-template-columns: auto 1.7em var(--rail-tick);
   align-items: center;
   column-gap: 10px;
   height: var(--rail-row);
-  padding: 0 0 0 8px;
+  padding: 0 0 0 10px;
   /* Numerals: the navigation's figures — medium when inactive, bold when active (below). */
   font-family: var(--sans);
-  font-size: 12px;
-  font-weight: var(--w-meta);
+  font-size: 14px;
+  font-weight: var(--w-ui);
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: var(--t-num);
-  color: rgba(239, 233, 223, 0.84);
-  /* Legible over any frame the film passes through, without a panel behind it. */
+  color: rgba(239, 233, 223, 0.88);
   /* Each glyph carries its own close, dark halo — legible on the cloud and the sky without a
      panel behind the column. */
   text-shadow:
     0 0 1px rgba(0, 0, 0, 0.9),
-    0 0 3px rgba(0, 0, 0, 0.75),
-    0 0 7px rgba(0, 0, 0, 0.5);
+    0 0 3px rgba(0, 0, 0, 0.8),
+    0 0 8px rgba(0, 0, 0, 0.6);
 }
 .rail .num {
   text-align: right;
@@ -713,24 +723,30 @@ html[data-mist='deep'] .intro-layer {
 .rail .tick {
   position: relative;
   justify-self: stretch;
-  height: 1px;
-  background: var(--bone-dim);
-  transform: scaleX(0.5);
-  transform-origin: right;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+  height: 2px;
+  background: rgba(239, 233, 223, 0.8);
+  transform: scaleX(0.6);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
   transition: transform 0.35s var(--ease), background-color 0.35s var(--ease);
 }
 .rail .label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: var(--w-label);
-  letter-spacing: var(--t-label);
+  letter-spacing: var(--t-ui);
   text-transform: uppercase;
   white-space: nowrap;
+  margin-right: 4px;
+  padding: 7px 9px;
+  background: rgba(9, 9, 11, 0.62);
   opacity: 0;
   transform: translateX(6px);
   transition:
     opacity 0.3s var(--ease),
     transform 0.3s var(--ease);
+}
+.rail button:hover,
+.rail button:focus-visible {
+  color: #fff;
 }
 .rail button:hover .label,
 .rail button:focus-visible .label,
@@ -740,36 +756,150 @@ html[data-mist='deep'] .intro-layer {
 }
 /* The active chapter is unmistakable: its name always shown, its figure bold and full white, its tick lit. */
 .rail li.active button {
-  color: var(--bone);
+  color: #fff;
   font-weight: var(--w-title);
-}
-.rail li.active .label {
-  font-weight: var(--w-ui);
+  font-size: 16px;
 }
 .rail li.active .tick {
+  height: 3px;
   background: var(--warm);
   transform: scaleX(1);
 }
 .rail-percent {
   display: block;
-  margin-top: 10px;
-  padding-right: 0;
+  margin-top: calc(var(--rail-row) / 2 + 10px);
   text-align: right;
-  font: var(--w-ui) 11px/1 var(--sans);
+  font: var(--w-title) 18px/1 var(--sans);
   font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: var(--t-num);
+  letter-spacing: 0;
   color: var(--warm);
-  /* Each glyph carries its own close, dark halo — legible on the cloud and the sky without a
-     panel behind the column. */
   text-shadow:
     0 0 1px rgba(0, 0, 0, 0.9),
-    0 0 3px rgba(0, 0, 0, 0.75),
-    0 0 7px rgba(0, 0, 0, 0.5);
+    0 0 3px rgba(0, 0, 0, 0.8),
+    0 0 8px rgba(0, 0, 0, 0.6);
 }
 @media (max-height: 640px) {
   .rail {
-    --rail-row: 26px;
+    --rail-row: 31px;
   }
+}
+
+/* ── The controls over the picture: big enough to see and to press, and readable over any frame of it ── */
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid rgba(239, 233, 223, 0.5);
+  background: rgba(9, 9, 11, 0.62);
+  color: var(--bone);
+  font-family: var(--sans);
+  font-weight: var(--w-ui);
+  font-size: 15px;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition:
+    background-color 0.25s var(--ease),
+    border-color 0.25s var(--ease),
+    color 0.25s var(--ease),
+    opacity 0.45s var(--ease),
+    visibility 0.45s;
+}
+.hud-btn:hover {
+  border-color: var(--bone);
+  background: rgba(24, 24, 28, 0.82);
+}
+.hud-btn:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 3px;
+}
+.hud-btn svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+kbd {
+  display: inline-block;
+  margin: 0 3px;
+  padding: 4px 9px 5px;
+  border: 1px solid currentColor;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  font-family: var(--sans);
+  font-weight: var(--w-title);
+  font-size: 0.86em;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* (The words about keys are for those who are likely to have some.) */
+.only-keys {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .only-keys {
+    display: inline;
+  }
+  kbd.only-keys {
+    display: inline-block;
+  }
+}
+/* The sound: on, it is lit; off, it is struck through and stands back. */
+.sound {
+  min-width: 128px;
+  padding: 0 16px 0 13px;
+  gap: 9px;
+}
+.sound .sound-box {
+  fill: currentColor;
+}
+.sound[aria-checked='true'] {
+  border-color: var(--warm);
+  color: #fff;
+}
+.sound[aria-checked='true'] svg {
+  color: var(--warm);
+}
+.sound[aria-checked='false'] {
+  color: rgba(239, 233, 223, 0.8);
+}
+.sound > span + span {
+  margin-left: -5px;
+}
+/* How to go on (TravelCue): at the foot, when the journey rests. */
+.travel-cue {
+  position: fixed;
+  z-index: 44;
+  left: 50%;
+  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom, 0px));
+  min-height: 52px;
+  padding: 0 20px 0 22px;
+  font-size: 16px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+}
+.travel-cue[data-on='true'] {
+  opacity: 1;
+  visibility: visible;
+}
+.travel-cue small {
+  font-size: 14px;
+  font-weight: var(--w-meta);
+  color: var(--bone-2);
+}
+.travel-cue svg {
+  color: var(--warm);
+}
+html[data-mist='deep'] .travel-cue,
+html[data-mist='deep'] .journey-line {
+  opacity: 0;
 }
 
 .dossier-backdrop {
@@ -2033,6 +2163,19 @@ html[data-fallback='true'] .archive-controls {
   .rail {
     display: none;
   }
+  .journey-line {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  /* (Over the film's own two, the sound and the skip.) */
+  .travel-cue[data-film='true'] {
+    bottom: calc(var(--gutter-y) + 62px + env(safe-area-inset-bottom, 0px));
+  }
+  .travel-cue {
+    min-height: 48px;
+    padding: 0 14px 0 16px;
+    font-size: 15px;
+  }
   .topbar {
     gap: 14px;
     padding-top: calc(14px + env(safe-area-inset-top));
@@ -2042,6 +2185,30 @@ html[data-fallback='true'] .archive-controls {
   }
   .controls {
     gap: 12px;
+  }
+  /* (The speaker, and on or off: the word for it is there for whoever is read to.) */
+  .topbar .sound {
+    min-width: 0;
+    padding: 0 13px 0 11px;
+    gap: 7px;
+  }
+  .topbar .sound-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .topbar .sound > span + span {
+    margin-left: 0;
+  }
+  .ctl-index {
+    padding: 0 13px 0 15px;
+    gap: 8px;
+  }
+  /* (The domains' own numbers have the foot of the screen there.) */
+  html[data-teams='inside'] .travel-cue {
+    display: none;
   }
   .ctl {
     font-size: 10px;
@@ -2124,8 +2291,11 @@ html[data-fallback='true'] .archive-controls {
    the picture, where the rooms' titles and the portal's sign are — and, as upright, the motion
    switch is left to the index. */
 @media (orientation: landscape) and (max-height: 520px) {
+  .rail {
+    display: none;
+  }
   .topbar {
-    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-top: calc(12px + env(safe-area-inset-top));
     padding-bottom: 8px;
   }
   .ctl-motion {
@@ -2150,24 +2320,6 @@ html[data-fallback='true'] .archive-controls {
     font-size: 12px;
     letter-spacing: 0.16em;
     gap: 8px;
-  }
-  .ctl-music {
-    min-width: 0;
-  }
-  .ctl-music .ctl-label {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ctl-index {
-    padding: 8px 10px;
-    flex-shrink: 0;
-  }
-  .index-symbol {
-    margin-left: 6px;
-    font-size: 18px;
-    line-height: 1;
   }
 }
 @media (max-width: 340px) {

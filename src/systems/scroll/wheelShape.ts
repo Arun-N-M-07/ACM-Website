@@ -22,7 +22,7 @@ import { progress } from './progress';
 /** How quickly the input-speed estimate follows (s): a few frames. */
 const TAU = 0.025;
 /** Input speed (px/s) at which the gain has halved; and how sharply it falls beyond. */
-const KNEE = 1100;
+const KNEE = 1350;
 const SHARP = 2;
 /** The least a fling is scaled by. */
 const FLOOR = 0.2;

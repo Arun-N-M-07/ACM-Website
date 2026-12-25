@@ -24,7 +24,8 @@ try {
         return { intro: a.intro.snapshot(), visible: g?.visible, letters: g?.children.map((m) => ({ y: m.position.y, visible: m.visible, rotation: m.rotation.toArray().slice(0, 3) })), material: g?.children[0].material.type, count: g?.children.length, overflow: document.documentElement.scrollWidth > innerWidth };
       });
     };
-    const rise = await poseAt(141), whole = await poseAt(144.6), reverse = await poseAt(141);
+    // (Whole from beat 144.6: just past it, as the page can only be put on a whole pixel.)
+    const rise = await poseAt(141), whole = await poseAt(144.7), reverse = await poseAt(141);
     check(rise.visible && rise.count === 7 && rise.letters[0].visible && !rise.letters.at(-1).visible, `${label}: seven physical letters emerge sequentially`, rise);
     check(whole.letters.every((m) => m.visible && Math.abs(m.y) < 1e-5), `${label}: full wordmark settles into place`, whole);
     check(whole.material === 'ShaderMaterial' && whole.letters.every((m) => m.rotation.every((n) => n === 0)), `${label}: imported lacquer material and straight physical rise`, whole);

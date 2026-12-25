@@ -138,10 +138,13 @@ export function IndexMenu() {
           <p className="kicker">Keys</p>
           <ul className="index-keys">
             <li>
-              <span className="kbd">Scroll</span> / <span className="kbd">Space</span> travel · hold the portal to enter the Crew
+              <span className="kbd">Space</span> on to the next stop · <span className="kbd">Shift</span> + <span className="kbd">Space</span> back
             </li>
             <li>
-              <span className="kbd">N</span> / <span className="kbd">P</span> next / previous stop
+              <span className="kbd">Scroll</span> travel freely · hold the portal, or press <span className="kbd">Space</span>, to enter the Crew
+            </li>
+            <li>
+              <span className="kbd">N</span> / <span className="kbd">P</span> jump to the next / previous stop
             </li>
             <li>
               <span className="kbd">M</span> index · <span className="kbd">T</span> text version

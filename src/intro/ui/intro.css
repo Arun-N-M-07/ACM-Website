@@ -10,131 +10,40 @@
   pointer-events: none;
 }
 
-/* Skip: quiet, bottom right; arrives a moment after the threshold. */
-.intro-skip {
-  position: fixed;
-  right: var(--gutter);
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
-  pointer-events: auto;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone);
-  opacity: 0;
-  padding: 10px 0 10px 14px;
-  animation: intro-arrive 1.6s var(--ease) 3.2s forwards;
-  transition: color 0.3s var(--ease);
-}
-.intro-skip::before {
-  content: '';
-  display: inline-block;
-  width: 18px;
-  height: 1px;
-  margin: 0 10px 3px 0;
-  background: currentColor;
-  opacity: 0.5;
-  vertical-align: middle;
-}
-.intro-skip:hover,
-.intro-skip:focus-visible {
-  color: #fff;
-}
-/* The sound, opposite: the same quiet voice. */
+/* Skip, bottom right; the sound, opposite. (Their look is the journey's controls': .hud-btn, globals.css.) */
+.intro-skip,
 .intro-sound {
   position: fixed;
-  left: var(--gutter);
   bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
   pointer-events: auto;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone);
-  opacity: 0;
-  padding: 10px 14px 10px 0;
-  animation: intro-arrive 1.6s var(--ease) 3.2s forwards;
-  transition: color 0.3s var(--ease);
+  animation: intro-arrive 0.7s var(--ease) 0.7s both;
 }
-.intro-sound::before {
-  content: '';
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin: 0 10px 1px 0;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  vertical-align: middle;
-  opacity: 0.7;
+.intro-skip {
+  right: var(--gutter);
+  min-height: 52px;
+  padding: 0 20px 0 22px;
+  font-size: 16px;
 }
-.intro-sound[aria-pressed='true']::before {
-  background: currentColor;
-}
-.intro-sound:hover,
-.intro-sound:focus-visible {
-  color: #fff;
+.intro-sound {
+  left: var(--gutter);
 }
 @keyframes intro-arrive {
-  to {
-    opacity: 0.42;
-  }
-}
-
-/* The rest cue: a breathing rule and a word, bottom centre. */
-.intro-cue {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  opacity: 0;
-  transition: opacity 1.2s var(--ease);
-  color: var(--bone);
-}
-.intro-cue[data-on='true'] {
-  opacity: 0.55;
-}
-.intro-cue-line {
-  width: 1px;
-  height: 34px;
-  background: linear-gradient(to bottom, transparent, currentColor);
-  transform-origin: top;
-  animation: intro-cue 2.4s ease-in-out infinite;
-}
-.intro-cue-word {
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 9px;
-  letter-spacing: var(--t-mark);
-  text-transform: uppercase;
-}
-@keyframes intro-cue {
-  0% {
-    transform: scaleY(0.2);
+  from {
     opacity: 0;
   }
-  45% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleY(1) translateY(12px);
-    opacity: 0;
+}
+@media (max-width: 760px) {
+  .intro-skip {
+    min-height: 48px;
+    padding: 0 14px 0 16px;
+    font-size: 15px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro-cue-line {
-    animation: none;
-  }
   .intro-skip,
   .intro-sound {
-    animation-duration: 0.01s;
+    animation: none;
   }
 }
 

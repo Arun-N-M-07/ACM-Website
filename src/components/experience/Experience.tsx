@@ -19,7 +19,7 @@ import { fontsReady } from '@/systems/textures/typeset';
 import { MusicDirector } from './MusicDirector';
 import { SoundDirector } from './SoundDirector';
 import { JourneyLoop } from './JourneyLoop';
-import { ChapterRail } from './ChapterRail';
+import { ChapterRail, JourneyLine } from './ChapterRail';
 import { Dossier } from './Dossier';
 import { IndexMenu } from './IndexMenu';
 import { KeyboardNav } from './KeyboardNav';
@@ -33,6 +33,7 @@ import { IntroExperience } from '@/intro/IntroExperience';
 import { introDebug } from '@/intro/debug';
 import { teamsDebug } from '@/teams/debug';
 import { TopBar } from './TopBar';
+import { TravelCue } from './TravelCue';
 
 const ExperienceCanvas = dynamic(() => import('@/experience/ExperienceCanvas'), { ssr: false });
 
@@ -134,7 +135,8 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
 
   return (
     <>
-      <div className="stage" tabIndex={-1}>
+      <div className="stage" tabIndex={-1} aria-label="The journey" aria-describedby="how-to-travel">
+        <p id="how-to-travel" className="sr-only">Press Space to travel on to the next stop, Shift and Space to go back.</p>
         {fontsOk && webgl === 'ok' && (
           <SafeBoundary name="canvas" fallback={null} onError={() => useExperience.getState().set({ webgl: 'failed' })}>
             <ExperienceCanvas key={canvasKey} />
@@ -146,8 +148,10 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
       <IntroExperience />
       <EventsUI />
       <TeamsExperience />
+      <JourneyLine />
       <ChapterRail />
       <TopBar />
+      <TravelCue />
       <IndexMenu />
       <Dossier />
       {threshold && <LoadingScreen />}

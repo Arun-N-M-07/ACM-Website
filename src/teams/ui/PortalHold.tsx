@@ -106,7 +106,12 @@ export function PortalHold() {
         <span className="portal-label-bar">
           <span ref={bar} />
         </span>
-        <span className="portal-label-sub">to enter the Crew</span>
+        <span className="portal-label-sub">
+          <span className="only-keys">
+            or press <kbd>Space</kbd>{' '}
+          </span>
+          to enter the Crew
+        </span>
       </div>
     </div>
   );

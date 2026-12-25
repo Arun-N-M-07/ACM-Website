@@ -54,7 +54,7 @@ const PORTAL_VH = 210 * 0.94;
  * The Teams world: one continuous orbit of the spine — an establishing view,
  * the six domain cards, and the pull-back that closes the journey.
  */
-const TEAMS_VH = 720;
+const TEAMS_VH = 610;
 /**
  * The return: a continuation past the last domain, in which the world comes apart into tiles and is
  * swallowed by the mist the opening begins in — and, inside it, the journey begins again
@@ -62,7 +62,7 @@ const TEAMS_VH = 720;
  * phone, more than a single fling). One finite track, read cyclically: nothing is appended, nothing
  * grows.
  */
-const RETURN_VH = 300;
+const RETURN_VH = 255;
 
 const SEGMENT_WEIGHTS: { id: SegmentId; vh: number }[] = [
   // The opening's localized scroll density; later segments retain their own vh distances.

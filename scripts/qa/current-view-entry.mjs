@@ -56,7 +56,9 @@ try {
       const vh = (from, to) => (a.intro.progressAt(to) - a.intro.progressAt(from)) * span;
       return { prologue: vh(-44, -28), story: vh(4, 19), reveal: vh(84, 103), ascent: vh(120, 155.5), descent: vh(155.5, 201), arrival: (a.events.track.arrival.end - a.events.track.arrival.start) * span };
     });
-    for (const [key, expected] of Object.entries({ prologue: 150.4, story: 141, reveal: 190, ascent: 355, descent: 455, arrival: 180 })) {
+    // (Ten viewport-heights a beat, at each stretch's own density: intro/timeline INTRO_SCROLL. The hall keeps its real walk.)
+    const early = 0.82 * 0.68, slow = 0.94 * early, opening = 0.68;
+    for (const [key, expected] of Object.entries({ prologue: 160 * slow, story: 150 * slow, reveal: 190 * early, ascent: 355 * opening, descent: 165 * opening + 30 * (opening + 1) / 2 + 260, arrival: 180 })) {
       assert.ok(Math.abs(pacing[key] - expected) < 0.1, `${device}: localized ${key} distance ${pacing[key]}`);
     }
     const logo = await page.$eval('.wordmark-logo', (img) => ({ loaded: img.complete && img.naturalWidth > 0, width: img.getBoundingClientRect().width, label: img.closest('button').getAttribute('aria-label') }));

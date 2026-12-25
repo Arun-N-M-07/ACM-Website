@@ -19,7 +19,7 @@ export const CAMERA_STATES = {
 /** Tuning for the scroll → camera response. */
 export const CAMERA_RESPONSE = {
   /** Exponential damping rate applied to scroll progress before sampling shots. */
-  progressDamping: 5.5,
+  progressDamping: 7,
   /** Gentle hand-held drift in cinematic mode (radians / metres). Disabled with reduced motion. */
   driftAngle: 0.0035,
   driftPosition: 0.02,

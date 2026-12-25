@@ -100,7 +100,7 @@ iPhone/Android, browser-toolbar safe-area or Safari GPU verification.
 ## Subsequent scroll refinement
 
 Events keeps its existing single Lenis. The physical hall/room uses ordinary
-`lerp: 0.085`, with constant pixel gain from the opening door; the editorial uses
+smoothing (`FOLLOW`, ScrollTimeline), with constant pixel gain from the opening door; the editorial uses
 `lerp: 1` so wheel velocity/direction are reflected immediately without an added
 settling tail. Touch remains native. The camera follows Events navigation directly
 instead of applying a second damped progress, and the Intro's extra cap/follow

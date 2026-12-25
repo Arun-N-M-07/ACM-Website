@@ -699,6 +699,7 @@ export function EventsUI() {
             <span className="evx-arrow" aria-hidden="true">
               ↓
             </span>
+            <kbd className="only-keys" aria-hidden="true">Space</kbd>
           </button>
         </div>
       </section>
