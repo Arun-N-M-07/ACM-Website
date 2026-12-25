@@ -24,6 +24,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { onStage, passesOf } from '@/experience/backstage';
 import { LENS_IDLE_RELEASE, type Lens, lenses } from '@/experience/lens';
 import { experience, useExperience } from '@/store/experience';
 import { look } from '../look';
@@ -128,10 +129,15 @@ function Composer() {
   fitRef.current = fit;
   useEffect(() => {
     const L = live.current;
-    // Warm: one pass through the whole chain now (bloom included), so its programs are linked
-    // behind the loader, not on the first frame of the film.
-    fitRef.current();
-    res.composer.render(0);
+    // Warm: one pass through the whole chain (bloom included) behind the loader, so its programs are
+    // linked there, not on the first frame of the film.
+    const off = onStage({
+      roots: () => passesOf(gl, res.composer),
+      draw: () => {
+        fitRef.current();
+        res.composer.render(0);
+      },
+    });
     const lens: Lens = {
       wants: introOnScreen,
       render(dt) {
@@ -162,9 +168,10 @@ function Composer() {
     };
     lenses.intro = lens;
     return () => {
+      off();
       if (lenses.intro === lens) lenses.intro = null;
     };
-  }, [res]);
+  }, [gl, res]);
 
   return null;
 }
@@ -184,6 +191,8 @@ function CssGrade() {
   useEffect(
     () => () => {
       canvas.style.filter = '';
+      // (In development React cleans up once at the start, by when a frame may have set it: it is set again.)
+      last.current = '';
     },
     [canvas],
   );

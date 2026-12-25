@@ -13,35 +13,16 @@
  * address bar no longer carries it and a refresh is a normal entry again.
  * Without one, Enter always starts the opening from its first frame, whatever
  * the browser remembered (a restored scroll offset, a stale dossier…).
+ * (Entering itself is ./entry: the red pill at the site's front door goes in the
+ * same way, without ever showing this.)
  */
 import { useEffect, useRef, useState } from 'react';
-import { SEGMENTS } from '@/config/timeline';
-import { eventBySlug, EVENTS } from '@/content/events';
 import { useExperience } from '@/store/experience';
 import { MUSIC } from '@/config/music';
 import { isAvailable } from '@/content/media';
 import { music } from '@/systems/audio/music';
-import { TEAM_DOMAINS } from '@/content/teams';
-import { goToChapter, goToDomain, goToRoom } from './navigation';
-import { jumpToProgress } from '@/systems/scroll/ScrollTimeline';
 import { CHAPTER } from '@/content/chapter';
-import { SCORE_IN, T } from '@/intro/timeline';
-import { progressAtIntroTime } from '@/intro/controller';
-
-/** Where a deep link points, as an action — or null (no link: the film plays). */
-function deepLink(): (() => void) | null {
-  const hash = window.location.hash.replace('#', '');
-  if (!hash || hash === 'archive') return null;
-  // Followed once: take it out of the address bar (a later refresh is a normal entry).
-  history.replaceState(history.state, '', window.location.pathname + window.location.search);
-  if (hash === 'crew' || hash === 'team' || hash === 'teams') return () => goToChapter('teams');
-  const domain = TEAM_DOMAINS.findIndex((d) => d.slug === hash);
-  if (domain >= 0) return () => goToDomain(domain);
-  if (hash in SEGMENTS) return () => jumpToProgress(SEGMENTS[hash as keyof typeof SEGMENTS].start + 0.002);
-  const ev = eventBySlug(hash);
-  if (ev) return () => goToRoom(EVENTS.indexOf(ev));
-  return null;
-}
+import { enterJourney, startScore } from './entry';
 
 /** How long Enter may wait for the score to buffer before the film starts without waiting. */
 const SCORE_WAIT_MS = 9000;
@@ -91,24 +72,8 @@ export function LoadingScreen() {
   if (gone) return null;
 
   const enter = (withMusic: boolean) => {
-    if (withMusic) {
-      // Inside the click: the gesture every browser needs before it plays sound.
-      void music.playFrom(SCORE_IN, MUSIC.fade);
-      set({ musicOn: true });
-    }
-    const link = deepLink();
-    // A normal entry starts the journey at its beginning, deterministically: the scroll, the
-    // camera's progress, and anything left open, whatever the browser restored.
-    set({ phase: 'cinematic', dossier: null, menuOpen: false, activeRoom: -1 });
-    // (The film's first frame — the track begins a little before it, in the mist the loop comes round through.)
-    if (!link) jumpToProgress(progressAtIntroTime(T.prologue));
-    // Keyboard focus must not be left on a button, or Space would press it
-    // instead of scrolling the journey.
-    requestAnimationFrame(() => {
-      (document.activeElement as HTMLElement | null)?.blur();
-      document.querySelector<HTMLElement>('.stage')?.focus({ preventScroll: true });
-      link?.();
-    });
+    if (withMusic) startScore();
+    enterJourney();
   };
 
   const leaving = phase !== 'loading' && phase !== 'ready';

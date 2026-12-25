@@ -65,6 +65,7 @@ import { look } from '../look';
 import { introFrame } from '../state';
 import { T } from '../timeline';
 import { letterField, noise3D } from './gasFields';
+import { onStage, onView } from '@/experience/backstage';
 import { activePaper } from '../story/paperOccluders';
 import { CAN, dissolveAt, floodRadius, formAt, unstableAt, gasAmount, GROUND_Y, LETTERS, ROLL_AXLE, ROLL_FROM, rollAt, type RollState, smogOn, WORDS } from './layout';
 import { LAMP, LAMP2 } from './RoadLamp';
@@ -514,22 +515,29 @@ export function GasVolume() {
     res.mat.uniforms.uShadows.value = level <= 0 ? 1 : 2;
   }, [res, size.width, size.height, quality, degrade]);
 
-  // Warm: one march into the gas's own target as soon as it is built (behind the loader), so its
-  // program is linked — for that target — and its fields uploaded before the film's first frame.
-  // (It lives in a scene of its own, which the world's shader warm-up never sees.)
+  // Warm: one march into the gas's own target behind the loader, so its program is linked — for that
+  // target — and its fields uploaded before the film's first frame. (It lives in a scene of its own,
+  // which the world's shader warm-up never sees.)
   const camera = useThree((s) => s.camera);
-  useEffect(() => {
-    const prev = gl.getRenderTarget();
-    gl.setRenderTarget(res.target);
-    gl.render(volume.scene, camera);
-    gl.setRenderTarget(prev);
-  }, [gl, res, volume, camera]);
+  useEffect(
+    () =>
+      onStage({
+        roots: () => [volume.scene],
+        draw: () => {
+          const prev = gl.getRenderTarget();
+          gl.setRenderTarget(res.target);
+          gl.render(volume.scene, camera);
+          gl.setRenderTarget(prev);
+        },
+      }),
+    [gl, res, volume, camera],
+  );
 
   useFrame(({ camera, clock }) => {
     const t = introFrame.t;
     const on = introFrame.active && t < T.release - 0.5 ? t >= T.prologue - 1 : introFrame.active && smogOn(t);
     if (composite.current) composite.current.visible = on;
-    if (!on) return;
+    if (!on || !onView()) return;
     const u = res.mat.uniforms;
     rollAt(t, roll);
     u.uTime.value = clock.elapsedTime * (reduced ? 0.2 : 1);

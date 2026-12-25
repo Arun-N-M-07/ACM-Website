@@ -19,7 +19,7 @@ try {
     await page.setViewport({ width, height, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
     page.on('pageerror', (e) => errors.push(`${device}: ${e.message}`));
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/audio/')) errors.push(`${r.status()} ${r.url()}`); });
-    await page.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
     await page.click('[aria-label="Enter silently"]');
     await wait(600);

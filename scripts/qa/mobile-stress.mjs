@@ -44,7 +44,7 @@ async function boot(name = 'phone', width = 390, height = 844, { reduced = false
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 750000 / 8, uploadThroughput: 250000 / 8 });
   }
   const started = Date.now();
-  await page.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
   observations.push({ name, loadReadyMs: Date.now() - started, simulatedSlowNetwork: slow });
   await page.touchscreen.tap(...Object.values(await centre(page, '[aria-label="Enter silently"]')));

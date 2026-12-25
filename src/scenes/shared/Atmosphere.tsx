@@ -4,11 +4,12 @@
  * dusk campus to the underground facility as the camera goes below ground.
  */
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
-import { Color, FogExp2, PMREMGenerator } from 'three';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { Color, FogExp2, PMREMGenerator, type Texture } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { PALETTE } from '@/config/palette';
 import { QUALITY } from '@/config/quality';
+import { building, linkedFor } from '@/experience/backstage';
 import { lerp, smoothstep } from '@/systems/camera/pose';
 import { useExperience } from '@/store/experience';
 import { teamsFrame } from '@/teams/state';
@@ -41,18 +42,27 @@ export function Atmosphere() {
     };
   }, [scene, fog, bg]);
 
-  // A cheap procedural environment map for believable steel / glass / floor reflections.
-  useEffect(() => {
+  // A cheap procedural environment map for believable steel / glass / floor reflections. (The room it is
+  // taken from is drawn once its programs are linked: waiting for them there and then froze a first visit for
+  // a third of a second. Every other material's program depends on whether there is one, so they wait for it.)
+  useLayoutEffect(() => {
     if (!QUALITY[quality].environmentMap) return;
-    const pmrem = new PMREMGenerator(gl);
+    let alive = true;
+    let env: Texture | null = null;
+    const made = building('first');
     const room = new RoomEnvironment();
-    const env = pmrem.fromScene(room, 0.04).texture;
-    scene.environment = env;
-    room.dispose();
-    pmrem.dispose();
+    const pmrem = new PMREMGenerator(gl);
+    void linkedFor(gl, room).then(() => {
+      if (alive) scene.environment = env = pmrem.fromScene(room, 0.04).texture;
+      room.dispose();
+      pmrem.dispose();
+      made();
+    });
     return () => {
+      alive = false;
+      made();
       scene.environment = null;
-      env.dispose();
+      env?.dispose();
     };
   }, [gl, scene, quality]);
 

@@ -24,6 +24,7 @@ import { evaluateIntroShot } from '@/intro/camera';
 import { introTimeAt, progressAtIntroTime, syncIntro } from '@/intro/controller';
 import { eventEntryActive } from '@/scenes/events/track';
 import { introFrame } from '@/intro/state';
+import { backstage } from '@/experience/backstage';
 import { experience } from '@/store/experience';
 import { world } from '@/scenes/shared/blend';
 import { progress } from '@/systems/scroll/progress';
@@ -94,7 +95,7 @@ export function CameraRig() {
             progress.value = want;
             fadingOut.current = false;
           }
-        } else if (st.phase !== 'travel') fx.fade = Math.max(0, fx.fade - dt * 4);
+        } else if (st.phase !== 'travel' && !backstage.held) fx.fade = Math.max(0, fx.fade - dt * 4);
       }
     } else {
       lastStop.current = -1;
@@ -136,7 +137,8 @@ export function CameraRig() {
       }
       progress.value += step;
       if (Math.abs(progress.target - progress.value) < 1e-6) progress.value = progress.target;
-      if (st.phase !== 'travel' && !progress.pending) {
+      // (Dark for as long as there is no world to show: a canvas lost and built again, experience/backstage.)
+      if (st.phase !== 'travel' && !progress.pending && !backstage.held) {
         fx.fade = Math.max(0, fx.fade - dt * progress.fadeInRate);
         if (fx.fade === 0) progress.fadeInRate = 2.5;
       }

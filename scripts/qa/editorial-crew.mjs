@@ -174,7 +174,7 @@ try {
   await page.goto(`${base}/archive`,{waitUntil:'networkidle0'});
   assert.ok(await page.$eval('.crew-index button',e=>parseFloat(getComputedStyle(e).transitionDuration)<.001),'Reduced motion disables perceptible transitions');
   // Text Version uses its original native scroller; it must not move the 3D journey.
-  await page.goto(`${base}/?debug#archive`,{waitUntil:'domcontentloaded'});
+  await page.goto(`${base}/journey?debug#archive`,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__acm && document.documentElement.dataset.archive==='open',{timeout:180000});
   const progress=await page.evaluate(()=>window.__acm.progress.target);
   for(const id of ['about','programmes','gallery','team','alumni','newsletter','faq','contact']) {

@@ -1,25 +1,27 @@
-import { ArchiveDocument } from '@/components/archive/ArchiveDocument';
-import { ArchiveLayerControls } from '@/components/archive/ArchiveLayerControls';
-import { Experience } from '@/components/experience/Experience';
+import type { Viewport } from 'next';
+import { Behind } from '@/components/offer/Behind';
+import { Offer } from '@/components/offer/Offer';
+import { SEGMENTS } from '@/config/timeline';
+import { EVENTS } from '@/content/events';
+import { TEAM_DOMAINS } from '@/content/teams';
+
+export const viewport: Viewport = { themeColor: '#000000' };
 
 /**
- * Home: the immersive journey, plus the complete chapter as server-rendered
- * HTML in the #archive layer (the text version / no-WebGL edition), so every
- * fact on the page is crawlable and reachable without the 3D.
+ * Every #name the journey opens at (experience/entry's deepLink reads them). Links shared while the journey was
+ * this page (/#events, /#prodigy…) carry one, and are passed on to it.
+ */
+const SECTIONS = ['crew', 'team', 'teams', ...Object.keys(SEGMENTS), ...TEAM_DOMAINS.map((d) => d.slug), ...EVENTS.map((e) => e.slug)];
+
+/**
+ * Home: the intro, and its two ways in — the 3D journey, which is loaded behind the film and opened in place (/journey
+ * is the same journey, for whoever comes to it directly), or the chapter as a page (/archive).
  */
 export default function Home() {
   return (
     <>
-      <a className="skip-link" href="#archive">
-        Skip the 3D journey — read ACM-CEG as a page
-      </a>
-      <main id="journey">
-        <Experience />
-      </main>
-      <div id="archive" className="archive-layer" data-lenis-prevent inert>
-        <ArchiveLayerControls />
-        <ArchiveDocument headingLevel={2} />
-      </div>
+      <Offer sections={[...new Set(SECTIONS)]} />
+      <Behind />
     </>
   );
 }

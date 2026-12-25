@@ -12,7 +12,7 @@ export default function ArchivePage() {
   return (
     <main className="archive-page chapter-edition">
       <p className="archive-back">
-        <a className="text-link" href="/">
+        <a className="text-link" href="/journey">
           ← Enter the 3D journey
         </a>
       </p>

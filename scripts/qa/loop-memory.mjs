@@ -11,7 +11,7 @@
 import puppeteer from 'puppeteer-core';
 const args = process.argv.slice(2);
 const TRACE = args.includes('--trace');
-const [url = 'http://localhost:3100', loopsArg = '5', sound = 'quiet'] = args.filter((a) => a !== '--trace');
+const [url = 'http://localhost:3100/journey', loopsArg = '5', sound = 'quiet'] = args.filter((a) => a !== '--trace');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const W = Number(process.env.W ?? 1440);
 const H = Number(process.env.H ?? 900);

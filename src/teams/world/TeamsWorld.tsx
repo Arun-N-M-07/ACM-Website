@@ -15,6 +15,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { type Group, HalfFloatType, type Material, type Object3D, type Texture, Vector3, WebGLRenderTarget } from 'three';
+import { backstage } from '@/experience/backstage';
 import { useExperience } from '@/store/experience';
 import { useLightAnchor } from '@/systems/lighting/lightPool';
 import { smoothstep } from '@/systems/camera/pose';
@@ -68,7 +69,9 @@ export function TeamsWorld() {
     let poll = 0;
     ready.current = false;
     const done = () => {
-      if (alive) ready.current = true;
+      if (!alive) return;
+      ready.current = true;
+      backstage.complete = true;
     };
     const id = window.setTimeout(() => {
       const g = group.current;

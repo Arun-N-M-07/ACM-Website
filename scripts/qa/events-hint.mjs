@@ -49,7 +49,7 @@ try {
     if(reduced) await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     page.on('pageerror', e=>errors.push(`${name}: ${e.message}`));
     page.on('console', m=>{ if(m.type()==='error') errors.push(`${name}: ${m.text()}`); });
-    await page.goto(`${base}/?debug`,{waitUntil:'domcontentloaded'});
+    await page.goto(`${base}/journey?debug`,{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.loader[data-state="ready"]',{timeout:240000});
     assert.equal(await page.$eval('.evx-room-hint',e=>e.dataset.on),'false','No hint during loading');
     await page.click('[aria-label="Enter silently"]');

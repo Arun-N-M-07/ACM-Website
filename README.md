@@ -8,6 +8,8 @@ CEG red building → drone ascent → the campus → straight down the light-wel
 → travel through it → THE TEAM → the Teams world: CORE and six domain cards around a spine
 ```
 
+**Two ways in.** The site opens on a short film: a figure walks out of a lit doorway and holds out two pills. While it plays, the 3D journey is loaded behind it, so the red pill opens straight into it; the blue one opens the same chapter as a light, readable page (`/archive`). See [the front door](docs/ARCHITECTURE.md#the-front-door-componentsoffer).
+
 The event rooms are walk-in installations that perform their event as you scroll (columns that sort themselves for Head First, balloons rising over a contest for CodeX, a machine that boots for Bell Labs…). The corridor ends at a portal: press and hold it (mouse, touch or keyboard) and the world reacts stage by stage for two seconds, then carries you through a tunnel of light to **THE TEAM** — the words built as architecture, which scrolling flies you through into the **Teams world**: a massive vertebral spine with CORE and the chapter's six domains on frosted cards around it. Scroll orbits the spine card by card; choose any card and the camera flies through its surface into the domain's room: its name and members, on a screen at the end of a space in the domain's tone. See [docs/TEAMS_WORLD.md](docs/TEAMS_WORLD.md).
 
 Content is never loose text over the 3D: every piece is a **plate** — a crisp HTML card that lifts out of the thing it describes (the clock tower, a room's title wall, the portal) and stays tied to it with a leader line and a pin; in the Teams world an open domain becomes a screen in a darkened room, its details typed in beside it. The facility has a split-flap departures board of every programme.
@@ -35,11 +37,11 @@ Node 20+ (tested with Node 22). `npm run dev` / `build` first run `scripts/scan-
 
 ```
 src/
-  app/                    Next.js App Router: /, /archive, /events/[slug], sitemap, robots, OG image
+  app/                    Next.js App Router: / (the intro), /journey (the 3D), /archive, /events/[slug], sitemap, robots, OG image
   content/                ← everything a committee edits: chapter, events, prodigy, teams (CORE + the
                             six domains + members), faculty, alumni, gallery, faq, newsletter, media manifest
   config/                 world layout, scroll timeline, camera states, quality tiers, palette, asset slots
-  experience/             canvas root, chapter streaming (SceneDirector), shader warm-up
+  experience/             canvas root, chapter streaming (SceneDirector), and how the world is prepared (backstage, ShaderWarmup)
   scenes/
     campus/               sky, the CEG building (cegModel.ts), grounds, fountains + light-well, OSM campus
     underground/          material kit, descent shaft, facility hall
@@ -62,6 +64,7 @@ src/
     performance/          device tiers, WebGL detection, GPU resource disposal
     geometry/             merge / metric-UV helpers
   components/
+    offer/                the intro at / (a film, three stills and a drawing), and the journey loaded behind it
     experience/           HTML layer: loader, top bar, rail, chapter copy, captions, dossier,
                           content plates, index, keyboard, music director
     archive/              the printed edition (server-rendered)

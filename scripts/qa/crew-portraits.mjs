@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import sharp from 'sharp';
 
-const [, , url = 'http://localhost:3100', out = '/tmp/acm-crew-portraits'] = process.argv;
+const [, , url = 'http://localhost:3100/journey', out = '/tmp/acm-crew-portraits'] = process.argv;
 const W = Number(process.env.W ?? 1440);
 const H = Number(process.env.H ?? 900);
 const MOBILE = !!process.env.MOBILE;

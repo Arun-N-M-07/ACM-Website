@@ -4,7 +4,7 @@ export default function NotFound() {
       <p className="kicker">404 · Off the map</p>
       <h1 className="archive-title">This room doesn’t exist.</h1>
       <p>
-        <a className="text-link" href="/">
+        <a className="text-link" href="/journey">
           Back to the red building →
         </a>{' '}
         ·{' '}

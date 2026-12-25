@@ -8,7 +8,7 @@
 //
 //   node scripts/qa/audio.mjs [url]
 import puppeteer from 'puppeteer-core';
-const url = process.argv[2] ?? 'http://localhost:3100';
+const url = process.argv[2] ?? 'http://localhost:3100/journey';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // (Env: W, H, MOBILE=1, DPR — as the other QA scripts.)
 const W = Number(process.env.W ?? 1440);

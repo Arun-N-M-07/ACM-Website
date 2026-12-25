@@ -33,7 +33,7 @@ async function boot(name, width, height, { touch = false, reduced = false } = {}
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/audio/')) errors.push(`${name}: ${r.status()} ${r.url()}`); });
-  await page.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
   await sleep(600);
   await page.click('[aria-label="Enter silently"]');

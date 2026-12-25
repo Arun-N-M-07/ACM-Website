@@ -1,7 +1,7 @@
 // Frame-time probe: smooth-scroll a range of the journey and report slow frames.
 //   node scripts/qa/probe.mjs <url> <fromProgress> <toProgress> <seconds>
 import puppeteer from 'puppeteer-core';
-const [, , url = 'http://localhost:3100', a = '0', b = '1', secs = '60'] = process.argv;
+const [, , url = 'http://localhost:3100/journey', a = '0', b = '1', secs = '60'] = process.argv;
 const from = Number(a);
 const to = Number(b);
 const browser = await puppeteer.launch({

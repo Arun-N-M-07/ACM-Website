@@ -226,10 +226,13 @@ img {
   font-size: 12px;
   padding: 10px 14px;
   transform: translateY(-160%);
+  /* (Nor drawn, until it has the focus: an iPhone that has been turned shows what lies just above the page, behind its clock.) */
+  opacity: 0;
   transition: transform 0.2s var(--ease);
 }
 .skip-link:focus {
   transform: none;
+  opacity: 1;
 }
 
 /* ── Stage ─────────────────────────────────────────────────────────────── */

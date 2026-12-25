@@ -49,7 +49,8 @@ function FallbackNotice({ reason }: { reason: 'unsupported' | 'failed' }) {
   );
 }
 
-export function Experience() {
+/** `threshold`: the loader and its Enter, in front of the world while it is built. (The front door puts its film there instead: components/offer/World.) */
+export function Experience({ threshold = true }: { threshold?: boolean }) {
   const webgl = useExperience((s) => s.webgl);
   const textOpen = useExperience((s) => s.textVersionOpen);
   const [fontsOk, setFontsOk] = useState(false);
@@ -148,7 +149,7 @@ export function Experience() {
       <TopBar />
       <IndexMenu />
       <Dossier />
-      <LoadingScreen />
+      {threshold && <LoadingScreen />}
       <KeyboardNav />
       <MusicDirector />
       <SoundDirector />

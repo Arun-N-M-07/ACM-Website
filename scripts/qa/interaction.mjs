@@ -20,7 +20,7 @@ try {
     await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: name === 'phone', hasTouch: name === 'phone' });
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
     page.on('response', (r) => { if (r.status() >= 400) errors.push(`${name}: ${r.status()} ${r.url()}`); });
-    await page.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.loader[data-state="ready"]', { timeout: 120000 });
     await settle();
     assert.equal(await page.evaluate(() => document.querySelector('.loader').textContent.includes('public/audio')), false);
@@ -112,7 +112,7 @@ try {
       return /webgl/i.test(kind) ? null : getContext.call(this, kind, ...args);
     };
   });
-  await fallback.goto(`${base}/?debug`, { waitUntil: 'networkidle0' });
+  await fallback.goto(`${base}/journey?debug`, { waitUntil: 'networkidle0' });
   await fallback.waitForSelector('html[data-fallback="true"]');
   assert.ok(await fallback.$eval('#archive', (el) => el.textContent.includes('ACM')));
   await fallback.setJavaScriptEnabled(false);

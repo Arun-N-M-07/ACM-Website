@@ -43,6 +43,8 @@ interface ExperienceState {
   loadLabel: string;
   /** The campus model (OSM data) has been built. */
   campusReady: boolean;
+  /** Ready, and out of sight (behind the front door's film: components/offer/World): the world doesn't run at all. */
+  asleep: boolean;
 
   segment: SegmentId;
   chapter: ChapterId;
@@ -70,6 +72,7 @@ export const useExperience = create<ExperienceState>((set, get) => ({
   loadProgress: 0,
   loadLabel: 'Initialising',
   campusReady: false,
+  asleep: false,
 
   segment: 'arrival',
   chapter: 'arrival',

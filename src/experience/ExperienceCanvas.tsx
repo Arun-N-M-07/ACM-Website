@@ -12,6 +12,7 @@ import { QUALITY, type QualitySettings } from '@/config/quality';
 import { Atmosphere } from '@/scenes/shared/Atmosphere';
 import { WorldLights } from '@/scenes/shared/WorldLights';
 import { UndergroundKit } from '@/scenes/underground/kit';
+import { allBuilt, ask, backstage, readyToAsk } from './backstage';
 import { ShaderWarmup } from './ShaderWarmup';
 import { experience, useExperience } from '@/store/experience';
 import { CameraRig } from '@/systems/camera/CameraRig';
@@ -21,36 +22,41 @@ import { INTRO_KEYS } from '@/intro/camera';
 import { PostProcessing } from '@/teams/post/PostProcessing';
 import { SceneDirector } from './SceneDirector';
 
-/**
- * Boot sequence reported to the loader: first chapter rendered → every other
- * shader variant warmed → ready.
- */
 let lastContextLoss = -Infinity;
 
+/**
+ * Boot sequence reported to the loader: the world built → everything it draws
+ * with compiled, uploaded and drawn once (experience/backstage: nothing is
+ * drawn for show before that) → ready.
+ */
 function Boot() {
-  const [stage, setStage] = useState<'frames' | 'warm' | 'done'>('frames');
+  const [stage, setStage] = useState<'building' | 'warm' | 'done'>('building');
   const frames = useRef(0);
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   const waited = useRef(0);
   useFrame((_, dt) => {
-    if (stage !== 'frames') return;
+    if (stage !== 'building') return;
     const st = experience();
     // Hold until the campus (OpenStreetMap data) is built, but never forever.
     waited.current += dt;
-    if (!st.campusReady && waited.current < 15) {
+    if ((!st.campusReady || !readyToAsk()) && waited.current < 15) {
       st.setLoad(0.66, 'Surveying the campus');
       return;
     }
     frames.current++;
-    if (frames.current === 1) st.setLoad(0.78, 'Compiling the red building');
-    if (frames.current === 3) {
-      if (process.env.NODE_ENV !== 'production') console.info('[experience] draw calls, first chapter:', gl.info.render.calls);
-      st.setLoad(0.9, 'Pouring the facility');
-      setStage('warm');
-    }
+    if (frames.current === 1) st.setLoad(0.7, 'Compiling the red building');
+    // The programs of all that is there are asked for now, to link while the rest (the story's papers) is made.
+    if (frames.current === 3) void ask(gl, scene, camera).catch(() => undefined);
+    if (frames.current < 3 || (!allBuilt() && waited.current < 15)) return;
+    st.setLoad(0.75, 'Pouring the facility');
+    setStage('warm');
   });
+  const step = useCallback((k: number) => experience().setLoad(0.75 + 0.24 * k, 'Pouring the facility'), []);
   const done = useCallback(() => {
     setStage('done');
+    backstage.held = false;
     const st = experience();
     st.setLoad(1, 'Ready');
     if (st.phase === 'loading') st.set({ phase: 'ready' });
@@ -58,7 +64,7 @@ function Boot() {
   if (stage !== 'warm') return null;
   return (
     <UndergroundKit>
-      <ShaderWarmup onDone={done} />
+      <ShaderWarmup onStep={step} onDone={done} />
     </UndergroundKit>
   );
 }
@@ -152,11 +158,28 @@ function Resolution({ q }: { q: QualitySettings }) {
   );
 }
 
+/** Stops the frame loop while the world is asleep (store: asleep), and starts it again. */
+function Sleep() {
+  const asleep = useExperience((s) => s.asleep);
+  const internal = useThree((s) => s.internal);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    internal.active = !asleep;
+    if (!asleep) invalidate();
+  }, [asleep, internal, invalidate]);
+  return null;
+}
+
 export default function ExperienceCanvas() {
   const quality = useExperience((s) => s.quality);
   const q = QUALITY[quality];
   // (Constant: R3F re-applies the prop on every render of the Canvas; steps go through setDpr.)
-  const [dpr] = useState(() => ceilingDpr(q));
+  const [dpr] = useState(() => {
+    // A new canvas, with everything to prepare: nothing is drawn until it has been.
+    backstage.held = true;
+    backstage.complete = false;
+    return ceilingDpr(q);
+  });
   const start = INTRO_KEYS[0];
 
   return (
@@ -184,7 +207,10 @@ export default function ExperienceCanvas() {
           // context has no extensions left to ask with, and three would only warn about it.)
           gl.forceContextLoss = () => undefined;
           fx.fade = 1;
-          experience().set({ webgl: again ? 'failed' : 'lost' });
+          const st = experience();
+          // (Not entered yet: then it isn't ready either, until it has been built again.)
+          if (st.phase === 'ready') st.set({ phase: 'loading' });
+          st.set({ webgl: again ? 'failed' : 'lost', asleep: false });
         });
         experience().setLoad(0.62, 'Laying brick');
       }}
@@ -198,6 +224,7 @@ export default function ExperienceCanvas() {
       <SceneDirector />
       <PostProcessing />
       <Boot />
+      <Sleep />
     </Canvas>
   );
 }

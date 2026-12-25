@@ -13,7 +13,7 @@ async function run(w, h, touch) {
   await p.setViewport({ width: w, height: h, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await p.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+  await p.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
   await p.click('[aria-label="Enter silently"]'); await wait(600);
   const reset = async (part = 'hub', t = 0.3) => {

@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
       {
         // Large static media and (future) GLB models are content-addressed by name,
         // so let browsers cache them aggressively.
-        source: '/:dir(models|media|brand)/:path*',
+        source: '/:dir(models|media|brand|offer)/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
       },
     ];

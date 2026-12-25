@@ -37,6 +37,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { PORTAL_DWELL, segmentProgress } from '@/config/timeline';
+import { onStage, onView, passesOf } from '@/experience/backstage';
 import { LENS_IDLE_RELEASE, type Lens, lenses } from '@/experience/lens';
 import { MosaicStage } from '@/experience/mosaic';
 import { fx } from '@/systems/camera/effects';
@@ -208,13 +209,18 @@ function Composer({ want }: { want: { current: boolean } }) {
   fitRef.current = fit;
   useEffect(() => {
     const L = live.current;
-    // Warm: one pass through the whole chain now (bloom and FXAA included), so every program it can
-    // use is linked behind the loader, not on the portal's or the loop's first frame.
-    fitRef.current();
-    const fxaaOn = res.fxaa.enabled;
-    res.fxaa.enabled = true;
-    res.composer.render(0);
-    res.fxaa.enabled = fxaaOn;
+    // Warm: one pass through the whole chain (bloom and FXAA included) behind the loader, so every
+    // program it can use is linked there, not on the portal's or the loop's first frame.
+    const off = onStage({
+      roots: () => passesOf(gl, res.composer),
+      draw: () => {
+        fitRef.current();
+        const fxaaOn = res.fxaa.enabled;
+        res.fxaa.enabled = true;
+        res.composer.render(0);
+        res.fxaa.enabled = fxaaOn;
+      },
+    });
     const lens: Lens = {
       wants: () => want.current,
       render(dt) {
@@ -265,9 +271,10 @@ function Composer({ want }: { want: { current: boolean } }) {
     };
     lenses.teams = lens;
     return () => {
+      off();
       if (lenses.teams === lens) lenses.teams = null;
     };
-  }, [res, want, clock]);
+  }, [gl, res, want, clock]);
 
   return null;
 }
@@ -284,9 +291,15 @@ export function PostProcessing() {
   const want = useRef(false);
   const wait = useRef(0);
   const mosaic = useMemo(() => new MosaicStage(), []);
-  const warmed = useRef(false);
   useEffect(() => () => mosaic.dispose(), [mosaic]);
+  // (The mosaic's one program, too, is linked behind the loader, not on the loop's first frame.)
+  const renderer = useThree((s) => s.gl);
+  const { width, height } = useThree((s) => s.size);
+  const css = useRef({ width, height });
+  css.current = { width, height };
+  useEffect(() => onStage({ roots: () => [], draw: () => mosaic.draw(renderer, 0.5, 0, css.current.width, css.current.height) }), [mosaic, renderer]);
   useFrame(({ gl, scene, camera, size }, dt) => {
+    if (!onView()) return;
     const st = teams().state;
     const nearPortal = progress.value > 0 && segmentProgress(progress.value, 'portal') > PORTAL_DWELL * 0.5 && progress.value <= 1;
     // (…and in the whole mist before the film, where the loop comes round into this world from the
@@ -315,14 +328,10 @@ export function PostProcessing() {
       gl.render(scene, camera);
     }
     // The mosaic, over whatever drew the frame (not where the mist over it is whole: nothing of the
-    // canvas shows there); its program linked once behind the loader (a first draw there, under the
-    // loader's cover), not on the loop's first frame.
+    // canvas shows there).
     const m = fx.mosaic;
     if (m > 0.0005 && fx.mist < 0.999) mosaic.draw(gl, m, fx.mosaicSide, size.width, size.height);
-    else if (!warmed.current && experience().phase === 'loading') {
-      warmed.current = true;
-      mosaic.draw(gl, 0.5, 0, size.width, size.height);
-    } else mosaic.idle(dt, LENS_IDLE_RELEASE);
+    else mosaic.idle(dt, LENS_IDLE_RELEASE);
   }, 1);
   return <Composer want={want} />;
 }

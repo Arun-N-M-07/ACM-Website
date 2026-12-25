@@ -41,7 +41,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <a className="text-link" href="/archive#programmes">
           ← All programmes
         </a>
-        <a className="text-link" href={`/#${ev.slug}`}>
+        <a className="text-link" href={`/journey#${ev.slug}`}>
           See the room in the 3D journey →
         </a>
       </p>

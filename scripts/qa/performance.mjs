@@ -47,7 +47,7 @@ try {
     p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); if (m.type() === 'warn') warnings.push(m.text()); });
     p.on('requestfailed', (r) => failedRequests.push({ url: r.url(), error: r.failure()?.errorText }));
     const start = performance.now();
-    await p.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+    await p.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
     await p.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
     const readyMs = performance.now() - start;
     await p.click('[aria-label="Enter silently"]'); await wait(1200);

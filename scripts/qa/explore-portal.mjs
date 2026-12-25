@@ -33,6 +33,7 @@ const snap = (p) => p.evaluate(() => {
   return { ...a.events.snapshot(), y: scrollY, span: a.events.span, u: (a.progress.value - s.start) / (s.end - s.start), camera: a.teams.camera(), columns: [-1, 0, 1].map((i) => a.scene.getObjectByName(`matrix-column-${i}`).position.toArray()) };
 });
 async function enter(p, url) {
+  // (Home passes ?debug on to /journey; an older build's journey is home itself.)
   await p.goto(`${url}/?debug`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
   await p.click('[aria-label="Enter silently"]'); await wait(500);

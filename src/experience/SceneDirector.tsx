@@ -19,7 +19,7 @@
  * decisions are still debounced, and a jump mounts straight away.
  */
 import { useFrame } from '@react-three/fiber';
-import { useRef, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
 import { introFrame } from '@/intro/state';
 import { T } from '@/intro/timeline';
@@ -29,6 +29,7 @@ import { EventsHall } from '@/scenes/events/EventsHall';
 import { SafeBoundary } from '@/scenes/shared/SafeBoundary';
 import { SignalThread } from '@/scenes/shared/SignalThread';
 import { UndergroundKit } from '@/scenes/underground/kit';
+import { backstage, building } from './backstage';
 import { experience } from '@/store/experience';
 import { fx } from '@/systems/camera/effects';
 import { progress } from '@/systems/scroll/progress';
@@ -43,13 +44,29 @@ type ChunkId = 'intro' | 'campus' | 'corridor' | 'teams' | 'underground';
  */
 function wanted(): Record<ChunkId, boolean> {
   const building = experience().phase === 'loading';
-  return { intro: true, campus: true, corridor: true, underground: true, teams: !building };
+  return { intro: true, campus: true, corridor: true, underground: true, teams: !building && !backstage.hush };
 }
 
 const DEBOUNCE = 0.25;
+const NOTHING: Record<ChunkId, boolean> = { intro: false, campus: false, corridor: false, teams: false, underground: false };
 
 export function SceneDirector() {
-  const [mounted, setMounted] = useState<Record<ChunkId, boolean>>(() => wanted());
+  const [mounted, setMounted] = useState<Record<ChunkId, boolean>>(NOTHING);
+  /** What has been asked for (a chunk is on its way before it is mounted). */
+  const asked = useRef(NOTHING);
+  // Built as a transition: React puts the work down every few milliseconds, instead of holding the page
+  // for the half second the whole world takes.
+  const mount = (next: Record<ChunkId, boolean>) => {
+    asked.current = next;
+    startTransition(() => setMounted(next));
+  };
+  useEffect(() => mount(wanted()), []);
+  // (The preparations wait until it is in place: experience/backstage.)
+  const placed = useRef<() => void>(() => undefined);
+  useLayoutEffect(() => (placed.current = building('first')), []);
+  useEffect(() => {
+    if (mounted.underground) placed.current();
+  }, [mounted]);
   const pending = useRef<Partial<Record<ChunkId, number>>>({});
   const campus = useRef<Group>(null);
   const corridor = useRef<Group>(null);
@@ -70,9 +87,9 @@ export function SceneDirector() {
 
     const want = wanted();
     let changed = false;
-    const next = { ...mounted };
+    const next = { ...asked.current };
     for (const k of Object.keys(want) as ChunkId[]) {
-      if (want[k] === mounted[k]) {
+      if (want[k] === asked.current[k]) {
         delete pending.current[k];
         continue;
       }
@@ -86,7 +103,7 @@ export function SceneDirector() {
         changed = true;
       }
     }
-    if (changed) setMounted(next);
+    if (changed) mount(next);
   });
 
   return (
