@@ -22,6 +22,16 @@
 }
 .site-journey:hover { background: var(--paper); border-color: var(--paper); }
 .page .site-journey:hover { color: #080808; }
+/* (For whoever has done the journey, it is there to be done again: lib/visits.) */
+.if-done { display: none; font-weight: inherit; }
+html[data-journey='done'] .if-done { display: inline; }
+.page-replay { display: none; }
+html[data-journey='done'] .page-replay {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px;
+  padding: 16px max(var(--gutter), env(safe-area-inset-right, 0px)) 16px max(var(--gutter), env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--rule); background: #111110;
+}
+.page-replay > p { font-size: clamp(17px, 1.35vw, 23px); line-height: 1.25; letter-spacing: -.02em; text-wrap: pretty; }
 .site-menu { display: none; }
 .site-tab-number { display: none; }
 
@@ -40,6 +50,8 @@
 @media (max-width: 899px) {
   .site-bar { gap: 10px; }
   .site-journey span { display: none; }
+  html[data-journey='done'] .site-journey { font-size: 0; }
+  html[data-journey='done'] .site-journey::after { content: 'Replay 3D'; font-size: 15px; }
   .site-journey { padding: 0 12px; }
   .site-menu { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 64px; min-height: 44px; padding: 0 0 0 8px; border: 0; background: none; font-size: 15px; line-height: 1; letter-spacing: -.01em; }
   .site-menu i { position: relative; width: 18px; height: 8px; border: solid currentColor; border-width: 2px 0; }
@@ -54,6 +66,7 @@
   .site-tab-number { display: block; font-size: 12px; letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
   .site-tabs a[aria-current]::after { content: ''; width: 9px; height: 9px; background: var(--paper); }
 }
+@media (max-width: 340px) { .site-mark img { width: 66px; } .site-journey { padding: 0 8px; } .site-menu { padding-left: 4px; } }
 @media (max-width: 899px) and (orientation: landscape) { .site-tabs ul { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); column-gap: 28px; } .site-tabs a { min-height: 48px; } }
 /* A browser without popovers: the tabs in a strip of their own, under the bar. */
 @supports not selector(:popover-open) {

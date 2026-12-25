@@ -5,7 +5,7 @@
  * as anything moves; and once it has been used a few times it has been learnt, and waits a good while longer to offer.
  *
  * It keeps quiet where the place has a way on of its own to show: the matrix (EventsUI), an event's record, the portal
- * (PortalHold), a domain that is open.
+ * (PortalHold), a domain that is open, the end (JourneyEnd).
  */
 import { useEffect, useRef, useState } from 'react';
 import { isIntroChapter } from '@/config/timeline';
@@ -15,6 +15,7 @@ import { useExperience } from '@/store/experience';
 import { progress } from '@/systems/scroll/progress';
 import { teams } from '@/teams/state';
 import { JOURNEY_START } from './journey';
+import { ending } from './JourneyEnd';
 import { steps, travelOn } from './travel';
 import { useProgressFrame } from './useProgressFrame';
 
@@ -44,7 +45,7 @@ export function TravelCue() {
     const quiet = st.phase === 'cinematic' && !st.menuOpen && !st.dossier && !st.textVersionOpen && (crew === 'outside' || crew === 'teamsActive') && !eventsState().visiting && !atHub(p);
     if (!quiet || (!st.reducedMotion && Math.abs(progress.target - p) > 1e-4)) still.current = now;
     const wait = steps.taken > 2 ? LEARNT : p < JOURNEY_START + 0.001 ? AT_FIRST : LEARNING;
-    const show = now - Math.max(still.current, progress.lastInputAt) > wait;
+    const show = now - Math.max(still.current, progress.lastInputAt) > wait && !ending.said;
     if (show !== on) setOn(show);
   });
 

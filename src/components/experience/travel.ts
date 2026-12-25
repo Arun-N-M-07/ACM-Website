@@ -42,12 +42,21 @@ const FILM_PACE = 5.7;
 const WALK_PACE = 95;
 const within = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 
+/** Where the last step went (or is going). */
+let stepped: number | null = null;
+/** Being taken somewhere (from Explore, the rail, a list), rather than travelling there. */
+export const carried = () => {
+  const to = headingTo();
+  return to !== null && to !== stepped;
+};
+
 function go(to: number, seconds?: number) {
   const from = progress.target;
   const film = from < INTRO_PROGRESS_END && to <= INTRO_PROGRESS_END;
   const s = seconds ?? (film ? within(Math.abs(introTimeAt(to) - introTimeAt(from)) / FILM_PACE, 1.1, 4.6) : within(0.9 + (Math.abs(to - from) * SCROLL_LENGTH_VH) / WALK_PACE, 1.1, 4.2));
   // (Already on the way: it goes on from there, not from rest.)
   const easing = headingTo() === null ? (t: number) => (1 - Math.cos(Math.PI * t)) / 2 : (t: number) => Math.sin((Math.PI / 2) * t);
+  stepped = to;
   scrollToProgress(to, s, { easing });
 }
 

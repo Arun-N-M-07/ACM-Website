@@ -43,7 +43,7 @@ export function SiteBar() {
           ))}
         </ul>
       </nav>
-      <a className="site-journey" href="/journey">3D journey<span aria-hidden="true"> →</span></a>
+      <a className="site-journey" href="/journey"><b className="if-done">Replay </b>3D journey<span aria-hidden="true"> →</span></a>
       <button className="site-menu" type="button" popoverTarget="site-tabs" aria-label={open ? 'Close the menu' : `Menu${here ? `: you are in ${here.label}` : ''}`}>
         <span aria-hidden="true">{open ? 'Close' : (here?.label ?? 'Menu')}</span>
         <i aria-hidden="true" data-open={open} />

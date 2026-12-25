@@ -18,6 +18,7 @@ import { jumpToProgress, ScrollTimeline, scrollToProgress } from '@/systems/scro
 import { fontsReady } from '@/systems/textures/typeset';
 import { MusicDirector } from './MusicDirector';
 import { SoundDirector } from './SoundDirector';
+import { JourneyEnd } from './JourneyEnd';
 import { JourneyLoop } from './JourneyLoop';
 import { ChapterRail, JourneyLine } from './ChapterRail';
 import { Dossier } from './Dossier';
@@ -151,6 +152,7 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
       <JourneyLine />
       <ChapterRail />
       <TopBar />
+      <JourneyEnd />
       <TravelCue />
       <IndexMenu />
       <Dossier />

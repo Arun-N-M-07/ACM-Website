@@ -1,6 +1,7 @@
 import { formatMonth, Membership, Out, pad2 } from '@/components/archive/sections';
 import { PagePhoto } from '@/components/editorial/PagePhoto';
 import { PageLink } from '@/components/page/PageLink';
+import { Replay } from '@/components/page/Replay';
 import { PageIndex } from '@/components/page/SiteFoot';
 import { CHAPTER } from '@/content/chapter';
 import { EVENTS } from '@/content/events';
@@ -34,6 +35,7 @@ export default function HomePage() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: PASS_ON }} />
+      <Replay />
       <header className="chapter-mast">
         <p className="publication-kicker">{CHAPTER.institution} · {CHAPTER.university} · {CHAPTER.city}</p>
         <h1 className="chapter-title">ACM-CEG</h1>

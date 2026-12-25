@@ -924,6 +924,62 @@ kbd {
 .travel-cue svg {
   color: var(--warm);
 }
+/* The end of it (JourneyEnd): on the last card, what comes next. */
+.journey-end {
+  position: fixed;
+  z-index: 47;
+  left: 50%;
+  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom, 0px));
+  width: max-content;
+  max-width: min(620px, calc(100vw - 2 * var(--gutter)));
+  padding: 20px 22px 22px;
+  border: 1px solid rgba(239, 233, 223, 0.5);
+  background: rgba(9, 9, 11, 0.86);
+  color: var(--bone);
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.5s var(--ease),
+    visibility 0.5s;
+}
+.journey-end[data-on='true'] {
+  opacity: 1;
+  visibility: visible;
+}
+.journey-end p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--bone-2);
+  text-wrap: balance;
+}
+.journey-end .journey-end-title {
+  margin-bottom: 4px;
+  font-family: var(--sans);
+  font-weight: var(--w-title);
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: var(--t-title);
+  color: #fff;
+}
+.journey-end-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.journey-end .hud-btn[data-first] {
+  background: var(--bone);
+  border-color: var(--bone);
+  color: var(--ink);
+}
+.journey-end .hud-btn[data-first]:hover {
+  background: #fff;
+}
+html[data-mist='deep'] .journey-end,
 html[data-mist='deep'] .travel-cue,
 html[data-mist='deep'] .journey-line {
   opacity: 0;
@@ -2286,6 +2342,17 @@ html[data-fallback='true'] .archive-controls {
   /* (The domains' own numbers have the foot of the screen there.) */
   html[data-teams='inside'] .travel-cue {
     display: none;
+  }
+  .journey-end {
+    width: calc(100vw - 2 * var(--gutter));
+    padding: 16px 14px 14px;
+  }
+  .journey-end .journey-end-title {
+    font-size: 21px;
+  }
+  .journey-end .hud-btn {
+    flex: 1;
+    padding: 0 10px;
   }
   .ctl {
     font-size: 10px;

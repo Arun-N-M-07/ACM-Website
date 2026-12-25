@@ -46,7 +46,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={geist.variable}>
+    // (A page's first script may mark it before React arrives: lib/visits.)
+    <html lang="en" className={geist.variable} suppressHydrationWarning>
       <body>
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }} />

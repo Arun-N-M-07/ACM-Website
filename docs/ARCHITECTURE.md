@@ -23,6 +23,15 @@
 - **Going between them** — by the router, so the bar stays and the page is there at the press. A page is fetched when somebody reaches for its link (`PageLink`), not all of them for everybody.
 - **Old addresses** — it used to be one long page: `/archive#faq` is passed on to `/faq`, `/archive#prodigy` to `/events/prodigy`, and so on.
 
+## Coming back
+
+Whoever has once travelled the whole journey is taken to the pages first from then on (`src/lib/visits.ts`): one word in this browser's own storage (`localStorage`, `acm-ceg-journey`), read by a line of script at the very top of `/`, before the film or anything of the journey is asked for.
+
+- **What counts** (`components/experience/JourneyEnd.tsx`): the Events, the portal and every domain of the Crew, reached by the visitor's own scroll, step or choice. Opening the journey doesn't, nor does skipping the film, being carried to the end from Explore, or coming to it backwards. On the last card it is said, with the two ways on.
+- **Either is always to be had**: the pages' bar and the top of their home say "Replay the 3D journey"; `/journey` always opens the journey; `/?choose` (at the foot of every page) is the front door, for anybody. Back to the front door, and links to a place in the journey, are left alone.
+- **Without storage** (blocked, emptied, a private window) every visit is a first one, and nothing is promised at the end.
+- `node scripts/qa/returning.mjs <base>` goes through it as six kinds of visitor.
+
 ## One world, one timeline
 
 The whole journey is one continuous coordinate system (metres, +y up):
