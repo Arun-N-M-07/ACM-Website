@@ -2,8 +2,8 @@
  * A photograph of the chapter's, sent at the size it is shown: files cut beforehand by scripts/photos.mjs (AVIF, or WebP
  * where that is not known), never the original, and nothing encoded while a visitor waits.
  *
- * Its place is held at its own proportions until it comes, and it is asked for only as it nears the screen — unless it is
- * `first`: what the page opens on. (The page's own, PagePhoto, stands there in sixteen pixels meanwhile.)
+ * Its place is held at its own proportions until it comes, and it is asked for only as it nears the screen. (The page's own,
+ * PagePhoto, stands there in sixteen pixels meanwhile.)
  */
 import table from '@/content/generated/photos.json';
 
@@ -34,11 +34,10 @@ export interface PhotoProps {
   src: string;
   alt: string;
   shown: Shown;
-  first?: boolean;
   tiny?: string;
 }
 
-export function Photo({ src, alt, shown, first = false, tiny }: PhotoProps) {
+export function Photo({ src, alt, shown, tiny }: PhotoProps) {
   const file = photoFile(src, 800);
   // (Supplied, but not cut yet: `npm run photos` was not run.)
   // eslint-disable-next-line @next/next/no-img-element
@@ -51,8 +50,8 @@ export function Photo({ src, alt, shown, first = false, tiny }: PhotoProps) {
         <source key={type} type={`image/${type}`} srcSet={files(cut, type)} sizes={sizes(shown)} />,
       ])}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="photo" src={url} alt={alt} width={cut.w} height={cut.h} loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : undefined}
-        decoding="async" data-photo={photoKey(src)} style={tiny ? { backgroundImage: `url(${tiny})` } : undefined} />
+      <img className="photo" src={url} alt={alt} width={cut.w} height={cut.h} loading="lazy" decoding="async"
+        data-photo={photoKey(src)} style={tiny ? { backgroundImage: `url(${tiny})` } : undefined} />
     </picture>
   );
 }

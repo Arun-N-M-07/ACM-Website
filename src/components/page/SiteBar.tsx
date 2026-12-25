@@ -10,7 +10,8 @@ import { PageLink } from './PageLink';
 import { HOME, pageAt, PAGES } from './pages';
 
 export function SiteBar() {
-  const path = usePathname();
+  // (With no slash at its end, as the pages are listed: the site as plain files has one.)
+  const path = usePathname().replace(/(.)\/$/, '$1');
   const here = pageAt(path);
   const tabs = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);

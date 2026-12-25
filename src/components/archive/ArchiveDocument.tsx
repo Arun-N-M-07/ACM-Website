@@ -3,7 +3,7 @@
  * takes its place where there is no WebGL. Read as Page is the same parts, a page each: app/(page).
  */
 import { CHAPTER } from '@/content/chapter';
-import { EVENTS } from '@/content/events';
+import { EVENTS, linksOf } from '@/content/events';
 import { NEWSLETTER } from '@/content/newsletter';
 import { PRODIGY_PROGRAMME } from '@/content/prodigy';
 import { AlumniYears, ContactDetails, Credits, Crew, Faculty, GalleryPhotographs, Legacy, Membership, NewsletterIssues, Out, pad2, Purpose, Questions } from './sections';
@@ -61,7 +61,7 @@ export function ArchiveDocument({ headingLevel = 1 }: { headingLevel?: 1 | 2 }) 
             </div>
             <div>
               <dl className="publication-facts">{event.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
-              {event.links.length > 0 && <p className="publication-links">{event.links.map((link) => <Out key={link.href} href={link.href}>{link.label}</Out>)}</p>}
+              {linksOf(event).length > 0 && <p className="publication-links">{linksOf(event).map((link) => <Out key={link.href} href={link.href}>{link.label}</Out>)}</p>}
             </div>
           </article>)}
         </div>

@@ -3,6 +3,7 @@ import { ImageResponse } from 'next/og';
 export const alt = 'ACM-CEG Student Chapter — College of Engineering Guindy, Anna University';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
+export const dynamic = 'force-static';
 
 /** Typographic share card: the lockup over the CEG red. */
 export default function OpengraphImage() {

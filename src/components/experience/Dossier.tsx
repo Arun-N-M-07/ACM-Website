@@ -12,7 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DOSSIERS } from '@/content/dossiers';
-import { EVENTS, eventBySlug, type EventRecord } from '@/content/events';
+import { EVENTS, eventBySlug, linksOf, type EventRecord } from '@/content/events';
 import { isAvailable } from '@/content/media';
 import { useExperience } from '@/store/experience';
 import { DossierFigure } from './DossierFigure';
@@ -264,11 +264,11 @@ export function Dossier() {
                   </ul>
                 </section>
               )}
-              {ev.links.length > 0 && (
+              {linksOf(ev).length > 0 && (
                 <section className="dossier-section">
                   <h3>Links</h3>
                   <p className="links">
-                    {ev.links.map((l) => (
+                    {linksOf(ev).map((l) => (
                       <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">
                         {l.label} ↗
                       </a>

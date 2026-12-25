@@ -28,10 +28,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Photo } from '@/components/editorial/Photo';
 import { essenceOf } from '@/components/experience/Dossier';
-import { DOSSIERS, type DossierFlow } from '@/content/dossiers';
-import { EVENTS, type EventRecord } from '@/content/events';
-import { GALLERY } from '@/content/gallery';
-import { isAvailable } from '@/content/media';
+import { DOSSIERS, restatesFacts, type DossierFlow } from '@/content/dossiers';
+import { EVENTS, linksOf, type EventRecord } from '@/content/events';
+import { photographsOf } from '@/content/gallery';
 import { SEGMENTS } from '@/config/timeline';
 import { progressAtIntroTime } from '@/intro/controller';
 import { T } from '@/intro/timeline';
@@ -74,16 +73,6 @@ function put(el: HTMLElement, key: string, value: string) {
 
 // ─── An event's record ───────────────────────────────────────────────────────
 
-/**
- * A flow of the dossier's that only restates the record's facts — a set whose every part is a fact's
- * label or named in a fact (the details say it: it isn't said twice).
- */
-const restatesFacts = (flow: DossierFlow, e: EventRecord) =>
-  flow.kind === 'set' &&
-  flow.steps.every((st) => {
-    const t = st.title.toLowerCase();
-    return e.facts.some((f) => f.label.toLowerCase() === t || f.value.toLowerCase().includes(t));
-  });
 /** A flow of the dossier's: its label on the left — and whether it is the exhibition's reading — its steps on the right. */
 function Flow({ flow, id }: { flow: DossierFlow; id: string }) {
   const List = flow.kind === 'sequence' ? 'ol' : 'ul';
@@ -132,13 +121,10 @@ function Record({ index }: { index: number }) {
     return !other || !essence.includes(other.title);
   });
   const register = e.links.filter((l) => isRegistration(l.label));
-  const more = e.links.filter((l) => !isRegistration(l.label));
+  const more = linksOf(e).filter((l) => !isRegistration(l.label));
   const next = index + 1 < N ? EVENTS[index + 1] : null;
   const kinds = [e.kind, e.cadence, ...(e.flagship ? ['Flagship'] : [])];
-  // Only gallery captions that explicitly identify this event are eligible. Never attribute
-  // a general workshop photograph to a room merely because it would fill a column.
-  const caption = e.slug === 'codher' ? 'CodHer Hackathon' : e.slug === 'prodigy' ? 'Prodigy Event' : null;
-  const photo = e.image && isAvailable(e.image.src) ? e.image : GALLERY.find((g) => caption && g.media.caption === caption)?.media;
+  const photo = photographsOf(e)[0];
   return (
     <>
       <header className="evx-intro">

@@ -1,7 +1,8 @@
-import { pad2 } from '@/components/archive/sections';
+import { Out, pad2 } from '@/components/archive/sections';
 import { PageFrame } from '@/components/page/PageFrame';
 import { PageLink } from '@/components/page/PageLink';
 import { EVENTS } from '@/content/events';
+import { reportOf } from '@/content/reports';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata('/events', 'Programmes & events', `The chapter’s programmes and events: ${EVENTS.map((e) => e.title).join(', ')}.`);
@@ -18,7 +19,10 @@ export default function EventsPage() {
               <h2><PageLink href={`/events/${event.slug}`}>{event.title}</PageLink></h2>
             </header>
             <p className="chapter-event-lede">{event.summary}</p>
-            <p className="page-event-on" aria-hidden="true">Read about {event.title} →</p>
+            <div className="page-event-ways">
+              <p className="page-event-on" aria-hidden="true">Read about {event.title} →</p>
+              {reportOf(event.slug) && <p className="page-event-report" data-report><Out href={reportOf(event.slug)!}>Event report</Out></p>}
+            </div>
           </article>
         ))}
       </div>

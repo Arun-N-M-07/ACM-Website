@@ -7,10 +7,12 @@
     "media:scan": "node scripts/scan-media.mjs",
     "campus:build": "node scripts/build-campus.mjs",
     "photos": "node scripts/photos.mjs",
+    "reports": "node scripts/reports.mjs",
     "predev": "node scripts/scan-media.mjs && node scripts/photos.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/scan-media.mjs && node scripts/photos.mjs",
+    "prebuild": "node scripts/scan-media.mjs && node scripts/photos.mjs && node scripts/reports.mjs --quiet",
     "build": "next build",
+    "build:files": "npm run prebuild && BUILD_AS_FILES=1 next build && cp scripts/htaccess out/.htaccess",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },

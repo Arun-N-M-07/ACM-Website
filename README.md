@@ -74,6 +74,7 @@ docs/
   ARCHITECTURE.md         how the chapters connect, systems, performance
   CONTENT.md              updating events / the six domains / next year's committee
   ASSETS.md               photos, GLB slots, what still needs professional modelling
+  HOSTING.md              putting it online: Vercel, a server of your own, or a host that only serves files
   TEAMS_WORLD.md          the portal + Teams world: reference study, design, systems, QA
 ```
 
