@@ -3,6 +3,7 @@
  * the journey's text version (ArchiveDocument): one of each, so the two cannot come to disagree. All of the words are the
  * content modules'.
  */
+import { OutArrow } from '@/components/OutArrow';
 import { CrewPeople } from '@/components/editorial/CrewPublication';
 import { PagePhoto } from '@/components/editorial/PagePhoto';
 import { ALUMNI } from '@/content/alumni';
@@ -22,7 +23,7 @@ export const formatMonth = (iso: string) => {
 
 /** A link out of the site. */
 export function Out({ href, children }: { href: string; children: string }) {
-  return <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
+  return <a href={href} target="_blank" rel="noopener noreferrer">{children}<OutArrow /></a>;
 }
 
 /** Who can join, what it costs, and how. */

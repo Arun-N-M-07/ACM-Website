@@ -238,3 +238,5 @@ console.log(errors.length ? errors.join('\n') : 'console: no errors');
 assert.equal(errors.length, 0, 'no errors');
 console.log(`crew portraits: ${audit.length} members verified (${MOBILE ? 'phone' : 'desktop'} ${W}×${H})`);
 await browser.close();
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

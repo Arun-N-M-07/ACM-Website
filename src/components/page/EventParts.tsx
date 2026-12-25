@@ -3,6 +3,7 @@
  * it has nothing. Every word is the event's record (content/events.ts) or its dossier, which only rearranges it.
  */
 import type { ReactNode } from 'react';
+import { OutArrow } from '@/components/OutArrow';
 import { pad2 } from '@/components/archive/sections';
 import { PagePhoto } from '@/components/editorial/PagePhoto';
 import { DOSSIERS, restatesFacts } from '@/content/dossiers';
@@ -22,8 +23,8 @@ export function EventActions({ event }: { event: EventRecord }) {
   const report = reportOf(event.slug);
   return (
     <ul className="event-acts" aria-label={`About ${event.title}`}>
-      {report && <li><a className="page-act" data-first="true" data-report href={report} target="_blank" rel="noopener noreferrer">View the event report ↗</a></li>}
-      {event.links.map((l) => <li key={l.href}><a className="page-act" href={l.href} target="_blank" rel="noopener noreferrer">{l.label} ↗</a></li>)}
+      {report && <li><a className="page-act" data-first="true" data-report href={report} target="_blank" rel="noopener noreferrer">View the event report<OutArrow /></a></li>}
+      {event.links.map((l) => <li key={l.href}><a className="page-act" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<OutArrow /></a></li>)}
       <li><ShareButton title={`${event.title} · ACM-CEG`} /></li>
     </ul>
   );

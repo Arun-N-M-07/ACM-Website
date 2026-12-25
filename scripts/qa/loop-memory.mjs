@@ -100,4 +100,5 @@ console.log(stacks.join('\n'));
 }
 console.log(logs.length ? logs.slice(0, 15).join('\n') : 'console: no errors/warnings');
 await b.close();
-
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

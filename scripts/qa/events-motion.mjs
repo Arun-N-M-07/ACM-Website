@@ -116,3 +116,5 @@ try {
   console.log(JSON.stringify({ passed: passed.length, failures, errors, observations: observations.map((o) => o.type === 'back' ? { type: o.type, part: o.part, t: o.t, travelMs: o.travelMs } : { type: o.type, delta: o.delta, early: o.early.y - o.before.y, tail: o.late.y - o.stopped.y }) }, null, 2));
   if (failures.length || errors.length) process.exitCode = 1;
 }
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

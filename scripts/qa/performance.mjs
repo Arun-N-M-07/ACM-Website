@@ -147,3 +147,5 @@ try {
     await p.close();
   }
 } finally { await browser.close(); writeFileSync(`${out}/results.json`, JSON.stringify(reports, null, 2)); }
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

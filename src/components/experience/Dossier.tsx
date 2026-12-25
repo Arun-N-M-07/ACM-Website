@@ -11,6 +11,7 @@
  * behind it.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { OutArrow } from '@/components/OutArrow';
 import { DOSSIERS } from '@/content/dossiers';
 import { EVENTS, eventBySlug, linksOf, type EventRecord } from '@/content/events';
 import { isAvailable } from '@/content/media';
@@ -270,7 +271,8 @@ export function Dossier() {
                   <p className="links">
                     {linksOf(ev).map((l) => (
                       <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">
-                        {l.label} ↗
+                        {l.label}
+                        <OutArrow />
                       </a>
                     ))}
                   </p>

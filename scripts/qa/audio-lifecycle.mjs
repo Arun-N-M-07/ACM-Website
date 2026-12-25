@@ -132,3 +132,5 @@ check('No browser runtime errors', errors.length === 0, errors);
 console.log(JSON.stringify({ baseline, passed: results.filter((r) => r.pass).length, failed: results.filter((r) => !r.pass).length, results }, null, 2));
 await browser.close();
 if (!baseline && results.some((r) => !r.pass)) process.exitCode = 1;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

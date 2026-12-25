@@ -21,7 +21,7 @@ const page = await b.newPage();
 await page.evaluateOnNewDocument(() => {
   const connect = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (...args) {
-    if (this instanceof GainNode && this.gain.value === 0.9 && args[0] instanceof DynamicsCompressorNode) window.__sfxBus = this;
+    if (this instanceof GainNode && Math.abs(this.gain.value - 0.9) < 1e-6 && args[0] instanceof DynamicsCompressorNode) window.__sfxBus = this;
     return connect.apply(this, args);
   };
 });
@@ -98,3 +98,5 @@ await window_('portal: exit', () => ev(() => window.__acm.teams.exit()), 4000);
 await window_('portal: enter, abandoned mid-travel (jump away)', async () => { await ev(() => window.__acm.teams.enter()); await sleep(300); await ev(() => window.__acm.intro.at(20)); }, 3500);
 console.log('\n' + (logs.length ? logs.slice(0, 12).join('\n') : 'console: no errors/warnings'));
 await b.close();
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

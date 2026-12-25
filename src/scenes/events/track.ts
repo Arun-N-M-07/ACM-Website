@@ -158,10 +158,14 @@ export function eventsNavigation(p: number, index: number) {
   return { enter: part(p, K.enter), room: part(p, K.room) };
 }
 
-/** A room chosen while the open door is still part of the Intro uses the same Events shot. */
+/**
+ * A room chosen while the open door is still part of the Intro uses the same Events shot. (From a pixel before where it was
+ * chosen: the page can only stand on a whole one, and a way from one room into the next begins there, standing — for two
+ * frames the camera was then the matrix's own, without the lean it had to the pointer, and jumped back.)
+ */
 export function eventEntryActive(p: number) {
   const entry = eventsFrame.entry;
-  return !!entry && (entry.rejoin || (p >= entry.from && p < K.rejoin.start));
+  return !!entry && (entry.rejoin || (p >= entry.from - entry.pixel && p < K.rejoin.start));
 }
 
 /**

@@ -28,6 +28,7 @@ npm run dev        # http://localhost:3000
 npm run build      # production build (runs the media scan first)
 npm start          # serve the production build
 npm run typecheck  # TypeScript only
+npm run qa         # every test, against the site running at localhost:3000 (docs/TESTING.md)
 npm run campus:build  # refresh public/data/campus.json from OpenStreetMap (needs internet)
 ```
 
@@ -76,6 +77,7 @@ docs/
   ASSETS.md               photos, GLB slots, what still needs professional modelling
   HOSTING.md              putting it online: Vercel, a server of your own, or a host that only serves files
   TEAMS_WORLD.md          the portal + Teams world: reference study, design, systems, QA
+  TESTING.md              every test with one command, and what each goes through
 ```
 
 ## Documentation
@@ -84,6 +86,8 @@ docs/
 - **[docs/TEAMS_WORLD.md](docs/TEAMS_WORLD.md)** — the portal and the Teams world: the reference study, design and systems.
 - **[docs/CONTENT.md](docs/CONTENT.md)** — how to update events, the six domains and everything else.
 - **[docs/ASSETS.md](docs/ASSETS.md)** — installing the chapter's photographs, 3D model slots and their specs.
+- **[docs/HOSTING.md](docs/HOSTING.md)** — putting the site online.
+- **[docs/TESTING.md](docs/TESTING.md)** — testing it.
 
 ## Stack
 

@@ -155,3 +155,5 @@ console.log(`${passed.length} passed; ${failures.length} failed; ${errors.length
 for (const e of failures) console.log('FAIL', e);
 for (const e of errors) console.log('ERROR', e);
 process.exitCode = failures.length || errors.length ? 1 : 0;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

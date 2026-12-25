@@ -246,3 +246,5 @@ logs.push(`[render] ${JSON.stringify(mem)}`);
 writeFileSync(`${out}/log.txt`, logs.join('\n'));
 console.log(logs.join('\n'));
 await browser.close();
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

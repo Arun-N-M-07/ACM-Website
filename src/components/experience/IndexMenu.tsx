@@ -4,6 +4,7 @@
  * any event room, any of the six domains; open the text version; contact.
  */
 import { useEffect, useRef } from 'react';
+import { OutArrow } from '@/components/OutArrow';
 import { HOME, PAGES } from '@/components/page/pages';
 import { CHAPTERS } from '@/config/timeline';
 import { EVENT_ROOMS } from '@/config/world';
@@ -116,13 +117,15 @@ export function IndexMenu() {
           <ul className="index-more">
             <li>
               <a className="text-link" href={CHAPTER.siteUrl} target="_blank" rel="noopener noreferrer">
-                {CHAPTER.siteUrl.replace(/^https?:\/\//, '')} ↗
+                {CHAPTER.siteUrl.replace(/^https?:\/\//, '')}
+                <OutArrow />
               </a>
             </li>
             {CHAPTER.socials.map((s) => (
               <li key={s.href}>
                 <a className="text-link" href={s.href} target="_blank" rel="noopener noreferrer">
-                  {s.label} · {s.handle} ↗
+                  {s.label} · {s.handle}
+                  <OutArrow />
                 </a>
               </li>
             ))}

@@ -205,3 +205,5 @@ for (const f of failures) console.log('FAIL', f);
 for (const e of errors) console.log('ERROR', e);
 if (mode === 'baseline') for (const o of observations) console.log(o.label, JSON.stringify({ a: o.a?.view, b: o.b?.view, distance: o.a ? distance(o.a.camera, o.b.camera) : undefined, state: o.state?.view, frames: o.state?.frames }));
 process.exitCode = failures.length || errors.length ? 1 : 0;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

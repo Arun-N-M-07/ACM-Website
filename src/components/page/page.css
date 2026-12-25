@@ -48,6 +48,8 @@ html[data-journey='done'] .page-replay {
 
 /* Where they don't: a menu over the page, opened by the button that says which page this is. */
 @media (max-width: 899px) {
+  /* (Open, the page behind it stays where it is.) */
+  html:has(.site-tabs:popover-open) { overflow: hidden; }
   .site-bar { gap: 10px; }
   .site-journey span { display: none; }
   html[data-journey='done'] .site-journey { font-size: 0; }

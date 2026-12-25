@@ -51,6 +51,12 @@ const CHECKS = {
   'Space goes through the film, still by still': async (enter) => {
     const page = await enter(DESK);
     const stops = await page.evaluate((t) => t.map((x) => window.__acm.intro.progressAt(x)), STILLS);
+    // One step on, and the one back from it: where it began.
+    const start = await at(page);
+    await space(page);
+    near((await settle(page)).target, stops[0], 0.0004, 'the first step');
+    await page.keyboard.down('Shift'); await space(page); await page.keyboard.up('Shift');
+    near((await settle(page)).target, start.target, 0.0004, 'and Shift + Space takes it back');
     // Half of them here, half in the next check: they are the same code, and each is watched to its end.
     for (const [i, stop] of stops.slice(0, 7).entries()) {
       const before = await at(page);

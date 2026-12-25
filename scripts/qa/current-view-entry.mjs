@@ -142,3 +142,5 @@ try {
   writeFileSync(`${out}/results.json`, JSON.stringify({ results, errors }, null, 2));
   console.log(JSON.stringify({ passed: results.length, errors, results }, null, 2));
 }
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

@@ -232,7 +232,9 @@ async function desktop() {
 
   // Keyboard: a bay by Tab, in by Enter, out by Esc, and focus back at the bay.
   await toHub(page);
-  await page.evaluate(() => document.querySelectorAll('.evx-bay')[2].focus());
+  // (By the key itself, from the bay before it: it is the key that takes over from a mouse left lying on the wall.)
+  await page.evaluate(() => document.querySelectorAll('.evx-bay')[1].focus());
+  await page.keyboard.press('Tab');
   await sleep(500);
   s = await snap(page);
   check(s.hover === 2 && s.lit[2] > 0.8, `${name}: keyboard focus lights a bay`, s.hover);
@@ -253,7 +255,8 @@ async function desktop() {
     await sleep(200);
     tr = await record(page, async () => {
       await page.mouse.click(c.x, c.y);
-      await sleep(600);
+      // (A quarter of the way through the approach's 3.2 seconds, which start gently.)
+      await sleep(800);
       for (let k = 0; k < 30; k++) { await page.mouse.wheel({ deltaY: -120 }); await sleep(30); }
       await sleep(2500);
     });
@@ -484,6 +487,8 @@ async function cycles() {
     await until(page, () => window.__acm.teams.snapshot().state === 'portalIdle', null, 12000);
     await page.evaluate(() => window.__acm.teams.enter());
     await until(page, () => window.__acm.teams.snapshot().state === 'teamsActive', null, 15000);
+    // (Arrived, the page is put where the first card is: only then on to the end.)
+    await sleep(1200);
     await page.evaluate(() => window.__acm.jump(1));
     await sleep(3500);
     const w = await page.evaluate(() => ({ p: window.__acm.progress.value, inside: window.__acm.teams.snapshot().inside, e: window.__acm.events.snapshot() }));
@@ -515,3 +520,5 @@ for (const f of failures) console.log('FAIL', f);
 for (const e of errors) console.log('ERROR', e);
 for (const n of notes) console.log('NOTE', n);
 process.exitCode = failures.length || errors.length ? 1 : 0;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

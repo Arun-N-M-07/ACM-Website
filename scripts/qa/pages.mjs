@@ -33,7 +33,11 @@ const check = async (name, run) => {
 };
 const DESK = { width: 1440, height: 900, deviceScaleFactor: 1 };
 const PHONE = { width: 390, height: 780, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-const seen = (page) => page.evaluate(() => ({ path: location.pathname, h1: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()), here: [...document.querySelectorAll('.site-tabs [aria-current]')].map((a) => a.textContent.replace(/^\d+/, '').trim()), title: document.title, wide: document.documentElement.scrollWidth - innerWidth, y: scrollY }));
+/** An address without the slash the plain-files site (npm run build:files) has at the end of every one. */
+const bare = (a) => a?.replace(/([^/])\/(?=$|[#?])/, '$1');
+/** A link to it, written either way. */
+const link = (path) => `a:is([href="${path}"], [href="${path}/"])`;
+const seen = (page) => page.evaluate(() => ({ path: location.pathname.replace(/(.)\/$/, '$1'), h1: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()), here: [...document.querySelectorAll('.site-tabs [aria-current]')].map((a) => a.textContent.replace(/^\d+/, '').trim()), title: document.title, wide: document.documentElement.scrollWidth - innerWidth, y: scrollY }));
 /** Text as it is read: one space at a time. */
 const plain = (s) => s.replace(/\s+/g, ' ').trim();
 
@@ -50,7 +54,7 @@ await Promise.all([
         assert.deepEqual(cut, [], `${path} at ${w}x${h}: nothing runs off the side`);
       }
       const head = await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content, canonical: document.querySelector('link[rel=canonical]')?.href, og: document.querySelector('meta[property="og:url"]')?.content, image: document.querySelector('meta[property="og:image"]')?.content, crumbs: document.querySelectorAll('main').length }));
-      assert.ok(head.title.includes('ACM-CEG') && head.description?.length > 40 && head.canonical?.endsWith(path) && head.og?.endsWith(path) && head.image, `${path}: says what it is to a search engine and a share card: ${JSON.stringify(head)}`);
+      assert.ok(head.title.includes('ACM-CEG') && head.description?.length > 40 && bare(head.canonical)?.endsWith(path) && bare(head.og)?.endsWith(path) && head.image, `${path}: says what it is to a search engine and a share card: ${JSON.stringify(head)}`);
     }
   }),
 
@@ -60,21 +64,21 @@ await Promise.all([
     await page.evaluate(() => (window.__same = true));
     for (const [path, tab, h1] of PAGES.slice(1)) {
       await page.evaluate(() => scrollTo(0, 600));
-      await page.click(`.site-tabs a[href="${path}"]`);
+      await page.click(`.site-tabs ${link(path)}`);
       await page.waitForFunction((h1) => document.querySelector('h1')?.textContent.trim() === h1, { timeout: 5000 }, h1);
       const s = await seen(page);
       assert.deepEqual([s.path, s.here, s.y, await page.evaluate(() => window.__same)], [path, [tab], 0, true], `to ${path}: at its top, in the same document`);
       assert.ok((await page.title()).includes('ACM-CEG'));
     }
     await page.click('.site-mark');
-    await page.waitForFunction(() => location.pathname === '/archive' && !!document.querySelector('.chapter-title'), { timeout: 5000 });
+    await page.waitForFunction(() => location.pathname.replace(/(.)\/$/, '$1') === '/archive' && !!document.querySelector('.chapter-title'), { timeout: 5000 });
     // Back is where you left it.
     await page.evaluate(() => scrollTo(0, 900));
     await wait(120);
-    await page.click('.page-list a[href="/events/prodigy"]');
-    await page.waitForFunction(() => location.pathname === '/events/prodigy', { timeout: 5000 });
+    await page.click(`.page-list ${link('/events/prodigy')}`);
+    await page.waitForFunction(() => location.pathname.replace(/(.)\/$/, '$1') === '/events/prodigy', { timeout: 5000 });
     await page.goBack();
-    await page.waitForFunction(() => location.pathname === '/archive', { timeout: 5000 });
+    await page.waitForFunction(() => location.pathname.replace(/(.)\/$/, '$1') === '/archive', { timeout: 5000 });
     await wait(400);
     assert.ok(Math.abs((await seen(page)).y - 900) < 60, `Back returns to the same place on the page (${(await seen(page)).y})`);
     await page.goto(`${base}/alumni`, { waitUntil: 'networkidle0' });
@@ -97,10 +101,13 @@ await Promise.all([
     const rows = await page.$$eval('.site-tabs a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return { label: a.textContent, h: r.height, inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; }));
     assert.equal(rows.length, 9);
     assert.ok(rows.every((r) => r.h >= 44 && r.inside), `every page, in reach at once: ${JSON.stringify(rows)}`);
+    // (Nothing behind it moves: `clip`, `hidden` — what the page may be scrolled by is nothing.)
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden', 'the page behind the menu stays where it is');
     await page.tap('.site-menu'); await wait(60); assert.equal((await menu()).open, false, 'the button again');
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden', 'and is let go with it');
     await page.tap('.site-menu'); await wait(60); await page.keyboard.press('Escape'); await wait(60); assert.equal((await menu()).open, false, 'Escape');
-    await page.tap('.site-menu'); await wait(60); await page.tap('.site-tabs a[href="/events"]'); await wait(120); assert.equal((await menu()).open, false, 'the page it is already on');
-    await page.tap('.site-menu'); await wait(60); await page.tap('.site-tabs a[href="/contact"]');
+    await page.tap('.site-menu'); await wait(60); await page.tap(`.site-tabs ${link('/events')}`); await wait(120); assert.equal((await menu()).open, false, 'the page it is already on');
+    await page.tap('.site-menu'); await wait(60); await page.tap(`.site-tabs ${link('/contact')}`);
     await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Get in touch', { timeout: 5000 });
     m = await menu();
     assert.deepEqual([m.says, m.open], ['Contact', false], 'choosing a page closes it');
@@ -108,7 +115,7 @@ await Promise.all([
     for (const [w, h] of [[844, 390], [320, 568]]) {
       await page.setViewport({ ...PHONE, width: w, height: h });
       await page.tap('.site-menu'); await wait(80);
-      assert.ok(await page.$eval('.site-tabs', (t) => { t.scrollTop = 9999; const r = t.querySelector('a[href="/contact"]').getBoundingClientRect(); return r.bottom <= innerHeight && r.right <= innerWidth; }), `${w}x${h}: the last page can be reached`);
+      assert.ok(await page.$eval('.site-tabs', (t) => { t.scrollTop = 9999; const r = t.querySelector('a[href^="/contact"]').getBoundingClientRect(); return r.bottom <= innerHeight && r.right <= innerWidth; }), `${w}x${h}: the last page can be reached`);
       await page.keyboard.press('Escape'); await wait(60);
       const bar = await page.$$eval('.site-bar > *', (l) => l.filter((e) => e.getBoundingClientRect().width).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
       assert.ok(bar.every(([, right], i) => !bar[i + 1] || right <= bar[i + 1][0] + 0.5), `${w}x${h}: nothing in the bar touches: ${JSON.stringify(bar)}`);
@@ -125,7 +132,7 @@ await Promise.all([
     assert.equal(await page.evaluate(() => document.activeElement.id), 'content');
     await page.reload({ waitUntil: 'networkidle0' });
     const order = [];
-    for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); order.push(await page.evaluate(() => document.activeElement.getAttribute('href'))); }
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); order.push(bare(await page.evaluate(() => document.activeElement.getAttribute('href')))); }
     assert.deepEqual(order, ['#content', '/archive', ...PAGES.map((p) => p[0]), '/journey']);
     const ring = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
     assert.equal(ring, 'solid', 'the keyboard’s place is shown');
@@ -142,7 +149,7 @@ await Promise.all([
     for (const [from, to] of [['about', '/about'], ['programmes', '/events'], ['prodigy-events', '/events/prodigy'], ['gallery', '/gallery'], ['team', '/team'], ['alumni', '/alumni'], ['newsletter', '/newsletter'], ['faq', '/faq'], ['contact', '/contact'], ['codher', '/events/codher'], ['marketing', '/team#marketing'], ['constructor', '/archive#constructor']]) {
       await page.goto('about:blank');
       await page.goto(`${base}/archive#${from}`, { waitUntil: 'load' }).catch(() => {});
-      await page.waitForFunction((to) => location.pathname + location.hash === to && document.readyState === 'complete', { timeout: 6000 }, to);
+      await page.waitForFunction((to) => location.pathname.replace(/(.)\/$/, '$1') + location.hash === to && document.readyState === 'complete', { timeout: 6000 }, to);
     }
   }),
 
@@ -191,8 +198,8 @@ await Promise.all([
       const html = await page.content();
       assert.ok(html.includes(h1.replace('&', '&amp;')) && html.includes('site-tabs'), path);
     }
-    await Promise.all([page.waitForNavigation(), page.click('.site-tabs a[href="/team"]')]);
-    assert.ok(page.url().endsWith('/team'));
+    await Promise.all([page.waitForNavigation(), page.click(`.site-tabs ${link('/team')}`)]);
+    assert.ok(bare(page.url()).endsWith('/team'));
   }),
 
   check('nothing the chapter says was lost: every line of the complete edition is on a page', async (page) => {
@@ -201,13 +208,14 @@ await Promise.all([
     await page.goto(`${base}/journey`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.documentElement.dataset.fallback === 'true', { timeout: 15000 });
     const all = await page.evaluate(() => ({ lines: [...document.querySelectorAll('#archive :is(p,dt,dd,li > span,li > strong,h2,h3,h4,summary,figcaption span,address > span,time)')].filter((e) => !e.querySelector('p,li')).map((e) => e.textContent), links: [...document.querySelectorAll('#archive a')].map((a) => a.getAttribute('href')).filter((h) => !h.startsWith('#')), photos: [...document.querySelectorAll('#archive img[data-photo]')].map((i) => i.dataset.photo) }));
+    all.links = all.links.map(bare);
     const slugs = [...new Set(all.links.filter((h) => h.startsWith('/events/')))];
     const have = { text: '', links: new Set(), photos: new Set() };
     for (const path of [...PAGES.map((p) => p[0]), ...slugs]) {
       const html = await (await fetch(base + path)).text();
       const got = await page.evaluate((html) => { const d = new DOMParser().parseFromString(html, 'text/html'); d.querySelectorAll('script,style').forEach((s) => s.remove()); return { text: d.body.textContent, links: [...d.querySelectorAll('a')].map((a) => a.getAttribute('href')), photos: [...d.querySelectorAll('img[data-photo]')].map((i) => i.dataset.photo) }; }, html);
       have.text += ` ${plain(got.text)}`;
-      got.links.forEach((l) => have.links.add(l));
+      got.links.forEach((l) => have.links.add(bare(l)));
       got.photos.forEach((l) => have.photos.add(l));
     }
     const lines = [...new Set(all.lines.map(plain).filter(Boolean))];
@@ -220,7 +228,7 @@ await Promise.all([
 
   check('found: the pages are in the sitemap', async () => {
     const map = await (await fetch(`${base}/sitemap.xml`)).text();
-    for (const [path] of PAGES) assert.ok(new RegExp(`${path}</loc>`).test(map), path);
+    for (const [path] of PAGES) assert.ok(new RegExp(`${path}/?</loc>`).test(map), path);
   }),
 ]);
 await browser.close();

@@ -34,7 +34,7 @@
  * pointer channel; hover is decided from the hand's rest geometry, so a card
  * moving under the cursor never flickers its own hover.
  */
-import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type CrewPortrait, crewPortrait, crewPortraitSources, PRINT_BAND, PRINT_FACE } from '@/content/crewPortraits';
 import { type TeamDomain, domainIndexLabel } from '@/content/teams';
 import { smooth, useProgressFrame } from '@/components/experience/useProgressFrame';
@@ -347,6 +347,13 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
   const hovered = useRef(-1);
   const keyboard = useRef(-1);
   const drawnShown = useRef(-2);
+  /** When this hand came out, and the card a press began on. */
+  const cameOut = useRef(0);
+  const pressed = useRef(-1);
+
+  useLayoutEffect(() => {
+    if (open) cameOut.current = performance.now();
+  }, [open, domain]);
 
   useEffect(() => {
     sims.current = people.map(() => ({ h: spring(), p: spring(), s: spring(), tx: spring(), ty: spring(), lx: 9, ly: 9, last: '', lastVars: '' }));
@@ -636,8 +643,13 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
               type="button"
               className="hand-card"
               disabled={!open}
-              onClick={() => {
-                teamsFrame.member = teamsFrame.member === i ? -1 : i;
+              onPointerDown={() => void (pressed.current = i)}
+              onClick={(e) => {
+                // (The tap that opened the domain ends in a click as well, and with reduced motion the hand is there to take
+                // it: a card just dealt is drawn only by a press that began on it. A key's click has no detail.)
+                const own = e.detail === 0 || pressed.current === i || performance.now() - cameOut.current > 500;
+                pressed.current = -1;
+                if (own) teamsFrame.member = teamsFrame.member === i ? -1 : i;
               }}
               onFocus={() => void (keyboard.current = i)}
               onBlur={() => void (keyboard.current === i && (keyboard.current = -1))}

@@ -26,6 +26,7 @@
  * (content/dossiers.ts).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { OutArrow } from '@/components/OutArrow';
 import { Photo } from '@/components/editorial/Photo';
 import { essenceOf } from '@/components/experience/Dossier';
 import { DOSSIERS, restatesFacts, type DossierFlow } from '@/content/dossiers';
@@ -226,8 +227,8 @@ function Record({ index }: { index: number }) {
                 <li key={l.href}>
                   <a className="evx-rowlink" href={l.href} target="_blank" rel="noopener noreferrer">
                     <span>{l.label}</span>
-                    <span className="evx-rowlink-go" aria-hidden="true">
-                      ↗
+                    <span className="evx-rowlink-go">
+                      <OutArrow />
                     </span>
                   </a>
                 </li>
@@ -240,8 +241,8 @@ function Record({ index }: { index: number }) {
                 <li key={l.href}>
                   <a className="evx-rowlink" href={l.href} target="_blank" rel="noopener noreferrer">
                     <span>{l.label}</span>
-                    <span className="evx-rowlink-go" aria-hidden="true">
-                      ↗
+                    <span className="evx-rowlink-go">
+                      <OutArrow />
                     </span>
                   </a>
                 </li>

@@ -70,6 +70,7 @@ await Promise.all([
     p.path = bare(p.path);
     p.links = p.links.map(bare);
     assert.deepEqual([p.path, p.h1, p.canvas, p.empty], [`/events/${event.slug}`, [event.title], 0, 0]);
+    assert.doesNotMatch(p.text, /\u2197(?!\uFE0E)/, 'its arrows are type (an iPhone makes an emoji of a bare one)');
     assert.ok(p.tab.includes('Events'));
     for (const said of [event.summary, event.description, event.kind, event.cadence, ...event.facts.flatMap((f) => [f.label, f.value]), ...event.links.map((l) => l.label), ...(event.programme ?? []).flatMap((x) => [x.title, x.text])]) assert.ok(text.includes(plain(said)), `says: ${said.slice(0, 60)}`);
     for (const l of event.links) assert.ok(p.links.includes(bare(l.href)), l.href);
@@ -82,7 +83,7 @@ await Promise.all([
     assert.deepEqual([card.status, card.headers.get('content-type'), size.width, size.height], [200, 'image/png', 1200, 630], 'a share card of its own');
     assert.equal(p.ld[0].name, event.title);
     // Its report: there when its link has been given; and no dead button when it hasn't.
-    assert.deepEqual(p.report, event.slug === reported ? [['View the event report ↗', reportHref, '_blank', 'noopener noreferrer']] : []);
+    assert.deepEqual(p.report, event.slug === reported ? [['View the event report\u00A0\u2197\uFE0E', reportHref, '_blank', 'noopener noreferrer']] : []);
     const again = await page.reload({ waitUntil: 'networkidle0' });
     assert.ok([200, 304].includes(again.status()));
     assert.equal(plain((await read()).text), text, 'refreshed, it is the same');

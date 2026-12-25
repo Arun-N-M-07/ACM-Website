@@ -123,6 +123,8 @@ export function travelOn(dir: 1 | -1): boolean {
   }
   const stops = activeStops();
   let next = dir > 0 ? stops.find((s) => s > at + AT) : [...stops].reverse().find((s) => s < at - AT);
+  // (Back from the first still: the film's first frame, where the first step began.)
+  if (dir < 0 && next === undefined && at > JOURNEY_START + AT) next = JOURNEY_START;
   // (A room is held a pixel short of its record, as when it is visited: controller.visitEvent.)
   if (visiting && next === EVENTS_TRACK.room.end) next -= 1 / Math.max(1, scrollSpan());
   if (dir > 0 && teamsFrame.inside && at >= JOURNEY_END - AT) {

@@ -119,7 +119,8 @@ async function domain(ctx, i, label) {
   check(opened && s.teams.selected === i && s.teams.focus > 0.999, `${label}: real tap enters domain ${i}`, s.teams);
   if (!opened) return;
   await sleep(250);
-  const cards = await ctx.page.$$eval('.hand-card', (els) => els.map((el) => ({ text: el.textContent.trim(), disabled: el.disabled })));
+  const cards = await ctx.page.$$eval('.hand-card', (els) => els.map((el) => ({ text: el.textContent.trim(), disabled: el.disabled, drawn: el.getAttribute('aria-pressed') })));
+  check(cards.every((c) => c.drawn !== 'true'), `${label}: domain ${i} opens with no member drawn unasked`, cards);
   check(cards.length > 0 && cards.every((c) => c.text && !c.disabled), `${label}: domain ${i} has accessible member cards`, cards);
   if (i === 0) check(['Visvam Srinivasan', 'Sankara Krishnan P', 'Purushothaman V', 'Manesh Ram'].every((name) => cards.some((c) => c.text.includes(name))), `${label}: CORE preserves all four officers`);
   if (i === 1) check(cards.some((c) => c.text.includes('Prithvi')), `${label}: Prithvi remains in Web/App`);
@@ -251,9 +252,11 @@ async function reduced() {
   const ctx = await boot('reduced', 390, 844, { reduced: true });
   check((await snapshot(ctx.page)).reduced, 'mobile reduced-motion preference detected');
   for (const beat of [-13, 95, 147, 195]) { await intro(ctx.page, beat); await sleep(650); await assertScene(ctx.page, `reduced Intro ${beat}`); }
-  await hub(ctx.page); await tap(ctx.page, '.evx-bay:nth-child(7)');
+  await hub(ctx.page); await tap(ctx.page, '.evx-bays li:nth-child(7) .evx-bay');
   check(await until(ctx.page, () => window.__acm.events.snapshot().view.room > 0.99), 'reduced touch opens the event framed still');
   await ctx.page.keyboard.press('Escape'); await sleep(700); await portal(ctx.page); await hold(ctx, 2200); await until(ctx.page, () => window.__acm.teams.snapshot().state === 'teamsActive');
+  // (Arrived: the page is put where the first card is.)
+  await sleep(600);
   for (let i = 0; i < 7; i++) await domain(ctx, i, 'reduced');
   await ctx.page.keyboard.press('n'); await sleep(800);
   check(!(await snapshot(ctx.page)).teams.inside, 'reduced N past final domain loops to opening still');
@@ -262,13 +265,16 @@ async function reduced() {
   await ctx.page.close();
 }
 async function lifecycle() {
-  const ctx = await boot('lifecycle');
+  let ctx = await boot('lifecycle');
   for (const [label, fixture] of [['Intro', () => intro(ctx.page, 95)], ['Events', () => hub(ctx.page)], ['Crew', () => crew(ctx.page, 4)]]) {
     await fixture(); const before = await snapshot(ctx.page);
     await ctx.cdp.send('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(600); await ctx.cdp.send('Page.setWebLifecycleState', { state: 'active' }); await sleep(700);
     const after = await snapshot(ctx.page);
     check(Math.abs(before.target - after.target) < 2e-5 && before.teams.inside === after.teams.inside && before.listeners === after.listeners && after.canvas === 1, `${label}: browser lifecycle freeze/resume preserves position/ownership`, { before, after });
   }
+  // (A page of its own: one that has been frozen this way counts as hidden once it is reloaded, and a hidden page draws nothing.)
+  await ctx.page.close();
+  ctx = await boot('reloads');
   for (const [label, fixture] of [['Intro', () => intro(ctx.page, 95)], ['Events', () => hub(ctx.page)], ['Crew', () => crew(ctx.page, 6)], ['loop', async () => { await crew(ctx.page, 6); await ctx.page.evaluate(() => { const a = window.__acm, r = a.segments.return; a.jump(r.start + 0.72 * (r.end - r.start)); }); await sleep(700); }], ['repeated', () => intro(ctx.page, 147)]]) {
     await fixture(); await ctx.page.reload({ waitUntil: 'domcontentloaded' }); await ctx.page.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
     await tap(ctx.page, '[aria-label="Enter silently"]'); await sleep(1000); const s = await assertScene(ctx.page, `${label}: reload`);
@@ -302,3 +308,5 @@ try {
 writeFileSync(`${out}/results.json`, JSON.stringify({ passed, failures, errors, observations }, null, 2));
 console.log(JSON.stringify({ passed: passed.length, failures, errors }, null, 2));
 if (failures.length || errors.length) process.exitCode = 1;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

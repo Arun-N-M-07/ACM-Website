@@ -70,3 +70,5 @@ finally { await browser.close(); }
 writeFileSync(`${out}/results.json`, JSON.stringify({ passed, failures, errors, observations }, null, 2));
 console.log(JSON.stringify({ passed: passed.length, failures, errors, observations }, null, 2));
 if (failures.length || errors.length) process.exitCode = 1;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);
