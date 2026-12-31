@@ -1,4 +1,4 @@
-// The journey/page crossing: a single quiet curtain, no credits or tiles, the same covered frame in both documents; forward, reverse, interrupted, cold, reduced motion and touch.
+// Restored light-to-ink ending and the same covered signature in both documents; forward, reverse, interrupted, cold, reduced motion and touch.
 //   node scripts/qa/ending.mjs [base] [out-dir] [words of a check's name…]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -258,8 +258,8 @@ const inItsTime = async (page, back, why) => {
   const [here, there] = back ? ['page', 'journey'] : ['journey', 'page'], said = `${why}: ${JSON.stringify(log.map(([t, d, w]) => `${t - from} ${d} ${w}`))}`;
   const [closes, stands, opens, away, done] = [at(here, 'closes'), at(here, 'stands'), at(there, 'opens'), Math.max(...log.filter((l) => l[1] === there && l[2] === 'away').map((l) => l[0] - from)), at(there, back ? 'here' : 'there')];
   assert.ok(closes < 260, `it begins at once, ${said}`);
-  assert.ok(stands - closes > 750 && stands - closes < 1150, `it closes in 960 ms, ${said}`);
-  assert.ok(opens - stands >= 0 && opens - closes < 2200, `the destination is ready before it opens, ${said}`);
+  assert.ok(back ? stands - closes > 600 && stands - closes < 1000 : stands - closes > 2400 && stands - closes < 2850, `the ${back ? 'page cover closes in 720' : 'restored dissolve closes in 2600'} ms, ${said}`);
+  assert.ok(opens - stands >= 0 && opens - closes < (back ? 1800 : 3900), `the destination is ready before it opens, ${said}`);
   assert.ok(away - opens > 900 && away - opens < 1600 && done >= opens, `and opens in another, ${said}`);
   return { closes: from + closes, stands: from + stands, opens: from + opens, away: from + away, took: done };
 };
@@ -288,8 +288,74 @@ const downBy = (page) => page.evaluate(() => new DOMMatrix(getComputedStyle(docu
 
 const CHECKS = {};
 for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
+  CHECKS[`${device}: smaller handwriting and team credit use the saved two-stage page fade`] = [size, async (page) => {
+    await enter(page);
+    await lastCard(page);
+    const type = await page.evaluate(() => {
+      const m = document.querySelector('.mosaic'), sign = m.querySelector('.sign'), role = m.querySelector('.sign-role');
+      const s = getComputedStyle(sign), r = getComputedStyle(role), a = sign.getBoundingClientRect(), b = role.getBoundingClientRect();
+      return { pen: parseFloat(s.fontSize), roleSize: parseFloat(r.fontSize), role: role.textContent, weight: r.fontWeight, family: r.fontFamily, gap: b.top - a.bottom, centered: Math.abs((a.left + a.right - b.left - b.right) / 2) < 1, below: b.top > a.bottom, fits: a.left >= 0 && a.right <= innerWidth && b.left >= 0 && b.right <= innerWidth };
+    });
+    assert.equal(type.role, '(Web Dev Team)');
+    assert.equal(type.weight, '500');
+    assert.match(type.family, /system-ui/);
+    assert.ok(type.fits && type.below, JSON.stringify(type));
+    assert.ok(type.centered && type.gap >= 5.9 && type.gap <= 10.1, JSON.stringify(type));
+    const oldPen = Math.min(size.width * (size.isMobile ? .14 : .0425), size.isMobile ? 92 : 100);
+    const oldRole = Math.min(20, Math.max(14, oldPen * .27));
+    assert.ok(type.pen < oldPen * .85 && type.pen > oldPen * .75 && type.pen > type.roleSize * 2, JSON.stringify(type));
+    assert.ok(type.roleSize >= 18 && type.roleSize > oldRole * 1.1, JSON.stringify(type));
+    await on(page);
+    await page.waitForFunction(() => location.pathname === '/archive' && document.querySelector('.mosaic')?.dataset.is === 'opens', { timeout: 10000 });
+    const fade = await page.evaluate(() => {
+      const m = document.querySelector('.mosaic'), all = m.getAnimations({ subtree: true });
+      for (const a of all) { a.pause(); a.currentTime = 170; }
+      const surface = getComputedStyle(m.querySelector('.passage-surface')), credit = getComputedStyle(m.querySelector('.passage-credit'));
+      return { moves: all.map((a) => ({ name: a.animationName, duration: a.effect.getTiming().duration, delay: a.effect.getTiming().delay })), veil: +surface.opacity, credit: +credit.opacity, scale: new DOMMatrix(credit.transform).a, masked: [...m.querySelectorAll('.passage-surface > i')].some((i) => getComputedStyle(i).visibility === 'visible'), role: m.querySelector('.sign-role').textContent, page: getComputedStyle(document.querySelector('main')).transform };
+    });
+    assert.deepEqual(fade.moves.sort((a, b) => a.name.localeCompare(b.name)), [{ name: 'credit-out', duration: 340, delay: 0 }, { name: 'credit-veil-out', duration: 430, delay: 280 }]);
+    assert.ok(fade.veil === 1 && fade.credit > .4 && fade.credit < .6 && fade.scale > 1 && fade.scale < 1.035 && !fade.masked, JSON.stringify(fade));
+    assert.equal(fade.role, '(Web Dev Team)');
+    assert.equal(fade.page, 'none');
+    await page.screenshot({ path: `${out}/credit-fade-${size.isMobile ? 'phone' : 'laptop'}.png` });
+    await page.evaluate(() => document.querySelector('.mosaic').getAnimations({ subtree: true }).forEach((a) => a.play()));
+    await isThePage(page, 'end');
+  }];
+  CHECKS[`${device}: scrolling up covers the page before the credit, without grain, drifting or a long hold`] = [size, async (page) => {
+    await noted(page);
+    await enter(page);
+    await lastCard(page);
+    await over(page);
+    await up(page);
+    await page.waitForFunction(() => document.querySelector('.mosaic')?.dataset.is === 'closes');
+    const start = await page.evaluate(() => {
+      const m = document.querySelector('.mosaic');
+      for (const a of m.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 180; }
+      const s = getComputedStyle(m.querySelector('.passage-surface')), c = getComputedStyle(m.querySelector('.passage-credit'));
+      return { credit: +c.opacity, veil: +s.opacity, masked: [...m.querySelectorAll('.passage-surface > i')].some((i) => getComputedStyle(i).visibility === 'visible'), y: getComputedStyle(document.querySelector('main')).transform, moves: m.getAnimations({ subtree: true }).map((a) => ({ name: a.animationName, duration: a.effect.getTiming().duration, delay: a.effect.getTiming().delay })) };
+    });
+    assert.ok(start.credit === 0 && start.veil > 0 && start.veil < 1 && !start.masked, JSON.stringify(start));
+    assert.deepEqual(start.moves.sort((a, b) => a.name.localeCompare(b.name)), [{ name: 'credit-in', duration: 400, delay: 320 }, { name: 'credit-veil-in', duration: 380, delay: 0 }]);
+    await wait(250);
+    assert.equal(await page.$eval('main', (e) => getComputedStyle(e).transform), start.y, 'no scripted post-commit page drift');
+    const end = await page.evaluate(() => {
+      const m = document.querySelector('.mosaic');
+      for (const a of m.getAnimations({ subtree: true })) a.currentTime = 680;
+      return { veil: +getComputedStyle(m.querySelector('.passage-surface')).opacity, credit: +getComputedStyle(m.querySelector('.passage-credit')).opacity };
+    });
+    assert.ok(end.veil === 1 && end.credit > .95, JSON.stringify(end));
+    await page.screenshot({ path: `${out}/return-credit-${size.isMobile ? 'phone' : 'laptop'}.png` });
+    await page.evaluate(() => document.querySelector('.mosaic').getAnimations({ subtree: true }).forEach((a) => a.play()));
+    await comesHome(page);
+    const log = await page.evaluate(() => JSON.parse(sessionStorage.getItem('log')));
+    const left = log.filter((l) => l[1] === 'page' && l[2] === 'stands').at(-1)?.[0], opens = log.filter((l) => l[1] === 'journey' && l[2] === 'opens').at(-1)?.[0];
+    assert.ok(opens >= left && opens - left < 900, `no stale forward-duration hold: ${opens - left} ms`);
+    await isOnTheLastCard(page, 'the clean return');
+  }];
+}
+for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
   const phone = !!size.isMobile;
-  CHECKS[`${device}: the next scroll at the last card goes over by itself: a stationary grain dissolve reveals the page`] = [size, async (page) => {
+  CHECKS[`${device}: the next scroll at the last card goes over by itself: the restored light-to-ink dissolve reveals the page`] = [size, async (page) => {
     await noted(page);
     await enter(page);
     await lastCard(page);
@@ -413,7 +479,7 @@ for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
     await isThePage(page, 'end', { saver: true });
   }];
 
-  CHECKS[`${device}: one stationary dissolve covers every viewport, without tiles, credits, portrait or extra artwork`] = [size, async (page) => {
+  CHECKS[`${device}: the covered signature fits every viewport without tiles, portrait or extra artwork`] = [size, async (page) => {
     await enter(page);
     await lastCard(page);
     await stopped(page);
@@ -422,7 +488,13 @@ for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
       await page.setViewport({ ...size, width, height, deviceScaleFactor: 1 });
       await wait(120);
       const m = await stands(page);
-      assert.deepEqual(m, { window: [width, height], host: [0, 0, width, height], surfaces: [[0, 0, width, height]], children: 1, images: 0, credits: 0, background: 'rgb(16, 17, 20)', overflow: false });
+      assert.deepEqual(m, { window: [width, height], host: [0, 0, width, height], surfaces: [[0, 0, width, height]], children: 1, images: 0, credits: 0, background: 'rgb(8, 8, 8)', overflow: false });
+      const credit = await page.evaluate(() => {
+        const root = document.querySelector('.mosaic'), sign = root.querySelector('.sign').getBoundingClientRect(), role = root.querySelector('.sign-role').getBoundingClientRect();
+        const gap = role.top - sign.bottom;
+        return [...root.querySelectorAll('.sign svg, .sign-role')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }) && gap >= 5.9 && gap <= 10.1 && Math.abs((sign.left + sign.right - role.left - role.right) / 2) < 1;
+      });
+      assert.ok(credit, `${width}x${height}: the smaller writing and role fit without overlap`);
       if (width === size.width) await page.screenshot({ path: `${out}/curtain-${phone ? 'phone' : 'laptop'}.png` });
       checked.push(`${width}x${height}`);
     }
@@ -430,23 +502,20 @@ for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
   }];
 }
 
-CHECKS['the dissolve uses fixed micro-grain masks and opacity only, with no moving curtain or camera sink'] = [DESK, async (page) => {
+CHECKS['the restored world dissolves into the original handwritten strokes without tiles, portrait or a second canvas'] = [DESK, async (page) => {
   await enter(page);
   await lastCard(page);
   await page.keyboard.press('Space');
-  await page.waitForFunction(() => document.querySelector('.mosaic')?.dataset.is === 'closes' && window.__acm.fx.still);
+  await page.waitForFunction(() => window.__acm.fx.dust > 0.4 && window.__acm.fx.dust < 0.65);
   const r = await page.evaluate(() => {
     const m = document.querySelector('.mosaic');
-    const animations = m.getAnimations({ subtree: true });
-    for (const a of animations) { a.pause(); a.currentTime = 450; }
-    return { count: animations.length, layers: [...m.querySelectorAll('.passage-surface > i')].map((e) => { const s = getComputedStyle(e); return { transform: s.transform, filter: s.filter, radius: s.borderRadius, mask: s.maskImage.startsWith('url(') }; }), props: [...new Set(animations.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)))))], frozen: window.__acm.fx.still };
+    return { world: m.hasAttribute('data-world'), halves: m.querySelectorAll('.sign svg').length, strokes: m.querySelectorAll('.sign path').length, canvas: document.querySelectorAll('canvas').length, images: m.querySelectorAll('img').length, tiles: m.querySelectorAll('.print,[data-says]').length, amount: window.__acm.fx.dust, transform: getComputedStyle(m.querySelector('.passage-surface')).transform, background: getComputedStyle(m.querySelector('.passage-surface')).backgroundColor, written: +getComputedStyle(m.querySelector('.sign')).getPropertyValue('--written') };
   });
-  assert.equal(r.count, 4);
-  assert.deepEqual(r.props, ['opacity']);
-  assert.equal(r.frozen, true);
-  assert.deepEqual(r.layers, [true, true, true, false].map((mask) => ({ transform: 'none', filter: 'none', radius: '0px', mask })));
-  await page.screenshot({ path: `${out}/grain-midpoint.png` });
-  await page.evaluate(() => document.querySelector('.mosaic').getAnimations({ subtree: true }).forEach((a) => a.play()));
+  assert.ok(r.world && r.halves === 2 && r.strokes > 20 && r.canvas === 1 && r.images === 0 && r.tiles === 0, JSON.stringify(r));
+  assert.ok(r.amount > 0.4 && r.amount < 0.7 && r.written > 0 && r.written < 1, JSON.stringify(r));
+  assert.equal(r.transform, 'none');
+  assert.equal(r.background, 'rgba(0, 0, 0, 0)');
+  await page.screenshot({ path: `${out}/restored-midpoint.png` });
   await isThePage(page, 'end');
 }];
 

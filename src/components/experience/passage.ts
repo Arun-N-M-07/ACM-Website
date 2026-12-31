@@ -2,9 +2,9 @@
  * The way between the journey and the chapter as a page (/archive). It lies past the last card of the Crew and over the top of the page. The
  * next scroll there sets it going, and from then on it goes by itself, whatever the hand does (lib/crossing):
  *
- *   out of the journey   the final frame dissolves through stationary fine-grain layers into the page
- *                        (components/mosaic; the name is retained for the existing crossing lifecycle). No credits, portrait or tiled artwork.
- *   and back             up past the page's top the same dissolve restores the journey as it was left
+ *   out of the journey   the original light-to-dust shader carries the picture into handwritten credits (experience/dust),
+ *                        then the page opens beneath the same finished signature (components/mosaic retains the crossing lifecycle).
+ *   and back             up past the page's top the signature gives way to the journey as it was left
  *
  * Both have the same to show where the one goes over into the other, whichever way. That is so for a reason: what a browser keeps of a
  * page is the last there was to be seen of it, and it may show that first when the page is come back to. So the last of each has to be the
@@ -21,7 +21,7 @@
  */
 import type { MouseEvent } from 'react';
 import { mosaic } from '@/components/mosaic/wall';
-import { DARKENS, OPENS, SEEN, stillStands, THERE } from '@/lib/crossing';
+import { DARKENS, OPENS, RETURN_COVER, SEEN, stillStands, THERE } from '@/lib/crossing';
 import { goTo } from '@/lib/places';
 import { PAUSE, Push, wheeled } from '@/lib/push';
 import { sayWhereFrom, THE_END } from '@/lib/visits';
@@ -289,7 +289,7 @@ export function comeAgain(asked: number | null = null) {
   finger = null;
   touching = false;
   hold();
-  passage.stands = Math.max(1, asked === null ? SEEN : stillStands(asked));
+  passage.stands = Math.max(1, asked === null || useExperience.getState().reducedMotion ? SEEN : stillStands(asked, RETURN_COVER + SEEN));
   standsUntil = performance.now() + passage.stands;
   passage.is = 'back';
 }

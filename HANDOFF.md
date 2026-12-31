@@ -2,7 +2,19 @@
 
 Written 2026-12-31, about 19:00 IST, for whichever LLM or developer takes over. It replaces the three older handoff files in this folder (`SESSION_HANDOFF.md`, `CODEX_HANDOFF.md`, `CLAUDE_HANDOFF.md`, all from September 2026), which describe a much earlier site. If this file and the code disagree, the code is right.
 
-## Latest user-requested revision: silent opening + granular dissolve (31 December)
+## Latest user-requested revision: restore the photographed particle/handwriting ending (31 December, evening)
+
+Follow-up refinement: the handwriting is now `min(3.4vw, 80px)` (portrait `min(11.2vw, 74px)`); “(Web Dev Team)” is an independent 18–24 px neutral sans-serif label, with stronger contrast and a consistent gap. The page reveal uses the saved 340 ms credit fade/3.5% scale, then the 430 ms veil fade starting at 280 ms. Scrolling back up now uses the complementary 380 ms veil cover followed by a 400 ms credit appearance starting at 320 ms. Removed the old reverse grain overlay, inherited 42%-opacity credit snap and scripted 40 px page drift. `RETURN_COVER` is 720 ms; return hold calculation must use that, **not** the forward 2600 ms particle duration. Existing pre-commit pull, momentum guards, recovery and reduced motion remain. Only typography and the return leg were changed in this follow-up.
+
+- The user supplied three photographs of Marketing breaking into particles and “Website by Arun N M” being written. They explicitly authorized checkpointing the complete current work, then restoring **only that transition**.
+- Local checkpoint is **f449692**, preceded by 8e4b1e8 (new files; f449692 completes tracked changes). Nothing pushed. The working tree was clean before restoration edits.
+- No matching committed ending was found. The original effect survived in `/private/tmp/claude-501/s/892747262596/scratchpad/keep/handed-over/dust.ts` and `sign/strokes.ts`. Reused the original COMMON/SOFT/PICTURE/DUST/INK shader sources and pen paths. Removed the later optional portrait branch; no portrait/card/role-label/mosaic was added.
+- `src/experience/dust.ts` and `src/components/sign/strokes.ts` are the recovered sources. `teams/post/PostProcessing.tsx` composes the effect in its existing single frame owner and prewarms it through the existing backstage lifecycle. `fx.dust` derives from the current passage's k, with the original seven-percent lead-in. No extra camera sink.
+- The shared `components/mosaic` surface now carries the same finished handwriting across both documents. Journey close/open uses the shader; pages use their lightweight DOM dissolve. The existing BFCache hold deadline, cancellation, readiness, history, recovery and momentum guards remain. Close 2600 ms (saved original OUT_TAKES), minimum hold 250 ms, reveal 1000 ms. Reduced motion is still a simple 180 ms fade.
+- Opening/person/pills remain silent; page and generic UI sounds remain silent. No audio changes in this restoration. Other scenes, pages, Crew members, content and interactions remain untouched.
+- Production server remains **4100**. The restoration and refinements are saved locally in the commit titled “feat: restore particle credits and refine two-way page transition”; nothing is pushed.
+
+## Previous revision: silent opening + granular dissolve (31 December)
 
 This supersedes the previous curtain, opening Foley and section 5 below:
 - The entire opening person, handwriting, electricity, both pills and pill selection are **silent**. Removed `offer/DoorSound.tsx`, `offer/heard.ts` and the unused `sound/useSound.ts`. Removed red-pill effect prewarming/playback from `offer/World.tsx`. No opening AudioContext or sound worker, even with a saved sound-on preference.
@@ -17,7 +29,7 @@ This supersedes the previous curtain, opening Foley and section 5 below:
 
 ## 1. Read this first
 
-1. **Almost everything since 25 December is uncommitted.** Branch `patch-work`, last commit `aa8b312`, about 225 changed, new or deleted files in the working tree. There is no other complete copy. Never run `git reset --hard`, `git checkout .`, `git restore .`, `git clean` or `git stash`, and don't switch branches with this tree dirty.
+1. **Recent work is checkpointed locally on `patch-work`.** `f449692` saved the complete implementation before the ending restoration; the restoration and typography/return refinements are in the later commit named above. Always inspect the current Git state before working. Never run `git reset --hard`, `git checkout .`, `git restore .`, `git clean` or `git stash`, and don't switch branches with a dirty tree.
 2. **Don't commit, push, deploy, amend or touch `master` unless the user says so.** When they do ask for a commit: stage files by name (never `git add .`), local only.
 3. **Follow the latest revision above.** The user rejected the credits mosaic and asked for quiet pages, better opening SFX, and a smooth non-flashing ending. Section 5 records the previous implementation for context, not the current design.
 4. The user is not very technical. Give short answers in plain words.

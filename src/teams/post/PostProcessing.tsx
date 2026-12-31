@@ -38,7 +38,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { QUALITY } from '@/config/quality';
 import { PORTAL_DWELL, segmentProgress } from '@/config/timeline';
-import { onStage, onView, passesOf } from '@/experience/backstage';
+import { backstage, onStage, onView, passesOf } from '@/experience/backstage';
+import { DustStage } from '@/experience/dust';
 import { eventsFrame } from '@/scenes/events/state';
 import { LENS_IDLE_RELEASE, type Lens, lenses } from '@/experience/lens';
 import { glance } from '@/experience/glance';
@@ -353,11 +354,25 @@ function Single({ want }: { want: { current: boolean } }) {
 export function PostProcessing() {
   const want = useRef(false);
   const wait = useRef(0);
-  useFrame(({ gl, scene, camera }, dt) => {
+  const dust = useMemo(() => new DustStage(), []);
+  const renderer = useThree((s) => s.gl);
+  const size = useThree((s) => s.size);
+  const css = useRef(size);
+  css.current = size;
+  useEffect(() => () => dust.dispose(), [dust]);
+  useEffect(() => onStage({ roots: () => dust.roots(), draw: () => {
+    dust.draw(renderer, 0.4, css.current.width, css.current.height);
+    dust.idle(LENS_IDLE_RELEASE, LENS_IDLE_RELEASE);
+  } }), [dust, renderer]);
+  useFrame(({ gl, scene, camera, size }, dt) => {
     // (An event's record is a sheet the size of the screen and more: under it only this, the drawing, stops.)
     // (On a phone it also stops while the record goes over it: the finger has the whole of the GPU.)
     fx.under = (eventsFrame.view.unfold >= 1 || eventsFrame.record.passing) && !teamsFrame.inside;
-    if (!onView() || fx.under) return;
+    if (fx.still && !backstage.held && !backstage.covered && !fx.under && dust.has(gl)) {
+      dust.draw(gl, fx.dust, size.width, size.height, true);
+      return;
+    }
+    if ((!onView() && !fx.still) || backstage.held || backstage.covered || fx.under) return;
     const st = teams().state;
     const nearPortal = progress.value > 0 && segmentProgress(progress.value, 'portal') > PORTAL_DWELL * 0.5 && progress.value <= 1;
     const w = teamsFrame.inside || st === 'portalEntering' || st === 'portalExiting' || (nearPortal && experience().segment === 'portal');
@@ -384,6 +399,8 @@ export function PostProcessing() {
       else gl.render(scene, camera);
     }
     glance.give(gl.domElement);
+    if (fx.dust > 0.0005) dust.draw(gl, fx.dust, size.width, size.height);
+    else dust.idle(dt, LENS_IDLE_RELEASE);
   }, 1);
   const kind = useExperience((s) => QUALITY[s.quality].lens);
   return kind === 'single' ? <Single want={want} /> : <Composer want={want} />;

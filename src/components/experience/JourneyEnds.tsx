@@ -4,7 +4,7 @@
  *
  *   the start    is the film's first frame: there is nothing to scroll to before it.
  *   the end      is the last card of the Crew: there the scroll ends. Past it is the way out, into the chapter as a page, which goes by itself:
- *                passage.ts has how far out it is. The final frame holds while it dissolves into the page, with no added camera drift.
+ *                passage.ts has how far out it is. The original particle dissolve writes the credits, with no added camera drift.
  *
  * And it is noticed here that all of the journey has been travelled, and remembered (lib/visits): from then on the visitor is shown
  * the pages first. All of it is the Events, the portal, and every domain of the Crew, reached by the visitor's own scroll, step or
@@ -14,6 +14,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { DOMAIN_COUNT } from '@/content/teams';
+import { SEEN_FROM } from '@/experience/dust';
 import { endAskedFor, rememberJourney } from '@/lib/visits';
 import { useExperience } from '@/store/experience';
 import { fx } from '@/systems/camera/effects';
@@ -85,9 +86,11 @@ export function JourneyEnds() {
     // ── the way out ──
     movePassage(dt);
     const { k, is, plain } = passage;
+    const dust = !plain && !useExperience.getState().reducedMotion ? Math.max(0, (k - 0.07) / 0.93) : 0;
+    fx.dust = dust;
     fx.wall = plain ? 0 : smooth(0, LIES, k);
-    // Hold the actual final frame: the compositor can dissolve it without competing with WebGL or moving the camera.
-    fx.still = !plain && (is === 'out' || is === 'gone');
+    // Reuse the last complete picture once the world has left; only its dust and ink still draw.
+    fx.still = dust > SEEN_FROM;
     fx.dusk = plain ? smooth(0, 1, k) : 0;
     if (is === 'back') fx.dusk = Math.min(fx.dusk, 0.999);
     teamsFrame.sink = 0;

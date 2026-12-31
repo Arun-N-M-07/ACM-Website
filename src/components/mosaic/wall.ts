@@ -1,9 +1,10 @@
-/** Existing crossing lifecycle, with a stationary micro-grain dissolve. */
+/** Existing crossing lifecycle; the journey uses its restored light-to-ink shader. */
 import { KEPT, SURFACE } from './show';
 
 export type Way = 'up' | 'down';
 const host = () => document.querySelector<HTMLElement>('.mosaic');
 const nameOf = (el: HTMLElement) => `${window.innerWidth}x${el.offsetHeight}`;
+const world = (el: HTMLElement) => el.toggleAttribute('data-world', !!el.closest('.fx-mosaic') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
 let act = 0;
 
 /** Tiny static masks, generated once per document; only layer opacity changes during the dissolve. */
@@ -58,6 +59,7 @@ export const mosaic = {
     if (!el) return;
     prepare(el);
     const mine = ++act;
+    world(el);
     el.dataset.way = way;
     el.dataset.is = 'closes';
     await done(el);
@@ -68,6 +70,7 @@ export const mosaic = {
     if (!el) return;
     prepare(el);
     const mine = ++act;
+    world(el);
     el.dataset.way = way;
     el.dataset.is = 'opens';
     await done(el);

@@ -17,7 +17,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Mosaic } from '@/components/mosaic/Mosaic';
 import { mosaic } from '@/components/mosaic/wall';
-import { THERE } from '@/lib/crossing';
 import { goTo, tells } from '@/lib/places';
 import { PAUSE, Push, wheeled } from '@/lib/push';
 import { askForTheEnd, THE_END, wasSent } from '@/lib/visits';
@@ -42,8 +41,6 @@ const STEP = 90;
 const LEAP = 0.34;
 /** A finger that has moved less than this hasn't said yet which way it is going (px). */
 const UNSAID = 4;
-/** On down by this much as it goes (px). */
-const ON = 40;
 /** For so long it is waited for, by whoever has opened the page itself and never been in the journey (ms); without it, it is the dark alone. */
 const PATIENCE = 1500;
 /** With no journey to show for it after this long (ms) — no connection — the page is there again. */
@@ -163,7 +160,7 @@ function Between() {
       raf = requestAnimationFrame(step);
     };
     const run = () => {
-      if (raf) return;
+      if (raf || gone) return;
       last = performance.now();
       raf = requestAnimationFrame(step);
     };
@@ -188,8 +185,12 @@ function Between() {
       gone = true;
       touch = null;
       dataset.leaving = '';
-      if (!calm()) glideTo(y + ON, performance.now(), THERE / 1000);
-      run();
+      // Hold the actual pulled position while it is covered; don't add a second, scripted drift.
+      cancelAnimationFrame(raf);
+      to = y;
+      v = raf = 0;
+      glide = null;
+      show();
       window.clearTimeout(timer);
       void close();
     };

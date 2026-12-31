@@ -70,7 +70,7 @@ src/
     offer/                the intro at / (a film, three stills and a drawing), and the journey loaded behind it
     experience/           HTML layer: loader, the bar and its progress, Explore (IndexMenu), an event's
                           details, keyboard, music director
-    mosaic/               the existing document-crossing lifecycle, now an opacity-only micro-grain dissolve without tiles or credits
+    mosaic/               document-crossing lifecycle and shared handwriting; experience/dust restores the original particle-to-ink ending
     page/                 Read as Page: its bar and tabs (pages.ts lists them), a page's frame, what is under every page
     archive/              the parts of the chapter (sections.tsx), and all of them in one: the journey's text version
   store/                  Zustand store (discrete state only)

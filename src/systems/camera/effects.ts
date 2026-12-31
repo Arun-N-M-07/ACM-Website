@@ -14,6 +14,8 @@ export const fx = {
   flash: 0,
   /** At the end of the journey, how much of the world the mosaic has closed over 0..1 (components/experience/passage; components/mosaic). */
   wall: 0,
+  /** Original end-of-journey light-to-ink dissolve, composed over the finished frame. */
+  dust: 0,
   /** The world isn't drawn: the mosaic is over all of it; or, on a phone, the whole of the GPU is wanted for that. What there is to be seen of it is the last picture there was. */
   still: false,
   /**
