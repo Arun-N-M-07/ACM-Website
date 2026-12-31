@@ -14,10 +14,11 @@
  * Local frame: origin at the centre of the room floor, the portal faces local
  * +z (out of the matrix), local x runs along the opening.
  */
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useMemo, useRef } from 'react';
-import { AdditiveBlending, CanvasTexture, Color, CylinderGeometry, DoubleSide, type Group, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { AdditiveBlending, Color, CylinderGeometry, DoubleSide, type Group, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { type RoomLayout } from '@/config/world';
+import { isTall } from '@/systems/camera/screen';
 import { merge, metricBox, place } from '@/systems/geometry/build';
 import { useLightAnchor } from '@/systems/lighting/lightPool';
 import { useDisposable } from '@/systems/performance/useDisposable';
@@ -27,6 +28,8 @@ import { useKit } from '../underground/kit';
 import { pad2, sstep, useRoomClock, type Wall, type WallInfo } from './exhibits/common';
 import { EXHIBITS } from './exhibits';
 import { eventsFrame } from './state';
+import { seenAcross } from './track';
+import { softTexture } from '@/systems/textures/soft';
 
 interface Props {
   layout: RoomLayout;
@@ -50,7 +53,7 @@ function ExhibitLight({ accent, height, level }: { accent: string; height: numbe
     grad.addColorStop(1, 'rgba(255,225,185,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
-    const poolMap = new CanvasTexture(c);
+    const poolMap = softTexture(c);
     const pool = new PlaneGeometry(5.4, 5.4);
     pool.rotateX(-Math.PI / 2);
     const tint = new Color('#ffe7c4').lerp(new Color(accent), 0.2);
@@ -82,10 +85,14 @@ function ExhibitLight({ accent, height, level }: { accent: string; height: numbe
 export const EventRoom = memo(function EventRoom({ layout, total }: Props) {
   const kit = useKit();
   const { event, length: W, depth: D, height: H } = layout;
+  // An upright phone sees the middle of a room, as wide as its screen (track: roomPose): there the back wall, and what stands
+  // before it, are laid out for a wall no wider than that, so that nothing of them is off the picture.
+  const tall = useThree((s) => isTall(s.size.width / Math.max(1, s.size.height)));
+  const across = tall ? Math.min(W, seenAcross(H)) : W;
   const exhibit = EXHIBITS[event.artifact];
   const { Piece } = exhibit;
   const clock = useRoomClock(layout.index);
-  const info = useMemo<WallInfo>(() => ({ ev: event, index: layout.index, total }), [event, layout.index, total]);
+  const info = useMemo<WallInfo>(() => ({ ev: event, index: layout.index, total, tall }), [event, layout.index, total, tall]);
   // From the room's own ceiling up to the corridor's over its opening.
   const header = layout.ceiling - H;
 
@@ -125,16 +132,21 @@ export const EventRoom = memo(function EventRoom({ layout, total }: Props) {
   const level = useRef(0.5);
   const response = useRef(1);
   const anchorSplit = useRef(NaN);
+  const lastSplit = useRef(NaN);
   useFrame((_, dt) => {
     const c = clock.current;
     // (Pointed at in the matrix, across the hall, it asks the pool for a light of its own.)
     // Layout and room scale are immutable; the column's split is the only changing ancestor
     // transform. Avoid walking/recomposing the same hierarchy nine times every held frame.
     // Keep the full matrix calculation when it moves, so the physical fixture stays exact.
-    if (group.current && anchorSplit.current !== eventsFrame.view.split) {
+    // (The column itself is moved after this, in the same frame. So once more in the next: come to by a link, all of the way in
+    // one step, the room was lit by a lamp still hanging where its column had been, ten metres down.)
+    const { split } = eventsFrame.view;
+    if (group.current && anchorSplit.current !== split) {
       group.current.updateWorldMatrix(true, false);
       anchor.position.set(0, H - 0.7, -D * 0.1).applyMatrix4(group.current.matrixWorld);
-      anchorSplit.current = eventsFrame.view.split;
+      if (lastSplit.current === split) anchorSplit.current = split;
+      lastSplit.current = split;
     }
     // A retired pooled light must stay at its physical fixture while fading, not teleport 10km
     // away. Inactive rooms have no gain and don't compete for slots. Priority/light level follow
@@ -154,12 +166,15 @@ export const EventRoom = memo(function EventRoom({ layout, total }: Props) {
   // The three projection walls.
   const walls = useMemo(() => {
     const flag = !!event.flagship;
+    // (An upright phone never sees the side walls from within, only slivers of them across the hall: at half the size, a
+    // quarter of the memory — all eighteen of them were a third of all its textures.)
+    const side = (flag ? 76 : 88) * (tall ? 0.5 : 1);
     return [
-      { wall: 'back' as Wall, width: W - 0.3, height: H - 0.2, position: [0, H / 2, -D / 2 + 0.03] as [number, number, number], rotation: [0, 0, 0] as [number, number, number], ppm: flag ? 92 : 112 },
-      { wall: 'left' as Wall, width: D - 0.3, height: H - 0.2, position: [-W / 2 + 0.03, H / 2, 0] as [number, number, number], rotation: [0, Math.PI / 2, 0] as [number, number, number], ppm: flag ? 76 : 88 },
-      { wall: 'right' as Wall, width: D - 0.3, height: H - 0.2, position: [W / 2 - 0.03, H / 2, 0] as [number, number, number], rotation: [0, -Math.PI / 2, 0] as [number, number, number], ppm: flag ? 76 : 88 },
+      { wall: 'back' as Wall, width: across - 0.3, height: H - 0.2, position: [0, H / 2, -D / 2 + 0.03] as [number, number, number], rotation: [0, 0, 0] as [number, number, number], ppm: flag ? 92 : 112 },
+      { wall: 'left' as Wall, width: D - 0.3, height: H - 0.2, position: [-W / 2 + 0.03, H / 2, 0] as [number, number, number], rotation: [0, Math.PI / 2, 0] as [number, number, number], ppm: side },
+      { wall: 'right' as Wall, width: D - 0.3, height: H - 0.2, position: [W / 2 - 0.03, H / 2, 0] as [number, number, number], rotation: [0, -Math.PI / 2, 0] as [number, number, number], ppm: side },
     ];
-  }, [W, D, H, event.flagship]);
+  }, [W, across, D, H, tall, event.flagship]);
   // Each redraws when what it's drawn from moves — the visit, its canvas, the window's width (a back
   // wall keeps clear of the reading card) — and a wall that plays on time (exhibit.timeWalls) goes on
   // redrawing while the room is near; otherwise it holds its frame. Made once, so re-rendering the
@@ -204,9 +219,9 @@ export const EventRoom = memo(function EventRoom({ layout, total }: Props) {
           rotation={wl.rotation}
           shading="glow"
           glowStrength={0.92}
-          drawKey={`${event.slug}-${wl.wall}`}
+          drawKey={`${event.slug}-${wl.wall}${tall ? '-tall' : ''}`}
           draw={(ctx, w, h) => exhibit.walls(ctx, w, h, wl.wall, -0.3, 0, info)}
-          animate={animates[i]}
+          animate={tall && wl.wall !== 'back' ? undefined : animates[i]}
           animateEvery={wl.wall === 'back' ? 1 / 14 : 1 / 9}
         />
       ))}
@@ -234,7 +249,7 @@ export const EventRoom = memo(function EventRoom({ layout, total }: Props) {
       )}
 
       <ExhibitLight accent={event.accent} height={H} level={level} />
-      <Piece event={event} index={layout.index} width={W} depth={D} height={H} clock={clock} response={response} />
+      <Piece event={event} index={layout.index} width={across} depth={D} height={H} tall={tall} clock={clock} response={response} />
     </group>
   );
 });

@@ -14,6 +14,9 @@
  * never another event unasked.
  *
  *   Visit          request entry on the same scroll track; input can interrupt
+ *   …from half-way on the way out of a room (or into it), any other in sight can be
+ *                  chosen as from the matrix: straight across into it, from where the
+ *                  camera is. Until it is reached, back is the way that was come
  *   Back to full   scroll back through the record and room to the matrix
  *   Next event     back out, and — once at the matrix — visit the next
  *   Visit the Crew on from the whole matrix through its opening to the portal
@@ -33,12 +36,12 @@ import { introFrame } from '@/intro/state';
 import { EVENT_ROOMS } from '@/config/world';
 import { experience } from '@/store/experience';
 import { cue } from '@/systems/audio/sfx';
-import { clamp01, easeInOutSine, smoothstep, type CameraPose } from '@/systems/camera/pose';
+import { clamp01, easeInOutSine, emptyPose, smoothstep, type CameraPose } from '@/systems/camera/pose';
 import { progress } from '@/systems/scroll/progress';
-import { cancelScrollMotion, jumpToProgress, scrollSpan, scrollToProgress, shiftProgress } from '@/systems/scroll/ScrollTimeline';
+import { cancelScrollMotion, headingTo, jumpToProgress, layInPage, scrollSpan, scrollToProgress, shiftProgress } from '@/systems/scroll/ScrollTimeline';
 import { teamsFrame } from '@/teams/state';
-import { eventsFrame, eventsState } from './state';
-import { eventsNavigation, HUB_REST, HUB_SEAM, REJOIN_SEAM } from './track';
+import { eventsFrame, eventsState, type EntryPath } from './state';
+import { eventsNavigation, HUB_REST, HUB_SEAM, hubPose, REJOIN_SEAM } from './track';
 
 const N = EVENTS.length;
 
@@ -47,6 +50,8 @@ const ROOM_STILL = K.room.end;
 /** Only the installation has a playback pace (s), independent of navigation. */
 const ROOM_PLAY_S = 4;
 const ROOM_UNPLAY_S = 1.6;
+/** A room left for another, half-way, is as the others are after this long (s). */
+const LEFT_S = 0.7;
 /** Standing before the portal (where "Visit the Crew" goes). */
 const PORTAL_STAND = SEGMENTS.portal.start + (SEGMENTS.portal.end - SEGMENTS.portal.start) * PORTAL_DWELL;
 
@@ -70,6 +75,16 @@ const BRANCH_LAST = K.branch.end - (K.decide.end - K.decide.start) * 0.004;
 export const RECORD_STILL = eventsAt('read', 0);
 
 /**
+ * Where a record's first screen stands to be read. In the page itself (state: inPage) that is a little sooner: it comes up the
+ * whole of the screen there, and its top edge is to rest just under the site's bar, not behind it (px).
+ */
+const UNDER_BAR = 104;
+export function recordStill() {
+  const R = eventsFrame.record;
+  return R.inPage && R.screen > UNDER_BAR ? K.unfold.start + (R.screen - UNDER_BAR) / Math.max(1, scrollSpan()) : RECORD_STILL;
+}
+
+/**
  * The wall at the end of a visited event's record, where the choice is. The record is a page the
  * scroll moves px for px, from where its edge starts up over the room: the wall is where its foot
  * meets the screen's — as far as the record is long, and no further (never scroll with nothing
@@ -84,10 +99,18 @@ export function recordWall() {
   return Math.min(BRANCH_LAST, Math.max(RECORD_STILL, K.unfold.start + length / Math.max(1, scrollSpan())));
 }
 
+/** The way in that a visit began with, however many rooms were turned to since: it leads out to the whole matrix. (Null: the track's own.) */
+function wayOut(entry = eventsFrame.entry): EntryPath | null {
+  while (entry?.before) entry = entry.before.entry;
+  return entry;
+}
+
 /** The walls the Events put on the scroll (outside the Crew's world: travel.applyScrollLock keeps it there). */
 function applyWall() {
+  // (A record in the page itself is the end of the page, once the visitor has come to its room.)
+  layInPage(eventsFrame.record.inPage, K.unfold.start, eventsState().visiting && !eventsFrame.entry?.rejoin && !teamsFrame.inside);
   if (teamsFrame.inside) return;
-  progress.lock.max = eventsState().visiting ? Math.max(recordWall(), eventsFrame.entry?.rejoin ? eventsFrame.entry.from : 0) : PORTAL_GATE;
+  progress.lock.max = eventsState().visiting ? Math.max(recordWall(), eventsFrame.entry?.rejoin ? (wayOut()?.from ?? 0) : 0) : PORTAL_GATE;
 }
 
 function endVisit() {
@@ -112,10 +135,18 @@ export function stepEventsTrack(dt = 0) {
   const t = progress.target;
   const prev = lastTarget;
   lastTarget = t;
+  // Across from one room into another: once it is reached, the way out of it is out to the whole matrix, as from any room.
+  // (The room's own pose is the same at the end of either way in: nothing moves. Reached, or gone past: a hard push of the
+  // wheel can take the scroll over the very pixel in one frame, and on into the room's record.)
+  const across = eventsFrame.entry;
+  if (across?.before && (across.rejoin ? t <= across.to + across.pixel : t >= across.to - across.pixel)) {
+    const out = wayOut(across);
+    eventsFrame.entry = out && { ...out, to: across.to, pixel: across.pixel };
+  }
   const entry = eventsFrame.entry;
   // A selection from the later copy of the matrix travels back along the SAME scroll track.
   // At the terminal pose it joins the normal branch, without moving scroll or camera.
-  if (entry?.rejoin && t <= entry.to + entry.pixel) {
+  if (entry?.rejoin && !entry.before && t <= entry.to + entry.pixel) {
     entry.rejoin = false;
     entry.from = K.enter.start;
     playbackAt = t;
@@ -128,11 +159,19 @@ export function stepEventsTrack(dt = 0) {
   // visit is over.
   // Selection at the hub is allowed to wait indefinitely. End a visit only when the visitor has
   // actually scrolled back across the seam, not merely because selection began there.
-  if (st.visiting && entry?.rejoin && prev !== null && prev < entry.from - entry.pixel && t >= entry.from - entry.pixel) return endVisit();
   // (By a few pixels: the page can only be put on a whole one, and the camera's own place is a frame behind it. A way back
   // that goes on into the next room ends and begins again just here, and must not be taken for scrolling away.)
-  const exitAt = (eventsFrame.entry?.from ?? HUB_SEAM) - 2.5 / Math.max(1, scrollSpan());
-  if (st.visiting && !eventsFrame.entry?.rejoin && prev !== null && prev >= exitAt && t < exitAt) return endVisit();
+  while (st.visiting && prev !== null) {
+    const way = eventsFrame.entry;
+    const exitAt = (way?.from ?? HUB_SEAM) - 2.5 / Math.max(1, scrollSpan());
+    const gone = way?.rejoin ? prev < way.from - way.pixel && t >= way.from - way.pixel : prev >= exitAt && t < exitAt;
+    if (!gone) break;
+    if (!way?.before) return endVisit();
+    // Turned back before the other room was reached: it is again the way in (or out) that it was chosen on.
+    eventsFrame.entry = way.before.entry;
+    st.set({ selected: way.before.index });
+    applyWall();
+  }
   if (st.visiting || !(t > HUB_SEAM && t < REJOIN_SEAM)) return;
   // No event chosen, and the scroll between the seams: carry it across, the way it came — a step of
   // the scroll's own (however fast, far less than the room part is long). Anything else put it there
@@ -154,10 +193,19 @@ function stepClocks(dt: number) {
   const st = eventsState();
   const v = eventsFrame.view;
   if (st.selected !== clockFor) {
+    if (clockFor >= 0) {
+      eventsFrame.played[clockFor] = roomPlay;
+      eventsFrame.been[clockFor] = v.enter;
+    }
     clockFor = st.selected;
-    roomPlay = 0;
+    // (Come back to while it was still going back to how it stands: on from there.)
+    roomPlay = clockFor >= 0 ? eventsFrame.played[clockFor] : 0;
     playbackAt = progress.target;
     playbackDirection = 1;
+  }
+  for (let i = 0; i < N; i++) {
+    if (i !== clockFor) eventsFrame.played[i] = Math.max(0, eventsFrame.played[i] - dt / ROOM_UNPLAY_S);
+    eventsFrame.been[i] = Math.max(0, eventsFrame.been[i] - dt / LEFT_S);
   }
   const on = experience().phase === 'cinematic' && !teamsFrame.inside;
   const navigation = eventsNavigation(progress.target, st.selected);
@@ -248,7 +296,23 @@ function requestRoomTravel(to: number, onComplete?: () => void, entering = false
   scrollToProgress(to, duration, { easing, onComplete });
 }
 
-/** Only the matrix accepts selection, never an old hit region over an already-entered room. */
+/** On the way into the room that was chosen, by itself: nothing else is to be chosen, or lit, as the others go by. */
+export function goingIn() {
+  const to = headingTo();
+  return to !== null && eventsState().visiting && eventsNavigation(to, eventsState().selected).enter === 1;
+}
+
+/** On the way to the Crew, by itself, through the matrix as it opens. */
+export function goingOn() {
+  const to = headingTo();
+  return to !== null && to > K.rejoin.end;
+}
+
+/**
+ * The matrix accepts selection, and so does any other place its rooms are seen from (eventsFrame.open: on the way out of a
+ * room, or half-way into one; and while the matrix opens onto the Crew, or comes together again) — never an old hit region
+ * over an already-entered room.
+ */
 export function canVisitEvent() {
   const st = eventsState();
   const ex = experience();
@@ -256,8 +320,8 @@ export function canVisitEvent() {
   const shown = progress.value;
   const doorway = progressAtIntroTime(T.doorway);
   const matrix = (shown >= doorway && shown <= K.enter.start + pixel) || (shown >= K.rejoin.start && shown <= K.rejoin.end);
-  return matrix && ex.phase === 'cinematic' && !ex.menuOpen && !ex.dossier && !ex.textVersionOpen && !teamsFrame.inside &&
-    !st.visiting;
+  const apart = eventsFrame.open && shown > K.rejoin.end && !goingOn();
+  return (st.visiting ? eventsFrame.open && !goingIn() : matrix || apart) && ex.phase === 'cinematic' && !ex.menuOpen && !ex.dossier && !ex.textVersionOpen && !teamsFrame.inside;
 }
 
 /** Click/tap explicitly requests entry on the same scroll path; any input interrupts it. */
@@ -265,14 +329,22 @@ export function visitEvent(i: number) {
   if (i < 0 || i >= N || !canVisitEvent()) return;
   const st = eventsState();
   cancelScrollMotion();
+  // Back into the room that was being left: along the way it was come out by, in what that takes.
+  if (st.visiting && st.selected === i) {
+    eventsFrame.hover = -1;
+    scrollToProgress(eventsFrame.entry?.to ?? K.room.end - 1 / Math.max(1, scrollSpan()), 1.2 + 2 * (1 - eventsFrame.view.enter), { easing: easeInOutSine });
+    return;
+  }
   const rendered = eventsFrame.camera;
+  const before = st.visiting ? { index: st.selected, entry: eventsFrame.entry } : null;
   eventsFrame.entry = reduced() || !rendered.ready ? null : {
     from: progress.value,
     to: K.room.end - 1 / Math.max(1, scrollSpan()),
     pixel: 1 / Math.max(1, scrollSpan()),
     pose: { ...rendered.pose },
     aspect: rendered.aspect,
-    rejoin: progress.value >= K.rejoin.start,
+    rejoin: before ? !!before.entry?.rejoin : progress.value >= K.rejoin.start,
+    before,
   };
   st.set({ selected: i, visiting: true });
   applyWall();
@@ -294,7 +366,7 @@ function outToHub(then: (() => void) | null) {
     jumpToProgress(HUB_REST);
     endVisit();
     then?.();
-  } else if (eventsFrame.entry) requestRoomTravel(eventsFrame.entry.from, () => {
+  } else if (wayOut()) requestRoomTravel(wayOut()!.from, () => {
     endVisit();
     then?.();
   });
@@ -304,6 +376,12 @@ function outToHub(then: (() => void) | null) {
     endVisit();
     then?.();
   });
+}
+
+/** From a room, its record brought up, its first screen there to be read. (Any touch takes the scroll back at once.) */
+export function readRecord() {
+  if (!eventsState().visiting || eventsFrame.entry?.rejoin) return;
+  scrollToProgress(recordStill(), 1.1, { easing: easeInOutSine });
 }
 
 /** From a room (or its record) back out to the whole matrix. */
@@ -341,12 +419,18 @@ export function visitCrew() {
   outToHub(go);
 }
 
-/** Event i's room, from the index or a link: cut to it behind the jump's fade, its installation begun. */
+/**
+ * Event i's room, from the index or a link: cut to it behind the jump's fade, its installation begun. (Under a finger it is
+ * as if it had been come to from the whole matrix: the next swipe brings its record, and nothing has to be scrolled through
+ * before that happens.)
+ */
 export function roomProgress(i: number, t = 0.02) {
-  eventsFrame.entry = null;
+  const pixel = 1 / Math.max(1, scrollSpan());
+  const { aspect } = eventsFrame.camera;
+  eventsFrame.entry = !eventsFrame.record.inPage || reduced() ? null : { from: HUB_REST, to: K.room.end - pixel, pixel, pose: hubPose(aspect, emptyPose()), aspect, rejoin: false, before: null };
   eventsState().set({ selected: Math.max(0, Math.min(N - 1, i)), visiting: true });
   applyWall();
-  return eventsAt('room', t);
+  return eventsFrame.entry?.to ?? eventsAt('room', t);
 }
 
 /** Nothing chosen, nothing lit (a jump elsewhere, the loop). */
@@ -361,13 +445,19 @@ export function resetEvents() {
   eventsFrame.hover = -1;
   eventsFrame.lit.fill(0);
   eventsFrame.trace.fill(0);
+  eventsFrame.been.fill(0);
+  eventsFrame.played.fill(0);
 }
 
 // ─── The picture ─────────────────────────────────────────────────────────────
 
+/** The record in the page itself: where it was, how long it has been there (s), and how long that has to be for it to have stopped. */
+let lastPage = 0;
+let passed = 0;
+const STANDS = 0.15;
+
 const lean = { x: 0, y: 0 };
 let lastHover = -1;
-let lastEnter = 0;
 
 /**
  * Once a frame, from the camera rig, after the scroll's camera is evaluated: what the hall and the
@@ -383,7 +473,7 @@ export function updateEvents(dt: number, shot: CameraPose, apply: boolean, reduc
 
   const ev = seg === 'events';
   // The matrix comes up as the door opens — lit, its rooms coming clear, by half-way across the hall.
-  v.reveal = seg === 'descent' || ev || seg === 'portal' || seg === 'teams' || seg === 'return' ? smoothstep(REVEAL_FROM, REVEAL_TO, p) : 0;
+  v.reveal = seg === 'descent' || ev || seg === 'portal' || seg === 'teams' ? smoothstep(REVEAL_FROM, REVEAL_TO, p) : 0;
   // The picture and camera read the same navigation sample. The installation's v.play is separate.
   const navigation = eventsNavigation(p, st.visiting ? st.selected : -1);
   v.enter = navigation.enter;
@@ -398,31 +488,34 @@ export function updateEvents(dt: number, shot: CameraPose, apply: boolean, reduc
   const length = Math.max(R.height, screen);
   const from = K.unfold.start;
   const pr = p;
-  v.page = st.visiting && !eventsFrame.entry?.rejoin && pr > from && pr < K.rejoin.start ? clamp01((pr - from) / Math.max(1e-9, recordWall() - from)) * length : 0;
+  // (In the page itself, a longer one than the track has room for goes no faster: the browser moves it, and knows no track.)
+  const gone = R.inPage ? Math.min(length, (pr - from) * scrollSpan()) : clamp01((pr - from) / Math.max(1e-9, recordWall() - from)) * length;
+  v.page = st.visiting && !eventsFrame.entry?.rejoin && pr > from && pr < K.rejoin.start ? gone : 0;
   v.unfold = clamp01(v.page / screen);
+  passed = v.page === lastPage ? passed + dt : 0;
+  lastPage = v.page;
+  R.passing = !!R.inPage && v.unfold > 0 && v.play === 1 && passed < STANDS;
   v.read = length > screen ? clamp01((v.page - screen) / (length - screen)) : v.page >= screen ? 1 : 0;
   v.decide = v.page > 0 ? clamp01(1 - (length - v.page) / (screen * 0.5)) : 0;
   v.inside = smoothstep(0.96, 0.995, v.enter);
-  v.split = seg === 'portal' ? smoothstep(0, 1, segmentProgress(p, 'portal') / PORTAL_SPLIT) : seg === 'teams' || seg === 'return' ? 1 : 0;
+  v.split = seg === 'portal' ? smoothstep(0, 1, segmentProgress(p, 'portal') / PORTAL_SPLIT) : seg === 'teams' ? 1 : 0;
   // The whole matrix, still: to be chosen from.
   let hub = 0;
+  // (A room chosen while the matrix was still coming together: what stands at the whole one's foot has no part in that way.)
+  const apart = !!eventsFrame.entry && eventsFrame.entry.from > K.rejoin.end;
   if (ev) {
-    hub = 1 - smoothstep(0, 0.06, v.enter);
+    hub = apart ? 0 : 1 - smoothstep(0, 0.06, v.enter);
   } else if (seg === 'descent') {
     // The gate is fully retracted by the doorway beat. The rooms are already
     // visible there: their real buttons must not remain disabled until the
     // last few pixels of the later shelf approach.
     hub = smoothstep(T.doorway, T.doorway + 0.4, introFrame.t);
-  } else if (seg === 'portal') hub = 1 - smoothstep(0, 0.05, segmentProgress(p, 'portal'));
+  } else if (seg === 'portal') hub = apart ? 0 : 1 - smoothstep(0, 0.05, segmentProgress(p, 'portal'));
   v.hub = hub;
 
-  // The threshold, crossed going in.
-  if (lastEnter < 0.62 && v.enter >= 0.62 && v.enter - lastEnter < 0.2) cue('threshold', { level: 0.55 });
-  lastEnter = v.enter;
-
-  // The bays answer the pointer (only at the whole matrix): lit, and their tracing's own clock.
+  // The bays answer the pointer (at the whole matrix, and wherever else they can be chosen from): lit, and their tracing's own clock.
   const F = eventsFrame;
-  const h = hub > 0.6 ? F.hover : -1;
+  const h = hub > 0.6 || F.open ? F.hover : -1;
   if (h !== lastHover && h >= 0) cue('tileMove', { level: 0.45, variant: h, pan: (EVENT_ROOMS[h].col - 1) * 0.4 });
   lastHover = h;
   const k = 1 - Math.exp(-dt * 7);

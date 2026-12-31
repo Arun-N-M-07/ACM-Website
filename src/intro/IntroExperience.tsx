@@ -25,15 +25,15 @@ export function IntroExperience() {
       {active && (
         <button
           type="button"
-          className="hud-btn intro-skip"
+          className="hud-btn glass intro-skip"
           onClick={(e) => {
             skipIntro();
             e.currentTarget.blur();
           }}
         >
           Skip intro
-          <svg viewBox="0 0 20 16" width="18" height="15" aria-hidden="true">
-            <path d="M1 2l6.5 6L1 14M9 2l6.5 6L9 14M18.5 2v12" />
+          <svg className="solid" viewBox="0 0 22 14" width="20" height="13" aria-hidden="true">
+            <path d="M2 2v10l7.500-5zM10.500 2v10l7.500-5zM20.500 2v10" />
           </svg>
         </button>
       )}

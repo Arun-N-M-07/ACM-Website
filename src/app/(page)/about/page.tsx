@@ -8,9 +8,9 @@ export const metadata = pageMetadata('/about', 'About the chapter', CHAPTER.what
 
 export default function AboutPage() {
   return (
-    <PageFrame at="/about" label="Chapter" title="About the chapter">
+    <PageFrame at="/about" title="About the chapter">
       <div className="page-intro">
-        <p className="page-say">{CHAPTER.whatIsAcm}</p>
+        <p className="publication-lead">{CHAPTER.whatIsAcm}</p>
         <div>
           <Membership />
           <p className="page-more"><PageLink href="/faq">Frequently asked →</PageLink></p>

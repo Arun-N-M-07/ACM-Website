@@ -1,8 +1,7 @@
-import { formatMonth, Membership, Out, pad2 } from '@/components/archive/sections';
+import { formatMonth, Masthead, Membership, Out } from '@/components/archive/sections';
 import { PagePhoto } from '@/components/editorial/PagePhoto';
 import { PageLink } from '@/components/page/PageLink';
 import { Replay } from '@/components/page/Replay';
-import { PageIndex } from '@/components/page/SiteFoot';
 import { CHAPTER } from '@/content/chapter';
 import { EVENTS } from '@/content/events';
 import { GALLERY } from '@/content/gallery';
@@ -28,59 +27,46 @@ const MOVED: Record<string, string> = {
 };
 const PASS_ON = `(function(){var to=${JSON.stringify(MOVED)}[location.hash.slice(1)];if(typeof to==='string')location.replace(to)})()`;
 
-const SEEN = [GALLERY[13], GALLERY[0], GALLERY[14]];
+const SEEN = [GALLERY[14], GALLERY[13], GALLERY[0]];
 
 export default function HomePage() {
   const latest = NEWSLETTER.issues.find((issue) => 'latest' in issue && issue.latest) ?? NEWSLETTER.issues[0];
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: PASS_ON }} />
+      <header className="chapter-mast"><Masthead /></header>
       <Replay />
-      <header className="chapter-mast">
-        <p className="publication-kicker">{CHAPTER.institution} · {CHAPTER.university} · {CHAPTER.city}</p>
-        <h1 className="chapter-title">ACM-CEG</h1>
-        <div className="chapter-deck">
-          <p className="publication-label">Since {CHAPTER.established}</p>
-          <p>Student Chapter of the {CHAPTER.acmFullForm}.</p>
-        </div>
-        <PageIndex label="Contents" />
-      </header>
 
       <div className="chapter-body">
+        <section className="home-gallery" aria-labelledby="home-gallery">
+          <h2 id="home-gallery" className="sr-only">Gallery</h2>
+          <div className="page-strip">
+            {SEEN.map((item, i) => <PagePhoto key={item.media.id} src={item.media.src} alt={item.media.alt} shown={[[599, i ? 45 : 90], [1000, 32], [0, i ? 32 : 65]]} />)}
+          </div>
+          <p className="page-more"><PageLink href="/gallery">All photographs →</PageLink></p>
+        </section>
+
         <section className="chapter-section" aria-labelledby="home-about">
           <div className="publication-intro">
             <h2 id="home-about" className="publication-title">About the chapter</h2>
-            <div><p className="page-say">{CHAPTER.whatIsAcm}</p><p className="page-more"><PageLink href="/about">More about the chapter →</PageLink></p></div>
+            <div><p className="publication-lead">{CHAPTER.whatIsAcm}</p><p className="page-more"><PageLink href="/about">More about the chapter →</PageLink></p></div>
             <Membership />
           </div>
         </section>
 
-        <section className="chapter-section" aria-labelledby="home-events">
-          <header className="page-part">
-            <h2 id="home-events">Programmes &amp; events</h2>
-            <p className="page-more"><PageLink href="/events">All programmes →</PageLink></p>
-          </header>
+        <section className="chapter-section home-events" aria-labelledby="home-events">
+          <h2 id="home-events" className="publication-title">Programmes &amp; events</h2>
           <ul className="page-list">
-            {EVENTS.map((event, i) => (
+            {EVENTS.map((event) => (
               <li key={event.slug}>
                 <PageLink href={`/events/${event.slug}`}>
-                  <span className="page-list-number">{pad2(i + 1)}</span>
                   <span className="page-list-title">{event.title}</span>
                   <span className="page-list-kind">{event.kind} · {event.cadence}</span>
                 </PageLink>
               </li>
             ))}
           </ul>
-        </section>
-
-        <section className="chapter-section" aria-labelledby="home-gallery">
-          <header className="page-part">
-            <h2 id="home-gallery">Gallery</h2>
-            <p className="page-more"><PageLink href="/gallery">All photographs →</PageLink></p>
-          </header>
-          <div className="page-strip">
-            {SEEN.map((item) => <PagePhoto key={item.media.id} src={item.media.src} alt={item.media.alt} shown={[[0, 32]]} />)}
-          </div>
+          <p className="page-more"><PageLink href="/events">All programmes →</PageLink></p>
         </section>
 
         <section className="chapter-section page-pair">

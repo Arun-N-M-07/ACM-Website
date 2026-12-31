@@ -1,5 +1,6 @@
-// Loop / resource QA: runs whole journeys through the real loop (opening beats, the Events' rooms, the
-// portal and the Teams world to the end of the return, where JourneyLoop wraps to the start) and,
+// Loop / resource QA: runs whole journeys, one after another (opening beats, the Events' rooms, the
+// portal and the Teams world to its last card, from there nearly over into the page, taken back, and to the
+// beginning again from Explore) and,
 // at the same resting point after each loop, reports the renderer's GPU resources (geometries,
 // textures, programs), JS heap, DOM size, window/document listeners and audio nodes created —
 // they must stay flat. With --trace, every geometry / texture / render target the renderer takes
@@ -79,10 +80,16 @@ for (let i = 1; i <= loops; i++) {
   await ev(() => window.__acm.jump(window.__acm.segments.portal.start + (window.__acm.segments.portal.end - window.__acm.segments.portal.start) * 0.9)); await sleep(1500);
   await ev(() => window.__acm.teams.enter()); await sleep(6000);
   for (const c of [0.5, 2.5, 5]) { await ev((c) => window.__acm.teams.at(c), c); await sleep(1200); }
-  await ev(() => window.__acm.jump(1)); await sleep(3500);
+  await ev(() => window.__acm.teams.domain(6)); await sleep(1000);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__acm.passage.k > 0.3, { timeout: 6000, polling: 'raf' });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.__acm.passage.is === 'here' && window.__acm.passage.k === 0, { timeout: 6000 });
+  await sleep(1500);
+  await page.keyboard.press('m'); await page.waitForSelector('.index-chapters');
+  await page.click('.index-chapters li:first-child button'); await sleep(5000);
   const st = await ev(() => ({ p: window.__acm.progress.value, inside: window.__acm.teams.snapshot().inside, state: window.__acm.teams.snapshot().state }));
-  // (Past the end's seam the scroll carries on past the start's by as much: it lands in the opening's first beats.)
-  if (st.p > 0.05 || st.inside) console.log('  loop did not wrap:', JSON.stringify(st));
+  if (st.p > 0.05 || st.inside) console.log('  not at the beginning again:', JSON.stringify(st));
   await at(0, 1500);
   await snap(`loop ${i}`);
   if (!TRACE) continue;

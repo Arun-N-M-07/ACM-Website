@@ -91,19 +91,23 @@ async function journey(name, viewport) {
   await wait(900);
 
   // An event's record, over the whole screen: with the world taken away altogether, not one pixel changes.
+  // (In the page itself, as it is under a finger, it covers it when its round top edge is off the top of the screen: its first screen, and that edge.)
   await page.evaluate(() => {
-    const a = window.__acm;
-    a.events.room(6);
-    a.jump(a.events.track.read.start + 0.001);
+    const a = window.__acm, E = a.events;
+    window.__up = () => Math.max(E.track.read.start, E.track.unfold.start + (E.record.screen + 1) / E.span);
+    E.room(6);
+    a.jump(E.track.read.start);
   });
-  await wait(2600);
+  await wait(300);
+  await page.evaluate(() => window.__acm.jump(window.__up() + 0.001));
+  await wait(2300);
   const view = await page.evaluate(() => window.__acm.events.snapshot?.().view ?? null);
   const record = await over(page, '__draws');
   check(record === 0, `${name}: under an event's record nothing is drawn`, `${record} draws${view ? `, unfold ${view.unfold}` : ''}`);
   for (const part of [0.001, 0.5, 0.999]) {
     await page.evaluate((k) => {
-      const a = window.__acm, r = a.events.track.read;
-      a.jump(r.start + (r.end - r.start) * k);
+      const a = window.__acm, from = window.__up();
+      a.jump(from + (a.events.track.read.end - from) * k);
     }, part);
     await wait(1500);
     const shot = async (hidden) => {

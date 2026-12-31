@@ -38,5 +38,9 @@ export const TEAM_DOMAINS: readonly TeamDomain[] = [
 
 export const DOMAIN_COUNT = TEAM_DOMAINS.length;
 
+/** A domain's name as it is written among other words: the chapter's own, no longer all in capitals. */
+export const domainTitle = (name: string) =>
+  name.split(' ').map((w) => (w === 'HR' ? w : w === 'AND' ? 'and' : w[0] + w.slice(1).toLowerCase())).join(' ');
+
 /** "01 / 07" */
 export const domainIndexLabel = (i: number) => `${String(i + 1).padStart(2, '0')} / ${String(DOMAIN_COUNT).padStart(2, '0')}`;

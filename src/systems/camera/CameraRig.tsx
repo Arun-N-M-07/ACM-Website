@@ -19,7 +19,7 @@ import { useEffect, useRef } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { CAMERA_RESPONSE } from '@/config/camera';
 import { chapterForSegment, INTRO_PROGRESS_END, segmentAt } from '@/config/timeline';
-import { INTRO_MAX_BEATS_PER_SECOND, T } from '@/intro/timeline';
+import { INTRO_CATCH_UP, INTRO_MAX_BEATS_PER_SECOND, INTRO_REACH, T } from '@/intro/timeline';
 import { evaluateIntroShot } from '@/intro/camera';
 import { introTimeAt, progressAtIntroTime, syncIntro } from '@/intro/controller';
 import { eventEntryActive } from '@/scenes/events/track';
@@ -35,6 +35,7 @@ import { stepEventsTrack, updateEvents } from '@/scenes/events/controller';
 import { eventsFrame } from '@/scenes/events/state';
 import { fx } from './effects';
 import { copyPose, emptyPose, smoothstep } from './pose';
+import { isTall } from './screen';
 import { cinematic, evaluateCinematic, nearestStop } from './shots';
 
 export function CameraRig() {
@@ -68,7 +69,7 @@ export function CameraRig() {
       progress.snap = false;
       progress.snapLead = 0;
       if (progress.pending) {
-        // A change of place asked for — the loop (JourneyLoop, navigation.stepStop), or a chapter asked
+        // A change of place asked for — a chapter asked
         // for just before reduced motion came on — is made in the dark: the picture goes down, the
         // world is exchanged, and the still it lands on comes up.
         fx.fade = Math.min(1, fx.fade + dt * 5);
@@ -129,10 +130,12 @@ export function CameraRig() {
       const k = directEvents ? 1 : follow + (1 - follow) * (progress.target < INTRO_PROGRESS_END ? doorway : 0);
       let step = (progress.target - progress.value) * k;
       // Within the opening the camera follows the scroll no faster than a
-      // cinematic maximum, so even a hard fling reads as a move.
+      // cinematic maximum, so even a hard fling reads as a move — unless a
+      // finger's has got far ahead of it: then it catches up.
       if (progress.value < INTRO_PROGRESS_END && progress.target < INTRO_PROGRESS_END && doorway < 0.999 && !eventEntryActive(progress.target)) {
         const beat = introTimeAt(progress.value);
-        const cap = INTRO_MAX_BEATS_PER_SECOND * dt / Math.max(0.01, 1 - doorway);
+        const behind = Math.max(0, Math.abs(introTimeAt(progress.target) - beat) - INTRO_REACH);
+        const cap = (INTRO_MAX_BEATS_PER_SECOND + INTRO_CATCH_UP * behind) * dt / Math.max(0.01, 1 - doorway);
         step = Math.max(progressAtIntroTime(beat - cap) - progress.value, Math.min(progressAtIntroTime(beat + cap) - progress.value, step));
       }
       progress.value += step;
@@ -182,13 +185,14 @@ export function CameraRig() {
       p.y += Math.sin(time * 0.41 + 0.4) * CAMERA_RESPONSE.driftPosition * d * space;
     }
 
-    // Portrait phones: interiors are staged wide (the departures board, room
+    // Windows nearly as wide as they are high: interiors are staged wide (room
     // walls, the portal), so below ground the lens opens to keep roughly the
     // horizontal coverage a landscape screen would have. The Teams world is
-    // composed for portrait itself (teams/layout), and so are the Events'
-    // matrix and bays (scenes/events/track: `composed`), so they are left alone.
+    // composed for its frame itself (teams/layout), and so are the Events'
+    // matrix and bays (scenes/events/track: `composed`), so they are left alone
+    // — as is every picture of an upright phone, all of them its own (./screen).
     let fov = p.fov;
-    if (camera.aspect < 1 && world.underground > 0.5 && !teamsFrame.inside && !inIntro && composed < 1) {
+    if (camera.aspect < 1 && !isTall(camera.aspect) && world.underground > 0.5 && !teamsFrame.inside && !inIntro && composed < 1) {
       const widen = 1 + (Math.min(2.1, 1 + (1 / camera.aspect - 1) * 0.9) - 1) * (1 - composed);
       fov = Math.min(110, (2 * Math.atan(Math.tan((p.fov * Math.PI) / 360) * widen) * 180) / Math.PI);
       // …and steps back a little (every interior shot has room behind it — at its own scale).
@@ -211,10 +215,12 @@ export function CameraRig() {
     // while the deep room travels just 14% of it. The sheet occludes the room,
     // rather than both leaving together. This is a pure scroll-position offset
     // on the existing lens, not a second camera, follow clock or room transform.
-    const lift = st.phase === 'cinematic' && !st.reducedMotion && !inTeams && !inIntro ? eventsFrame.view.unfold : 0;
+    // (On top of what the picture itself is set off the middle: the pose's shift. A record the browser moves
+    // goes over a room that stands still: the two are not moved by the same hand.)
+    const lift = st.phase === 'cinematic' && !st.reducedMotion && !inTeams && !inIntro && !eventsFrame.record.inPage ? eventsFrame.view.unfold : 0;
     const vo = camera.view;
-    if (lift > 0) {
-      const y = lift * size.height * 0.14;
+    if (lift > 0 || p.shift !== 0) {
+      const y = lift * size.height * 0.14 + p.shift * size.height;
       if (!vo || !vo.enabled || vo.fullWidth !== size.width || vo.fullHeight !== size.height || Math.abs(vo.offsetY - y) > 0.05) camera.setViewOffset(size.width, size.height, 0, y, size.width, size.height);
     } else if (vo && vo.enabled) camera.clearViewOffset();
     camera.updateMatrixWorld();

@@ -21,6 +21,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { Color, ExtrudeGeometry, type Group, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, Vector2, Vector3 } from 'three';
+import { QUALITY } from '@/config/quality';
+import { useExperience } from '@/store/experience';
 import { merge, metricBox, place } from '@/systems/geometry/build';
 import { useGainedLightAnchors } from '@/systems/lighting/lightPool';
 import { useDisposable } from '@/systems/performance/useDisposable';
@@ -93,7 +95,7 @@ export function AcmStone() {
   const gl = useThree((s) => s.gl);
   const group = useRef<Group>(null);
   // (Shared, and kept for the renderer's life: chromeStudio.ts.)
-  const studio = useMemo(() => chromeStudio(gl), [gl]);
+  const studio = useMemo(() => chromeStudio(gl, Math.max(128, QUALITY[useExperience.getState().quality].environmentMap)), [gl]);
 
   const res = useDisposable(() => {
     const W = STONE.width;

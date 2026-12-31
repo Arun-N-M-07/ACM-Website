@@ -19,20 +19,23 @@ import { CanvasTexture, EquirectangularReflectionMapping, PMREMGenerator, SRGBCo
  * builds up over a looping journey).
  */
 const studios = new WeakMap<WebGLRenderer, WebGLRenderTarget>();
-export function chromeStudio(gl: WebGLRenderer) {
+/** `size`: of what is reflected (px a face of the room round it). */
+export function chromeStudio(gl: WebGLRenderer, size: number) {
   let s = studios.get(gl);
   if (!s) {
-    s = paintStudio(gl);
+    s = paintStudio(gl, size);
     studios.set(gl, s);
   }
   return s;
 }
 
-function paintStudio(gl: WebGLRenderer) {
+function paintStudio(gl: WebGLRenderer, size: number) {
   const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 512;
+  c.width = 4 * size;
+  c.height = 2 * size;
   const x = c.getContext('2d')!;
+  // (Painted as if it were 1024 by 512, whatever its size.)
+  x.scale(size / 256, size / 256);
   const g = x.createLinearGradient(0, 0, 0, 512);
   g.addColorStop(0, '#c4c9cf');
   g.addColorStop(0.14, '#e6e9ed');

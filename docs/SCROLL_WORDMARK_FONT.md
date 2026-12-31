@@ -26,7 +26,7 @@ helper were integrated into the current Intro infrastructure.
 
 Seven cast violet letters rise sequentially through a cloud shelf. Warm light
 spreads through clouds/sky as they emerge. Scroll determines each letter's pose
-and reverses the reveal. Portrait stacks ACM– above CEG; landscape fits the rail.
+and reverses the reveal. Portrait stacks ACM– above CEG.
 Existing resource disposal and quality-tier cloud budgets remain in place.
 
 ## Shared type

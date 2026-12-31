@@ -24,6 +24,7 @@ import { introFrame } from '../state';
 import { T } from '../timeline';
 import { glowTexture } from '../world/noise';
 import { GROUND_Y, PX } from './layout';
+import { softTexture } from '@/systems/textures/soft';
 
 /** The lamp: at the road's edge, some way down it. */
 export const LAMP = { x: PX + 4.7, z: 141, y: GROUND_Y + 4.25 } as const;
@@ -86,7 +87,7 @@ function edgeAlpha() {
   gy.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gy;
   g.fillRect(0, 0, 64, 256);
-  return new CanvasTexture(c);
+  return softTexture(c);
 }
 
 export function RoadLamp() {

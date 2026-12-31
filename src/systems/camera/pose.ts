@@ -13,12 +13,18 @@ export interface CameraPose {
   pitch: number;
   roll: number;
   fov: number;
+  /**
+   * The lens slid up or down on its camera, as an architect's is (a share of the picture's height; above 0 the picture moves
+   * up): what is composed off the middle of a phone — clear of its bar, or of the browser's — without the camera tipping and
+   * the uprights leaning. A laptop's pictures have none.
+   */
+  shift: number;
 }
 
 export const DEG = Math.PI / 180;
 
 export function makePose(pos: Vec3, yaw: number, pitch: number, fov: number, roll = 0): CameraPose {
-  return { x: pos[0], y: pos[1], z: pos[2], yaw, pitch, roll, fov };
+  return { x: pos[0], y: pos[1], z: pos[2], yaw, pitch, roll, fov, shift: 0 };
 }
 
 /** yaw/pitch that aim from `from` at `to`. */
@@ -63,6 +69,7 @@ export function lerpPose(a: CameraPose, b: CameraPose, t: number, out: CameraPos
   out.pitch = lerp(a.pitch, b.pitch, t);
   out.roll = lerp(a.roll, b.roll, t);
   out.fov = lerp(a.fov, b.fov, t);
+  out.shift = lerp(a.shift, b.shift, t);
   return out;
 }
 
@@ -74,10 +81,11 @@ export function copyPose(src: CameraPose, out: CameraPose): CameraPose {
   out.pitch = src.pitch;
   out.roll = src.roll;
   out.fov = src.fov;
+  out.shift = src.shift;
   return out;
 }
 
-export const emptyPose = (): CameraPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 45 });
+export const emptyPose = (): CameraPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 45, shift: 0 });
 
 /** Keyframed pose track with per-span easing. Keys must be sorted by t. */
 export interface PoseKey {

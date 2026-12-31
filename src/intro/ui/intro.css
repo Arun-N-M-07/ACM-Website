@@ -14,23 +14,14 @@
 .intro-skip {
   position: fixed;
   right: var(--gutter);
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
+  bottom: var(--foot);
+  gap: 10px;
   pointer-events: auto;
-  min-height: 52px;
-  padding: 0 20px 0 22px;
-  font-size: 16px;
   animation: intro-arrive 0.7s var(--ease) 0.7s both;
 }
 @keyframes intro-arrive {
   from {
     opacity: 0;
-  }
-}
-@media (max-width: 760px) {
-  .intro-skip {
-    min-height: 48px;
-    padding: 0 14px 0 16px;
-    font-size: 15px;
   }
 }
 
@@ -41,13 +32,14 @@
 }
 
 /* ── The threshold (the loader) ────────────────────────────────────────────
-   A mark, a count, then one word. Crossing it lifts the dark off a world that
-   is already there. (Keeps .loader / data-state for the QA harness.) */
+   A mark, how far along it is, then the way in. Crossing it lifts the dark off
+   a world that is already there. (Keeps .loader / data-state for the QA harness.) */
 .loader.threshold {
-  background: radial-gradient(ellipse at 50% 58%, #0e1113 0, #08090a 58%, #050606 100%);
+  background: radial-gradient(ellipse at 50% 58%, #17171b 0, #0c0c0e 58%, #070708 100%);
   display: grid;
   place-items: center;
   padding: var(--gutter);
+  font-family: var(--ui);
   transition:
     opacity 2.1s cubic-bezier(0.45, 0, 0.2, 1) 0.35s,
     visibility 0s linear 2.5s;
@@ -86,22 +78,25 @@
   transition: opacity 0.9s var(--ease);
 }
 .threshold-count {
-  font: var(--w-meta) 11px/1 var(--mono);
-  letter-spacing: var(--t-mark);
-  color: var(--bone-dim);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--label-2);
   font-variant-numeric: tabular-nums;
 }
 .threshold-line {
   display: block;
-  width: 132px;
-  height: 1px;
-  background: var(--line);
+  width: 168px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
 .threshold-line span {
   display: block;
   height: 100%;
-  background: var(--bone);
+  border-radius: inherit;
+  background: #fff;
   transform-origin: left;
   transition: transform 0.6s var(--ease);
 }
@@ -111,8 +106,8 @@
 .loader.threshold .loader-enter {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
+  align-items: stretch;
+  gap: 12px;
   opacity: 0;
   transform: translateY(6px);
   transition:
@@ -123,52 +118,34 @@
   opacity: 1;
   transform: none;
 }
+.threshold-enter,
+.threshold-quiet {
+  min-width: 232px;
+  min-height: 54px;
+  border-radius: 27px;
+  font-size: 17px;
+}
 .threshold-enter {
-  position: relative;
-  font-family: var(--serif);
-  font-weight: var(--w-quote);
-  font-style: italic;
-  font-size: clamp(34px, 3.4vw, 46px);
-  line-height: 1;
-  letter-spacing: var(--t-sub);
-  color: var(--bone);
-  padding: 8px 18px 14px;
+  background: #fff;
+  color: #111113;
+  font-weight: 600;
 }
-.threshold-enter::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 26px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.5;
-  transform: translateX(-50%);
-  transition:
-    width 0.6s var(--ease),
-    opacity 0.6s var(--ease);
-}
-.threshold-enter:hover::after,
-.threshold-enter:focus-visible::after {
-  width: calc(100% - 36px);
-  opacity: 0.9;
-}
-.threshold-enter:focus-visible,
-.threshold-quiet:focus-visible {
-  outline: 1px solid rgba(239, 233, 223, 0.5);
-  outline-offset: 4px;
+@media (hover: hover) {
+  .threshold-enter:hover {
+    background: rgba(255, 255, 255, 0.88);
+  }
+  .threshold-quiet:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
 }
 .threshold-quiet {
-  min-height: 44px;
-  font: var(--w-label) 13px/1 var(--mono);
-  letter-spacing: var(--t-ui);
-  text-transform: uppercase;
-  color: var(--bone-2);
-  padding: 6px 16px;
-  transition: color 0.3s var(--ease);
+  background: rgba(255, 255, 255, 0.13);
 }
-.threshold-quiet:hover {
-  color: var(--bone);
+/* (It has the keyboard as soon as it is there: a quiet ring.) */
+.threshold-enter:focus-visible,
+.threshold-quiet:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.42);
+  outline-offset: 4px;
 }
 .threshold-foot {
   position: absolute;
@@ -178,19 +155,11 @@
   margin: 0;
   display: flex;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  font: var(--w-meta) 10px/1.6 var(--mono);
-  letter-spacing: var(--t-ui);
-  color: var(--bone-dim);
-  transition: opacity 0.5s ease;
-}
-.threshold-foot {
   align-items: center;
-}
-.threshold-page {
-  min-height: 48px;
-}
-.threshold-credit {
-  opacity: 0.7;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--label-3);
+  transition: opacity 0.5s ease;
 }

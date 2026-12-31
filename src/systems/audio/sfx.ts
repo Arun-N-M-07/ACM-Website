@@ -1,7 +1,9 @@
 /**
- * The film's sound effects — synthesised, not recorded: every sound here is
- * made from noise and a few oscillators in the Web Audio graph, so there are
- * no files to fetch and nothing to license.
+ * The site's sound effects, played. Synthesised, not recorded: there are no
+ * files to fetch and nothing to license. The film's are made here as they are
+ * played, from noise and a few oscillators in the Web Audio graph; all the
+ * others come from the workshop (./foley), made beforehand, and are brought
+ * here to be played once (`once`) or round and round (a layer).
  *
  * Two kinds of sound:
  *
@@ -14,7 +16,7 @@
  *             while the camera is in it, and the hall's between one room and
  *             the next. All are noise, shaped: nothing here is a sustained
  *             tone (no hum, no drone), and none is a bed under the whole
- *             journey — the music is the continuous bed.
+ *             journey — the music is the continuous bed
  *   cues      short events, played when the film makes them: the canister's
  *             contact, each contact as it turns, its settle; the pressure and
  *             the release; the swell of the words; a sheet's flaps in the air
@@ -43,6 +45,12 @@ type Layer = {
   pan?: StereoPannerNode;
   src: AudioBufferSourceNode | null;
   brown: boolean;
+  /** Not noise, but this, round and round. */
+  own: AudioBuffer | null;
+  /** How soon it is as loud as it is told to be (s: a third of the way). */
+  soon: number;
+  /** How fast it goes round. */
+  rate: number;
   level: number;
   freq: number;
   q: number;
@@ -53,7 +61,8 @@ type Layer = {
 /** Below this a bed is silent (−100 dB), and after this long silent (s) its source is stopped. */
 const SILENT = 1e-5;
 const PARK_AFTER = 4;
-const NO_OPTS: { freq?: number; pan?: number; q?: number } = Object.freeze({});
+type Turn = { freq?: number; pan?: number; q?: number; rate?: number };
+const NO_OPTS: Turn = Object.freeze({});
 
 let bus: GainNode | null = null;
 let compressor: DynamicsCompressorNode | null = null;
@@ -61,6 +70,8 @@ let noiseBuf: AudioBuffer | null = null;
 let brownBuf: AudioBuffer | null = null;
 const layers = new Map<string, Layer>();
 let built: AudioContext | null = null;
+/** Sounds from the workshop, by name. (They belong to no context: there for whichever there is.) */
+const brought = new Map<string, AudioBuffer>();
 /** Only sounding cues are owned here; an ended cue disconnects its complete branch. */
 const sources = new Map<AudioScheduledSourceNode, AudioNode[]>();
 
@@ -126,7 +137,7 @@ function ensure(): AudioContext | null {
   compressor = comp;
   comp.threshold.value = -16;
   comp.ratio.value = 3;
-  bus.connect(comp).connect(ctx.destination);
+  bus.connect(comp).connect(music.out ?? ctx.destination);
   // (Dev only, for the audio QA: the effects bus, to measure without the music.)
   if (process.env.NODE_ENV !== 'production') (globalThis as unknown as { __sfxBus?: GainNode }).__sfxBus = bus;
   noise(ctx);
@@ -151,8 +162,59 @@ export function prepare() {
   }
 }
 
+/** A sound from the workshop: from now on it can be played. */
+export function bring(name: string, buffer: AudioBuffer) {
+  brought.set(name, buffer);
+}
+export const has = (name: string) => brought.has(name);
+/** It won't be played again. */
+export function forget(names: readonly string[]) {
+  for (const name of names) {
+    brought.delete(name);
+    const l = layers.get(name);
+    if (!l) continue;
+    park(l);
+    l.filter.disconnect();
+    l.gain.disconnect();
+    l.pan?.disconnect();
+    layers.delete(name);
+  }
+}
+
+/** One of them, once. Returns how to let go of it, in so many seconds (or nothing, if it isn't played: the sound is off, or it isn't there yet). */
+export function once(name: string, { level = 1, pan = 0, rate = 1, delay = 0, from = 0 } = {}) {
+  const buffer = brought.get(name);
+  const ctx = buffer && level > 0 ? ensure() : null;
+  if (!buffer || !ctx || !bus) return null;
+  // (For the QA harness: what played, and when.)
+  const dbg = (globalThis as unknown as { __sfxLog?: string[] }).__sfxLog;
+  if (dbg && dbg.length < 400) dbg.push(`${name}@${(ctx.currentTime + delay).toFixed(2)}`);
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = rate;
+  const gain = ctx.createGain();
+  gain.gain.value = level;
+  const nodes: AudioNode[] = [src, gain];
+  let node: AudioNode = src.connect(gain);
+  if (pan) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    node = node.connect(p);
+    nodes.push(p);
+  }
+  node.connect(bus);
+  ownSource(src, nodes);
+  src.start(ctx.currentTime + delay, from);
+  return (seconds = 0.08) => {
+    if (!sources.has(src)) return;
+    const now = ctx.currentTime;
+    gain.gain.setTargetAtTime(0, now, seconds / 4);
+    src.stop(now + seconds * 1.5);
+  };
+}
+
 /** A looping noise bed through a filter, at zero until the director raises it. */
-function bed(ctx: AudioContext, name: string, type: BiquadFilterType, freq: number, q: number, brown = false, panned = false) {
+function bed(ctx: AudioContext, name: string, type: BiquadFilterType, freq: number, q: number, brown = false, panned = false, own: AudioBuffer | null = null, soon = 0.12) {
   const filter = ctx.createBiquadFilter();
   filter.type = type;
   filter.frequency.value = freq;
@@ -166,7 +228,7 @@ function bed(ctx: AudioContext, name: string, type: BiquadFilterType, freq: numb
     node = node.connect(pan);
   }
   node.connect(bus!);
-  const layer: Layer = { gain, filter, pan, src: null, brown, level: 0, freq, q, panTo: 0, quietSince: -1 };
+  const layer: Layer = { gain, filter, pan, src: null, brown, own, soon, rate: 1, level: 0, freq, q, panTo: 0, quietSince: -1 };
   play(ctx, layer);
   layers.set(name, layer);
   return layer;
@@ -175,11 +237,13 @@ function bed(ctx: AudioContext, name: string, type: BiquadFilterType, freq: numb
 /** The bed's noise, looping from a random point (as when it was first made). */
 function play(ctx: AudioContext, l: Layer) {
   const src = ctx.createBufferSource();
-  src.buffer = l.brown ? brownBuf : noiseBuf;
+  src.buffer = l.own ?? (l.brown ? brownBuf : noiseBuf);
   src.loop = true;
-  src.loopStart = Math.random();
+  // (One from the workshop is made to join up with itself: all of it goes round.)
+  src.loopStart = l.own ? 0 : Math.random();
+  src.playbackRate.value = l.rate;
   src.connect(l.filter);
-  src.start(0, Math.random() * 5);
+  src.start(0, Math.random() * (l.own?.duration ?? 5));
   l.src = src;
 }
 
@@ -207,7 +271,7 @@ function wake(ctx: AudioContext, l: Layer, now: number) {
   play(ctx, l);
 }
 
-function layer(name: string): Layer | null {
+function layer(name: string, soon: number): Layer | null {
   const ctx = ensure();
   if (!ctx) return null;
   const got = layers.get(name);
@@ -234,10 +298,6 @@ function layer(name: string): Layer | null {
       return bed(ctx, name, 'bandpass', 300, 0.7, true, true);
     case 'cloudHigh':
       return bed(ctx, name, 'bandpass', 1400, 0.6, false, true);
-    // The mist the journey ends and begins in: one soft band of air, the same on both sides of the
-    // loop's seam (its level is the mist's; nothing else about it changes there).
-    case 'mistAir':
-      return bed(ctx, name, 'bandpass', 280, 0.7, true);
     // The light-well's shaft: the air rushing in a tube (its brightness is the descent's speed)…
     case 'tunnelAir':
       return bed(ctx, name, 'lowpass', 200, 0.7, true);
@@ -258,45 +318,42 @@ function layer(name: string): Layer | null {
     // Between one room and the next, through the hall: its air, moving as the camera does.
     case 'hallAir':
       return bed(ctx, name, 'lowpass', 260, 0.6, true);
-    // The loop's mosaic (experience/mosaic): the world coming apart into tiles and points of light —
-    // a fine, airy shimmer that brightens as they scatter and wanders across the space…
-    case 'mosaicShimmer':
-      return bed(ctx, name, 'bandpass', 2800, 7, false, true);
-    // …and, under it, a faint narrow tone that steps from pitch to pitch as the tiles go, like data
-    // resolving (noise through a very narrow band: a voice, not an oscillator).
-    case 'mosaicTone':
-      return bed(ctx, name, 'bandpass', 660, 26, false, true);
-    default:
-      return null;
+    // One from the workshop. (Silent until it has been made.)
+    default: {
+      const own = brought.get(name);
+      return own ? bed(ctx, name, 'highpass', 20, 0.5, false, true, own, soon) : null;
+    }
   }
 }
 
-/** Set a layer's level (and, optionally, its filter and pan) — smoothed; cheap to call every frame. */
-export function setLayer(name: string, level: number, opts: { freq?: number; pan?: number; q?: number } = NO_OPTS) {
+/** Set a layer's level (and, optionally, its filter and pan) — smoothed; cheap to call every frame. (`soon`: how smoothly, for one from the workshop.) */
+export function setLayer(name: string, level: number, opts: Turn = NO_OPTS, soon = 0.014) {
   const ctx = music.context;
   // (For the QA harness: each layer's level as the director last set it.)
   const dbg = (globalThis as unknown as { __sfxLayers?: Record<string, number> }).__sfxLayers;
   if (dbg && ctx && music.wantsSound) dbg[name] = level;
   if (level < 0.0005 && !layers.has(name)) return;
-  const l = layer(name);
+  const l = layer(name, soon);
   if (!l || !ctx) return;
   const now = ctx.currentTime;
   const v = Math.max(0, level);
   const freq = opts.freq === undefined ? l.freq : Math.min(ctx.sampleRate * 0.45, opts.freq);
   const q = opts.q === undefined ? l.q : opts.q;
   const pan = opts.pan === undefined || !l.pan ? l.panTo : Math.max(-1, Math.min(1, opts.pan));
+  const rate = opts.rate ?? l.rate;
   if (!l.src) {
     // Parked: asked for silence, it only remembers where it should be; asked for sound, it wakes.
     if (v < SILENT) {
       l.freq = freq;
       l.q = q;
       l.panTo = pan;
+      l.rate = rate;
       return;
     }
     wake(ctx, l, now);
   }
   if (Math.abs(v - l.level) >= SILENT) {
-    l.gain.gain.setTargetAtTime(v, now, 0.12);
+    l.gain.gain.setTargetAtTime(v, now, l.soon);
     l.level = v;
   }
   if (Math.abs(freq - l.freq) >= 0.1) {
@@ -310,6 +367,10 @@ export function setLayer(name: string, level: number, opts: { freq?: number; pan
   if (l.pan && Math.abs(pan - l.panTo) >= 1e-3) {
     l.pan.pan.setTargetAtTime(pan, now, 0.1);
     l.panTo = pan;
+  }
+  if (Math.abs(rate - l.rate) >= 1e-3) {
+    l.src!.playbackRate.setTargetAtTime(rate, now, 0.05);
+    l.rate = rate;
   }
   if (v >= SILENT) l.quietSince = -1;
   else if (l.quietSince < 0) l.quietSince = now;
@@ -404,6 +465,12 @@ export type Cue =
   | 'portalCross'
   | 'portalExitCross';
 
+/**
+ * Whatever has a pitch here has it out of the soundtrack's own key, B flat minor (docs/SOUND.md: it was measured), so that nothing sounds against it: these
+ * are the notes the Prodigy wall's pieces lock at (Hz), the last and lowest the middle one's.
+ */
+const LOCKS = [415.3, 466.2, 349.2, 554.4, 415.3, 349.2, 466.2, 554.4, 233.1];
+
 /** A fixed pseudo-random 0..1 for (variant, k): variation that is the same every time. */
 const vary = (variant: number, k: number) => {
   const x = Math.sin((variant + 1) * (12.9898 + k * 7.133)) * 43758.5453;
@@ -442,7 +509,7 @@ export function cue(name: Cue, opts: { pan?: number; level?: number; variant?: n
     case 'pressure':
       // Something building inside it: a thin hiss rising at the seam, and a faint strain of metal.
       noiseBurst(ctx, { type: 'highpass', f0: 1400, f1: 5200, q: 1, attack: 1.4, hold: 0.2, release: 0.25, level: 0.045 * L, pan });
-      tone(ctx, { f0: 130, f1: 190, type: 'triangle', attack: 0.9, hold: 0.3, release: 0.4, level: 0.012 * L });
+      tone(ctx, { f0: 138.6, f1: 174.6, type: 'triangle', attack: 0.9, hold: 0.3, release: 0.4, level: 0.012 * L });
       break;
     case 'release':
       // Not an explosion: a sealed atmosphere let go — a pressurised rush out of the vents, the air
@@ -452,9 +519,9 @@ export function cue(name: Cue, opts: { pan?: number; level?: number; variant?: n
       break;
     case 'words':
       // The air, for a moment, legible: a low swell and a faint harmonic shimmer — no chime.
-      tone(ctx, { f0: 73.4, attack: 2.4, hold: 2.6, release: 3.5, level: 0.05 * L });
-      tone(ctx, { f0: 110, attack: 2.8, hold: 2.2, release: 3.5, level: 0.032 * L });
-      tone(ctx, { f0: 164.8, type: 'triangle', attack: 3.2, hold: 1.8, release: 3.2, level: 0.012 * L });
+      tone(ctx, { f0: 58.3, attack: 2.4, hold: 2.6, release: 3.5, level: 0.05 * L });
+      tone(ctx, { f0: 87.3, attack: 2.8, hold: 2.2, release: 3.5, level: 0.032 * L });
+      tone(ctx, { f0: 130.8, type: 'triangle', attack: 3.2, hold: 1.8, release: 3.2, level: 0.012 * L });
       noiseBurst(ctx, { type: 'bandpass', f0: 1800, f1: 2600, q: 3, attack: 2.2, hold: 1.8, release: 2.6, level: 0.014 * L });
       break;
     // ── a sheet arriving: flaps in the air, then the snap as it unfurls ──────
@@ -529,7 +596,7 @@ export function cue(name: Cue, opts: { pan?: number; level?: number; variant?: n
     }
     case 'doorWake':
       // The seams light: a low electrical wake, and a click.
-      tone(ctx, { f0: 60, attack: 0.3, hold: 0.6, release: 1.2, level: 0.05 * L });
+      tone(ctx, { f0: 58.3, attack: 0.3, hold: 0.6, release: 1.2, level: 0.05 * L });
       noiseBurst(ctx, { type: 'bandpass', f0: 2400, f1: 2000, q: 8, attack: 0.003, hold: 0.01, release: 0.06, level: 0.05 * L });
       break;
     case 'doorPressure':
@@ -540,7 +607,7 @@ export function cue(name: Cue, opts: { pan?: number; level?: number; variant?: n
     case 'doorRetract':
       // The panels running into the architecture: a deep mechanical travel.
       noiseBurst(ctx, { type: 'bandpass', f0: 140, f1: 90, q: 1.5, attack: 0.5, hold: 2.2, release: 1.2, level: 0.26 * L, brown: true });
-      tone(ctx, { f0: 46, f1: 41, type: 'triangle', attack: 0.6, hold: 2.0, release: 1.2, level: 0.05 * L });
+      tone(ctx, { f0: 46.2, f1: 43.7, type: 'triangle', attack: 0.6, hold: 2.0, release: 1.2, level: 0.05 * L });
       break;
     case 'doorHome':
       // …and home, into their channels.
@@ -562,7 +629,7 @@ export function cue(name: Cue, opts: { pan?: number; level?: number; variant?: n
       // breath, and a small tone that settles a step down.
       noiseBurst(ctx, { type: 'lowpass', f0: 190, f1: 70, q: 1, attack: 0.01, hold: 0.04, release: 0.9, level: 0.09 * L, brown: true });
       noiseBurst(ctx, { type: 'highpass', f0: 5000, f1: 7000, q: 0.7, attack: 0.05, hold: 0.05, release: 0.7, level: 0.012 * L });
-      tone(ctx, { f0: 220, f1: 196, attack: 0.02, hold: 0.1, release: 1.3, level: 0.018 * L });
+      tone(ctx, { f0: 233.1, f1: 207.7, attack: 0.02, hold: 0.1, release: 1.3, level: 0.018 * L });
       break;
     // ── the Prodigy wall: each piece moving into its place, and locking there ────────────────
     case 'tileMove': {
@@ -579,12 +646,13 @@ export function cue(name: Cue, opts: { pan?: number; level?: number; variant?: n
       const v = opts.variant ?? 0;
       const last = v >= 8;
       const pitch = (1 + (vary(v, 1) - 0.5) * 0.08) * (last ? 0.75 : 1);
+      const note = LOCKS[v % LOCKS.length];
       const vel = (0.85 + 0.15 * vary(v, 2)) * L;
       const dt = vary(v, 3) * 0.012;
       noiseBurst(ctx, { type: 'bandpass', f0: 3400 * pitch, f1: 2600 * pitch, q: 6, attack: 0.001, hold: 0.002, release: 0.03, level: 0.03 * vel, pan, delay: dt });
       noiseBurst(ctx, { type: 'lowpass', f0: 230 * pitch, f1: 85, q: 1.1, attack: 0.004, hold: 0.018, release: last ? 0.32 : 0.16, level: (last ? 0.11 : 0.07) * vel, brown: true, pan, delay: dt + 0.008 });
-      tone(ctx, { f0: 392 * pitch, attack: 0.003, hold: 0.01, release: last ? 0.9 : 0.28, level: 0.017 * vel, delay: dt + 0.01 });
-      tone(ctx, { f0: 392 * 2.76 * pitch, attack: 0.002, hold: 0.005, release: last ? 0.5 : 0.14, level: 0.006 * vel, delay: dt + 0.01 });
+      tone(ctx, { f0: note, attack: 0.003, hold: 0.01, release: last ? 0.9 : 0.28, level: 0.017 * vel, delay: dt + 0.01 });
+      tone(ctx, { f0: note * 2.76, attack: 0.002, hold: 0.005, release: last ? 0.5 : 0.14, level: 0.006 * vel, delay: dt + 0.01 });
       noiseBurst(ctx, { type: 'bandpass', f0: 1150 * pitch, f1: 1000 * pitch, q: 14, attack: 0.002, hold: 0.02, release: 0.12, level: 0.011 * vel, pan, delay: dt + 0.012 });
       break;
     }
@@ -593,14 +661,14 @@ export function cue(name: Cue, opts: { pan?: number; level?: number; variant?: n
       // Through: a low displacement, a bright tear of air, and a tone that blooms and hangs.
       noiseBurst(ctx, { type: 'lowpass', f0: 170, f1: 55, q: 1, attack: 0.006, hold: 0.05, release: 1, level: 0.15 * L, brown: true });
       noiseBurst(ctx, { type: 'bandpass', f0: 5200, f1: 1100, q: 0.8, attack: 0.01, hold: 0.04, release: 1, level: 0.06 * L });
-      tone(ctx, { f0: 164.8, attack: 0.03, hold: 0.2, release: 1.8, level: 0.03 * L });
-      tone(ctx, { f0: 247.2, attack: 0.05, hold: 0.15, release: 1.5, level: 0.016 * L });
+      tone(ctx, { f0: 174.6, attack: 0.03, hold: 0.2, release: 1.8, level: 0.03 * L });
+      tone(ctx, { f0: 233.1, attack: 0.05, hold: 0.15, release: 1.5, level: 0.016 * L });
       break;
     case 'portalExitCross':
       // Back through, the other way: the tone falls away beneath you.
       noiseBurst(ctx, { type: 'lowpass', f0: 150, f1: 50, q: 1, attack: 0.01, hold: 0.05, release: 0.9, level: 0.12 * L, brown: true });
       noiseBurst(ctx, { type: 'bandpass', f0: 1400, f1: 4400, q: 0.8, attack: 0.02, hold: 0.05, release: 0.8, level: 0.05 * L });
-      tone(ctx, { f0: 247.2, f1: 123.6, attack: 0.02, hold: 0.1, release: 1.4, level: 0.024 * L });
+      tone(ctx, { f0: 233.1, f1: 116.5, attack: 0.02, hold: 0.1, release: 1.4, level: 0.024 * L });
       break;
   }
 }
@@ -668,8 +736,8 @@ export function portalTravel(dir: 1 | -1, toCross: number, total: number): { sto
   const up = dir === 1;
   noise(true, 'lowpass', 70, up ? 230 : 150, 0.9, 0.09, 0.45);
   noise(false, 'bandpass', up ? 700 : 3600, up ? 3800 : 800, 1.1, 0.03, 0.3);
-  tone2(up ? 110 : 165, up ? 164.8 : 110, 0.014);
-  tone2(up ? 111.3 : 167.2, up ? 167.6 : 111.5, 0.01);
+  tone2(up ? 116.5 : 174.6, up ? 174.6 : 116.5, 0.014);
+  tone2(up ? 117.9 : 177, up ? 177.6 : 118.1, 0.01);
   return {
     stop: () => {
       const now = ctx.currentTime;

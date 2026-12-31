@@ -56,7 +56,7 @@ function makeBanks(count: number): Bank[] {
 
 export function MistLayers() {
   const quality = useExperience((s) => s.quality);
-  const count = quality === 'high' ? 26 : quality === 'medium' ? 18 : 11;
+  const count = quality === 'high' ? 26 : quality === 'low' ? 11 : 18;
   const mesh = useRef<InstancedMesh>(null);
 
   const res = useDisposable(() => {

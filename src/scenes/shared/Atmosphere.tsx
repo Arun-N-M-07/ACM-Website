@@ -46,14 +46,15 @@ export function Atmosphere() {
   // taken from is drawn once its programs are linked: waiting for them there and then froze a first visit for
   // a third of a second. Every other material's program depends on whether there is one, so they wait for it.)
   useLayoutEffect(() => {
-    if (!QUALITY[quality].environmentMap) return;
+    const size = QUALITY[quality].environmentMap;
+    if (!size) return;
     let alive = true;
     let env: Texture | null = null;
     const made = building('first');
     const room = new RoomEnvironment();
     const pmrem = new PMREMGenerator(gl);
     void linkedFor(gl, room).then(() => {
-      if (alive) scene.environment = env = pmrem.fromScene(room, 0.04).texture;
+      if (alive) scene.environment = env = pmrem.fromScene(room, 0.04, 0.1, 100, { size }).texture;
       room.dispose();
       pmrem.dispose();
       made();

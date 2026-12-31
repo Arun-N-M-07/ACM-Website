@@ -11,11 +11,12 @@ import { PRODIGY_PROGRAMME } from '@/content/prodigy';
 import { merge, metricBox, place } from '@/systems/geometry/build';
 import { useDisposable } from '@/systems/performance/useDisposable';
 import { EYE_HEIGHT } from '@/config/world';
-import { fitSize, makeCanvas, paragraph, text, toTexture } from '@/systems/textures/typeset';
+import { applyType, fitSize, makeCanvas, paragraph, text, toTexture, type TypeSpec } from '@/systems/textures/typeset';
 import { CanvasPanel } from '../../shared/CanvasPanel';
 import { Chair, Desk, Laptop, Monitor } from '../../shared/props';
 import { useKit } from '../../underground/kit';
 import { clamp01, codeScreen, hash, openSpan, type PieceProps, pointerNear, puzzleOrder, puzzleSpan, ramp, reviewScreen, sstep, swell, visibleInScene } from './common';
+import { PHRASE_LEN, PHRASES, SYLLABLES, TALK_SPAN } from './talk';
 import { BALLOON_COLORS, cellLanded, CODHER_SPAN, contestT, CONTRIBUTIONS, forkAt, mergeAt, OSS_U, OSS_WALL, PX_U, SORT, solveAt, sortStep, SPAN, SPAN_U, spanPlacement, STAIRS } from './walls';
 
 const dummy = new Object3D();
@@ -23,7 +24,7 @@ const easeIO = (x: number) => x * x * (3 - 2 * x);
 
 // ─── Head Start: fourteen columns that sort themselves ─────────────────────
 
-export function SortColumns({ event, clock }: PieceProps) {
+export function SortColumns({ event, clock, tall }: PieceProps) {
   const inst = useRef<InstancedMesh>(null);
   const placedAt = useRef(NaN);
   const n = SORT.values.length;
@@ -72,7 +73,8 @@ export function SortColumns({ event, clock }: PieceProps) {
   });
   const kit = useKit();
   return (
-    <group position={[0, 0, -2.3]}>
+    // (On an upright phone all of them are in view, each under its own number on the wall and lower than it.)
+    <group position={[0, 0, -2.3]} scale={tall ? [0.446, 0.72, 0.6] : 1}>
       <mesh geometry={res.base} material={kit.steel} />
       <instancedMesh ref={inst} args={[res.geo, res.mat, n]} frustumCulled={false} />
     </group>
@@ -238,9 +240,10 @@ export function LectureHall({ event, depth, clock }: PieceProps) {
 
 const PIECES = [...PRODIGY_PROGRAMME.slice(0, 4).map((p) => p.title), 'Prodigy', ...PRODIGY_PROGRAMME.slice(4, 8).map((p) => p.title)];
 
-export function PuzzlePieces({ event, width, depth, clock }: PieceProps) {
+export function PuzzlePieces({ event, width, depth, clock, tall }: PieceProps) {
   const group = useRef<Group>(null);
-  const PW = Math.min(2.7, (width - 5) / 3);
+  // (On an upright phone the board is as wide as the wall's own words.)
+  const PW = Math.min(2.7, tall ? width * 0.2425 : (width - 5) / 3);
   const PH = PW * 0.52;
   const targets = useMemo(
     () => PIECES.map((_, i) => new Vector3(((i % 3) - 1) * (PW + 0.08), 3 - (Math.floor(i / 3) - 1) * (PH + 0.08), -depth / 2 + 0.7)),
@@ -278,7 +281,7 @@ export function PuzzlePieces({ event, width, depth, clock }: PieceProps) {
             position={[0, 0, 0.075]}
             shading="glow"
             glowStrength={0.95}
-            drawKey={`piece-${label}`}
+            drawKey={`piece-${label}${tall ? '-tall' : ''}`}
             draw={(ctx, w, h) => {
               const center = label === 'Prodigy';
               ctx.fillStyle = center ? event.accent : (i % 2 ? '#ece5d6' : '#e0d7c4');
@@ -287,7 +290,17 @@ export function PuzzlePieces({ event, width, depth, clock }: PieceProps) {
                 const s = fitSize(ctx, 'Prodigy', w * 0.8, { family: 'serif', size: h * 0.6 }, h * 0.6);
                 text(ctx, 'Prodigy', w / 2, h * 0.66, { family: 'serif', italic: true, size: s, color: '#fbf6ee', align: 'center' });
               } else {
-                text(ctx, String(i < 4 ? i + 1 : i).padStart(2, '0'), w * 0.06, h * 0.22, { family: 'mono', size: h * 0.12, color: 'rgba(26,26,28,0.5)' });
+                text(ctx, String(i < 4 ? i + 1 : i).padStart(2, '0'), w * 0.06, h * 0.22, { family: 'mono', size: h * (tall ? 0.17 : 0.12), color: 'rgba(26,26,28,0.5)' });
+                // (On an upright phone as large as its longest word lets it be, on two lines where it takes them.)
+                if (tall) {
+                  const name: TypeSpec = { family: 'sans', weight: 700, size: h * 0.235, color: '#1a1a1c' };
+                  // (“Ask-Me-Anything” may be broken after its last hyphen.)
+                  applyType(ctx, name);
+                  const words = ctx.measureText(label).width > w * 0.88 ? label.replace(/-(?=[^-]+$)/, '- ') : label;
+                  const size = Math.min(...words.split(' ').map((word) => fitSize(ctx, word, w * 0.88, name, h * 0.235)));
+                  paragraph(ctx, words, w * 0.06, h * 0.53, w * 0.88, size * 1.14, { ...name, size }, 2);
+                  return;
+                }
                 paragraph(ctx, label, w * 0.06, h * 0.56, w * 0.88, h * 0.2, { family: 'sans', weight: 700, size: h * 0.17, color: '#1a1a1c' }, 2);
               }
             }}
@@ -310,7 +323,7 @@ function glowTexture(rgb: [number, number, number]) {
   g.addColorStop(1, `rgba(${r},${gr},${b},0)`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
-  return toTexture(canvas);
+  return toTexture(canvas, { soft: true });
 }
 
 /** A soft wash of light for a wall (additive, behind an installation). */
@@ -323,7 +336,7 @@ function washTexture(rgb: [number, number, number]) {
   gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
   ctx.fillStyle = gr;
   ctx.fillRect(0, 0, 256, 128);
-  return toTexture(canvas);
+  return toTexture(canvas, { soft: true });
 }
 
 /** A box tapering from `w0` wide at its foot to `w1` at its head, `h` tall, standing on y = 0. */
@@ -590,13 +603,6 @@ export function HackNight({ event, width, depth, height, clock }: PieceProps) {
 // the room's light follow the voice, and each speaker is named beneath the
 // line as their voice fills the wall. Scroll back and it all rewinds.
 
-/** The visit's scroll (0 → 1) as seconds of the talk. */
-const TALK_SPAN = 14;
-/** When each speaker's phrase leaves the microphone (s into the talk). */
-const PHRASES = [0.4, 4.2, 8.0];
-/** One phrase: syllables (s from its start) and their stress. */
-const SYLLABLES: [number, number][] = [[0.05, 0.7], [0.26, 1], [0.45, 0.72], [0.68, 0.95], [0.86, 0.55], [1.1, 0.85], [1.3, 0.62], [1.55, 0.42]];
-const PHRASE_LEN = 1.75;
 /** m/s along the cable, and around the room. */
 const C_CABLE = 7;
 const C_ROOM = 3.4;
@@ -644,10 +650,10 @@ function sweepTexture() {
   v.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, 128, 256);
-  return toTexture(canvas);
+  return toTexture(canvas, { soft: true });
 }
 
-export function TalkSignal({ event, index, width, depth, clock, response }: PieceProps) {
+export function TalkSignal({ event, index, width, depth, clock, response, tall }: PieceProps) {
   const kit = useKit();
   const stageZ = -depth / 2 + 2.2;
   const hx = width / 2 - 0.06;
@@ -725,12 +731,15 @@ export function TalkSignal({ event, index, width, depth, clock, response }: Piec
   }, [event.accent, L, hx, zb, depth, stageZ]);
 
   // The speaker's name, one panel per speaker: the one on stage surfaces beneath the line once the voice fills the wall.
+  // (On an upright phone above it, from the wall's edge and by itself: beneath, the microphone stands before it. What they
+  // speak on is on the wall there: walls.ts.)
   const names = useDisposable(
     () =>
       speakers.map((name) => {
-        const { canvas, ctx } = makeCanvas(1400, 360);
+        const { canvas, ctx } = makeCanvas(1400, tall ? 176 : 360);
         const paint = () => {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          if (tall) return text(ctx, name, 0, 124, { family: 'serif', italic: true, size: 112, color: '#f3ece1' });
           const size = fitSize(ctx, name, canvas.width * 0.9, { family: 'serif', size: 190 }, 190);
           text(ctx, name, canvas.width / 2, 200, { family: 'serif', italic: true, size, color: '#f3ece1', align: 'center' });
           text(ctx, topics.toUpperCase(), canvas.width / 2, 312, { family: 'mono', size: 40, color: 'rgba(239,233,223,0.62)', align: 'center', tracking: 0.22 });
@@ -745,12 +754,14 @@ export function TalkSignal({ event, index, width, depth, clock, response }: Piec
           });
         return { map, mat: new MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }) };
       }),
-    [speakers, topics],
+    [speakers, topics, tall],
   );
-  const nameGeo = useDisposable(() => new PlaneGeometry(3.8, 0.98), []);
+  const nameWide = tall ? (width - 0.3) * 0.9 : 3.8;
+  const nameGeo = useDisposable(() => new PlaneGeometry(nameWide, tall ? (nameWide * 176) / 1400 : 0.98), [nameWide, tall]);
+  const nameY = tall ? LINE_Y + 0.82 : LINE_Y - 0.86;
   // Beneath the line, in the part of the wall the reading card leaves open.
   const span = openSpan(index);
-  const nameX = ((span[0] + span[1]) / 2 - 0.5) * (width - 0.3) + (span[0] < 0.3 ? -0.3 : 0.3);
+  const nameX = tall ? 0 : ((span[0] + span[1]) / 2 - 0.5) * (width - 0.3) + (span[0] < 0.3 ? -0.3 : 0.3);
 
   const nameRefs = useRef<(Mesh | null)[]>([]);
   const sweeps = useRef<(Mesh | null)[]>([]);
@@ -857,7 +868,7 @@ export function TalkSignal({ event, index, width, depth, clock, response }: Piec
       const m = nameRefs.current[i];
       if (m) {
         m.visible = nm.mat.opacity > 0.002;
-        m.position.y = LINE_Y - 0.86 + 0.05 * sstep(s, st + 1.3, st + 3.9);
+        m.position.y = nameY + 0.05 * sstep(s, st + 1.3, st + 3.9);
       }
     });
 
@@ -901,7 +912,7 @@ export function TalkSignal({ event, index, width, depth, clock, response }: Piec
           }}
           geometry={nameGeo}
           material={nm.mat}
-          position={[nameX, LINE_Y - 0.86, zb + 0.015]}
+          position={[nameX, nameY, zb + 0.015]}
           visible={false}
           renderOrder={3}
         />
@@ -942,6 +953,8 @@ function typePanel(width: number, height: number, paint: (ctx: CanvasRenderingCo
 
 const CUBE = 0.19;
 const PLINTH = { w: 0.86, h: 0.9, gap: 1.32, x0: -2.75, z: -2.5 };
+/** For an upright phone, which sees less to either side: how much smaller they stand, all four in the middle. */
+const PLINTHS_TALL = 0.86;
 /** The inlaid floor: a grid of 0.6 m cells. */
 const FLOOR = { x0: -4.9, z0: -4.3, cols: 16, rows: 12, cell: 0.6, y: 0.03 };
 const cellX = (i: number) => FLOOR.x0 + FLOOR.cell * (i + 0.5);
@@ -969,7 +982,7 @@ const SCATTER = PATH.map((_, k) => {
 });
 const snap = (v: number, o: number) => o + FLOOR.cell * (Math.floor((v - o) / FLOOR.cell) + 0.5);
 
-export function PatternRoom({ event, clock, response }: PieceProps) {
+export function PatternRoom({ event, clock, response, tall }: PieceProps) {
   const kit = useKit();
   const camera = useThree((st) => st.camera) as PerspectiveCamera;
   const tokens = useRef<InstancedMesh>(null);
@@ -1146,22 +1159,28 @@ export function PatternRoom({ event, clock, response }: PieceProps) {
       <mesh geometry={res.grid} material={res.gridMat} />
       <instancedMesh ref={tokens} args={[res.token, res.tokenMat, PATH.length]} frustumCulled={false} />
       <mesh geometry={res.onward.geo} material={res.onward.mat} rotation={[-Math.PI / 2, 0, 0]} position={[cellX(PATH[PATH.length - 1][0]) + 1.55, FLOOR.y + 0.004, cellZ(PATH[PATH.length - 1][1])]} renderOrder={2} />
-      {[0, 1, 2, 3].map((p) => (
-        <group
-          key={p}
-          ref={(el) => {
-            plinthRefs.current[p] = el;
-          }}
-          position={[PLINTH.x0 + p * PLINTH.gap, 0, PLINTH.z]}
-        >
-          <mesh geometry={res.plinth} material={kit.steel} />
-          <mesh geometry={res.edge} material={res.edgeMats[p]} position={[0, PLINTH.h - 0.006, PLINTH.w / 2 + 0.011]} />
-          <mesh geometry={res.labels[p].geo} material={res.labels[p].mat} position={[0, PLINTH.h - 0.2, PLINTH.w / 2 + 0.004]} renderOrder={2} />
-          {p === 3 && <mesh geometry={res.question.geo} material={res.question.mat} position={[0, PLINTH.h - 0.2, PLINTH.w / 2 + 0.004]} renderOrder={2} />}
-        </group>
-      ))}
-      <instancedMesh ref={given} args={[res.cube, res.cubeMat, GIVEN_CUBES]} frustumCulled={false} />
-      <instancedMesh ref={answer} args={[res.cube, res.cubeMat, ANSWER_CUBES]} frustumCulled={false} />
+      <group
+        scale={tall ? PLINTHS_TALL : 1}
+        position={tall ? [-PLINTHS_TALL * (PLINTH.x0 + 1.5 * PLINTH.gap), 0, PLINTH.z * (1 - PLINTHS_TALL)] : [0, 0, 0]}
+      >
+        {[0, 1, 2, 3].map((p) => (
+          <group
+            key={p}
+            ref={(el) => {
+              plinthRefs.current[p] = el;
+            }}
+            position={[PLINTH.x0 + p * PLINTH.gap, 0, PLINTH.z]}
+          >
+            <mesh geometry={res.plinth} material={kit.steel} />
+            <mesh geometry={res.edge} material={res.edgeMats[p]} position={[0, PLINTH.h - 0.006, PLINTH.w / 2 + 0.011]} />
+            {/* (On an upright phone too small to read: the wall says it.) */}
+            {!tall && <mesh geometry={res.labels[p].geo} material={res.labels[p].mat} position={[0, PLINTH.h - 0.2, PLINTH.w / 2 + 0.004]} renderOrder={2} />}
+            {p === 3 && !tall && <mesh geometry={res.question.geo} material={res.question.mat} position={[0, PLINTH.h - 0.2, PLINTH.w / 2 + 0.004]} renderOrder={2} />}
+          </group>
+        ))}
+        <instancedMesh ref={given} args={[res.cube, res.cubeMat, GIVEN_CUBES]} frustumCulled={false} />
+        <instancedMesh ref={answer} args={[res.cube, res.cubeMat, ANSWER_CUBES]} frustumCulled={false} />
+      </group>
     </group>
   );
 }

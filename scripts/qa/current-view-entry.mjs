@@ -100,7 +100,8 @@ try {
         await page.evaluate(() => window.__acm.events.room(0, 1));
         const fixed = [];
         for (const t of [0, 0.5, 1, 0.5, 0]) {
-          await page.evaluate((t) => window.__acm.jump(window.__acm.events.at('room', t), 0, { fade: false }), t);
+          // (Under a finger there is no such interval left: the record comes with the next swipe, and it is while that goes up over the room that the camera holds.)
+          await page.evaluate((t) => { const a = window.__acm, E = a.events, way = E.snapshot().entry; a.jump(way ? way.to + (t * 0.9 * E.record.screen) / E.span : E.at('room', t), 0, { fade: false }); }, t);
           await wait(180); fixed.push((await snap(page)).camera);
         }
         assert.ok(fixed.every((c) => JSON.stringify(c) === JSON.stringify(fixed[0])), 'Room interval holds one stable camera in both directions');
@@ -129,7 +130,7 @@ try {
     await page.click('.wordmark'); await page.waitForSelector('.index');
     // (It was once a redundant printed edition. It is a website now, and Explore is the way to its pages.)
     assert.deepEqual(await page.$$eval('.index-pages a', (l) => l.map((a) => a.getAttribute('href'))), ['/archive', '/about', '/events', '/gallery', '/team', '/alumni', '/newsletter', '/faq', '/contact']);
-    await page.click('.index-more button');
+    await page.click('.index-text');
     await page.waitForFunction(() => document.documentElement.dataset.archive === 'open');
     assert.ok((await page.$eval('#archive .chapter-title', h => h.textContent)).includes('ACM'));
     await page.screenshot({ path: `${out}/${device}-text-version.png` });

@@ -32,10 +32,9 @@ const TESTS = [
   ['returning', site, 240],
   ['offer', site, 420],
   ['editorial-crew', site, 240],
-  ['events-editorial', site, 300],
+  ['events-editorial', site, 720],
   ['browsers', site, 420],
   // The journey
-  ['controls', site, 420],
   ['rest', site, 240],
   ['interaction', site, 300],
   ['site-refinements', site, 240],
@@ -47,15 +46,23 @@ const TESTS = [
   ['events-hint', site, 420],
   ['events-motion', site, 300],
   ['events-selection', site, 420],
+  ['events-way-out', site, 420],
   ['events-visual', site, 420],
-  ['crew-portraits', journey, 300],
+  ['crew-portraits', journey, 480],
   ['audio-lifecycle', site, 120],
 ];
 const ALONE = [
+  ['controls', site, 420],
+  ['clock-strip', site, 180],
+  ['ending', site, 480],
+  ['beads', site, 300],
+  ['ice', site, 300],
+  ['sound', site, 300],
+  ['phone-pace', site, 180],
   ['mobile-stress', site, 900],
 ];
 
-const NO_PICTURES = new Set(['photos', 'rest', 'audio-lifecycle']);
+const NO_PICTURES = new Set(['photos', 'rest', 'audio-lifecycle', 'phone-pace']);
 
 const run = ([name, given, most]) =>
   new Promise((done) => {

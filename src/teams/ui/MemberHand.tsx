@@ -1,6 +1,7 @@
 'use client';
 /**
- * A domain's people, dealt as a hand of cards.
+ * A domain's people, dealt as a hand of cards. (On a screen wide enough to fan them on; a phone, and
+ * a tablet held upright, have a layout of their own: MemberCards.)
  *
  * Once the eye comes through a domain's card (camera.ts, entryShot), its
  * people rise out of the card's opening as a small hand of physical cards —
@@ -35,20 +36,17 @@
  * moving under the cursor never flickers its own hover.
  */
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { type CrewPortrait, crewPortrait, crewPortraitSources, PRINT_BAND, PRINT_FACE } from '@/content/crewPortraits';
-import { type TeamDomain, domainIndexLabel } from '@/content/teams';
+import { PRINT_BAND, PRINT_FACE } from '@/content/crewPortraits';
+import { DOMAIN_COUNT, domainTitle, type TeamDomain } from '@/content/teams';
 import { smooth, useProgressFrame } from '@/components/experience/useProgressFrame';
 import { stage as screen } from '@/systems/anchors/anchors';
 import { useExperience } from '@/store/experience';
 import { applyType, fontsReady, makeCanvas, wrap } from '@/systems/textures/typeset';
+import type { CardStance } from '../beads/stage';
+import { useBeads, useFinger } from '../beads/useBeads';
 import { type Spring, stepSpring } from '../pointer';
 import { teamsFrame } from '../state';
-
-interface Person {
-  role: string;
-  name: string;
-  portrait: CrewPortrait | null;
-}
+import { countOf, type Person, peopleOf, Print } from './people';
 
 interface Pose {
   x: number;
@@ -101,90 +99,53 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 /**
  * The lowest the print may yield to its card's foot (card widths): its fade (0.17 of a card width,
- * teams.css) never starts above the chin — on a small card the foot's type is set larger than its
+ * cards.css) never starts above the chin — on a small card the foot's type is set larger than its
  * share, and a long domain name there would otherwise take the face.
  */
 const YIELD_FLOOR = PRINT_FACE.y + PRINT_FACE.h / 2 + 0.17;
-
-let fetched = false;
-/**
- * Fetch every print ahead of the domains (once, when the browser is idle; not on a data saver), so
- * a domain opens on its people rather than waiting for them. DomainDetail calls it as the visitor
- * comes to the portal.
- */
-export function preloadCrewPortraits() {
-  if (fetched || typeof window === 'undefined') return;
-  fetched = true;
-  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
-  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 300));
-  idle(() => {
-    for (const src of crewPortraitSources()) {
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = src;
-    }
-  });
-}
-
-/**
- * The member's portrait on the card. Unseen until it has loaded, then it comes up in the coat (a print
- * that has not arrived, or never does, leaves the typographic card as it was — never a broken image).
- */
-function Print({ portrait }: { portrait: CrewPortrait }) {
-  const img = useRef<HTMLImageElement>(null);
-  const show = () => img.current?.parentElement?.setAttribute('data-ready', 'true');
-  useEffect(() => {
-    if (img.current?.complete && img.current.naturalWidth) show();
-  }, []);
-  return (
-    <span className="hand-card__print" aria-hidden="true">
-      <img ref={img} src={portrait.src} width={portrait.width} height={portrait.height} alt="" decoding="async" draggable={false} onLoad={show} />
-    </span>
-  );
-}
 
 /** A drawn card comes this far forward (px), and this much larger: together, its size over a resting card's. */
 const DRAWN_Z = 170;
 const DRAWN_SCALE = 1.22;
 const NEAR = PERSPECTIVE / (PERSPECTIVE - DRAWN_Z);
 
-/**
- * The screen's room for the hand, from the chrome that stays over it: the hint and bar above (and,
- * upright, the domain's name, which heads the screen), the controls below.
- */
-function chrome(root: Element | null, H: number, portrait: boolean) {
+/** The screen's room for the hand, from what stays over it: the hint and the bar above, the controls below. */
+function chrome(root: Element | null, H: number) {
   const q = (sel: string) => root?.querySelector(sel)?.getBoundingClientRect();
-  const above = Math.max(q('.domain-scroll')?.bottom ?? 0, portrait ? (q('.hand-ident')?.bottom ?? 0) : 0);
-  const below = q('.domain-controls')?.top ?? H;
-  return { top: above + 12, bottom: H - below + 12 };
+  return { top: (q('.domain-scroll')?.bottom ?? 0) + 12, bottom: H - (q('.domain-controls')?.top ?? H) + 12 };
 }
+
+/**
+ * On whole pixels: a card's edges, and the picture of it that comes apart (beads), are then in one and the same place. (Off them, a
+ * browser moves what it paints by as much as half a pixel, each part of it for itself.)
+ */
+const whole = (L: Layout): Layout => ({ ...L, u: 2 * Math.round(L.u / 2), ch: 2 * Math.round(L.ch / 2), cx: Math.round(L.cx), cy: Math.round(L.cy) });
 
 /** `extra`: room the hand makes between its cards for long names (card widths: makeRoom), counted in its width. */
 function measure(n: number, root: Element | null, extra = 0): Layout {
   const W = window.innerWidth;
   const H = window.innerHeight;
-  const portrait = W / H < 0.9;
   // Fewer cards, larger cards: a lone card is the hero.
   const few = n === 1 ? 1.16 : n === 2 ? 1.08 : 1;
-  let u = few * (portrait ? clamp(W * 0.42, 150, 230) : clamp(Math.min(W * 0.21, H * 0.34), 236, 340));
+  let u = few * clamp(Math.min(W * 0.21, H * 0.34), 236, 340);
   const k = n === 2 ? 0.8 : n <= 4 ? 0.74 : Math.max(0.42, 2.6 / (n - 1));
-  // A fan overlaps towards its top card, on the right, so on a wide screen it is set a little right of
-  // centre to balance; a lone card has nothing to balance, and stands on the screen's own axis (the
-  // axis of the controls and the hint above and below it).
-  const cx = W * (portrait || n === 1 ? 0.5 : 0.535);
-  let cy = H * (portrait ? 0.6 : 0.575);
+  // A fan overlaps towards its top card, on the right, so it is set a little right of centre to
+  // balance; a lone card has nothing to balance, and stands on the screen's own axis (the axis of
+  // the controls and the hint above and below it).
+  const cx = W * (n === 1 ? 0.5 : 0.535);
+  let cy = H * 0.575;
   const across = n === 1 ? 1.3 : 1 + (n - 1) * k + 0.16 + extra;
   const drawn0 = 1.42 * DRAWN_SCALE * NEAR * u;
   const drawnC = cy - 0.04 * u * NEAR;
   // As laid out, wherever the hand — the whole fan, and a card drawn from it — is on screen.
   if ((u * across) / 2 <= Math.min(cx, W - cx) && drawnC - drawn0 / 2 >= 0 && drawnC + drawn0 / 2 <= H) {
-    return { W, H, u, ch: u * 1.42, cx, cy, step: k * u, ds: DRAWN_SCALE, dy: -0.04 * u };
+    return whole({ W, H, u, ch: u * 1.42, cx, cy, step: k * u, ds: DRAWN_SCALE, dy: -0.04 * u });
   }
 
-  // A phone (upright, or on its side) has less room than that: there the cards come smaller rather
-  // than leave the screen — the fan across it, a drawn card clear of the chrome — and a drawn card
-  // comes larger instead, so its name and role still read.
-  const { top, bottom } = chrome(root, H, portrait);
+  // A low or narrow window has less room than that: there the cards come smaller rather than leave
+  // the screen — the fan across it, a drawn card clear of the chrome — and a drawn card comes larger
+  // instead, so its name and role still read. (A phone's have a layout of their own: MemberCards.)
+  const { top, bottom } = chrome(root, H);
   const band = Math.max(1, H - top - bottom);
   const room = W - 2 * Math.max(16, W * 0.04);
   const drawnMax = Math.min(room, band / 1.42);
@@ -195,7 +156,7 @@ function measure(n: number, root: Element | null, extra = 0): Layout {
   cy = clamp(cy, Math.min(top + 0.82 * u, H / 2), Math.max(H - bottom - 0.86 * u, H / 2));
   const drawnH = 1.42 * drawnW;
   const yc = clamp(cy - 0.04 * u * NEAR, top + drawnH / 2, Math.max(top + drawnH / 2, H - bottom - drawnH / 2));
-  return { W, H, u, ch, cx, cy, step: k * u, ds: drawnW / (u * NEAR), dy: (yc - cy) / NEAR };
+  return whole({ W, H, u, ch, cx, cy, step: k * u, ds: drawnW / (u * NEAR), dy: (yc - cy) / NEAR });
 }
 
 /** The name block's width on a card, and its largest type (fractions of the card's width). */
@@ -325,15 +286,45 @@ function restPose(i: number, n: number, L: Layout, lead: boolean): Pose {
   };
 }
 
+/** The card of a hand at rest that is under a point of the screen, or next to it (−1: none). */
+function cardAt(R: Pose[], L: Layout, x: number, y: number) {
+  let near = -1;
+  let nearD = 1.35;
+  for (let i = R.length - 1; i >= 0; i--) {
+    const r = R[i];
+    const k = PERSPECTIVE / (PERSPECTIVE - r.z);
+    const [dx, dy] = [x - (L.cx + r.x * k), y - (L.cy + r.y * k)];
+    const [c, s] = [Math.cos(r.rz * DEG), Math.sin(r.rz * DEG)];
+    const d = Math.max(Math.abs((dx * c + dy * s) / (L.u * 0.5 * k)), Math.abs((-dx * s + dy * c) / (L.ch * 0.5 * k)));
+    if (d <= 1) return i;
+    if (d < nearD) [near, nearD] = [i, d];
+  }
+  return near;
+}
+
+/** All the room a hand takes, a drawn card's and what its beads fly over counted in, as far as there is a window (px). */
+function around(L: Layout, R: Pose[]) {
+  const far = 0.95 * L.u;
+  const w = L.u * 0.62;
+  const h = L.ch * 0.56;
+  const large = L.ds * NEAR;
+  let [x0, y0, x1, y1] = [L.cx - (large * L.u) / 2, L.cy + (L.dy * NEAR) - (large * L.ch) / 2, L.cx + (large * L.u) / 2, L.cy + L.dy * NEAR + (large * L.ch) / 2];
+  for (const r of R) {
+    const k = PERSPECTIVE / (PERSPECTIVE - r.z - 95);
+    x0 = Math.min(x0, L.cx + (r.x - w) * k);
+    x1 = Math.max(x1, L.cx + (r.x + w) * k);
+    y0 = Math.min(y0, L.cy + (r.y - h) * k);
+    y1 = Math.max(y1, L.cy + (r.y + h) * k);
+  }
+  x0 = Math.max(0, Math.floor(x0 - far));
+  y0 = Math.max(0, Math.floor(y0 - far));
+  x1 = Math.min(L.W, Math.ceil(x1 + far));
+  y1 = Math.min(L.H, Math.ceil(y1 + far));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 export function MemberHand({ domain, index, open }: { domain: TeamDomain; index: number; open: boolean }) {
-  const people = useMemo<Person[]>(
-    () =>
-      (domain.officers ? domain.officers.map((o) => ({ role: o.role, name: o.name })) : domain.members.map((name) => ({ role: 'Director', name }))).map((p) => ({
-        ...p,
-        portrait: crewPortrait(p.name),
-      })),
-    [domain],
-  );
+  const people = useMemo<Person[]>(() => peopleOf(domain), [domain]);
   const n = people.length;
   const lead = !!domain.officers;
   const stage = useRef<HTMLDivElement>(null);
@@ -350,6 +341,10 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
   /** When this hand came out, and the card a press began on. */
   const cameOut = useRef(0);
   const pressed = useRef(-1);
+  /** What a card comes apart into under the cursor, and how each of them stands, for that. */
+  const beads = useBeads(stage, domain.tone, open);
+  const finger = useFinger(open);
+  const stances = useRef<CardStance[]>([]);
 
   useLayoutEffect(() => {
     if (open) cameOut.current = performance.now();
@@ -415,8 +410,8 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
         if (layout.current !== L0) return;
         let L = L0;
         let room = settle(L);
-        // Where the screen hasn't the room the names need (a phone, upright), the hand is laid out again
-        // with it counted in: its cards a little smaller, every name still whole.
+        // Where the window hasn't the room the names need, the hand is laid out again with it counted
+        // in: its cards a little smaller, every name still whole.
         if (room.given < 1) {
           const L1 = measure(n, root, room.need);
           if (L1.u < L.u) {
@@ -439,12 +434,27 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
           }
           slot.style.setProperty('--foot-top', Math.max(YIELD_FLOOR, top).toFixed(3));
         });
+        beads.lay({
+          n,
+          u: L.u,
+          h: L.ch,
+          round: 0.045 * L.u,
+          unit: L.u,
+          reach: 0.2,
+          rims: [0.07, 0.08, 0.22],
+          cx: L.cx,
+          cy: L.cy,
+          eye: PERSPECTIVE,
+          box: around(L, rest.current),
+          most: L.ds * NEAR,
+          picture: (i, { pictureOfHand }, scale) => (slots.current[i] ? pictureOfHand(slots.current[i], L.u, L.ch, domain.tone, scale) : null),
+        });
       });
     };
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [people, n, lead]);
+  }, [people, n, lead, beads, domain.tone]);
 
   useEffect(() => {
     if (open) heading.current?.focus({ preventScroll: true });
@@ -613,6 +623,20 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
       const lx = pointerOn ? clamp(50 + s.lx * 42, -30, 130) : 30;
       const ly = pointerOn ? clamp(50 + s.ly * 42, -30, 130) : 18;
       const lit = (pointerOn ? 0.22 + 0.5 * h + 0.18 * p : 0.18) + 0.25 * d;
+      const stands = (stances.current[i] ??= { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1, opacity: 1, lx: 0, ly: 0, lit: 0, lift: 0, drawn: 0 });
+      stands.x = x;
+      stands.y = y;
+      stands.z = z;
+      stands.rx = rx;
+      stands.ry = ry;
+      stands.rz = rz;
+      stands.scale = sc;
+      stands.opacity = opacity;
+      stands.lx = lx / 100;
+      stands.ly = ly / 100;
+      stands.lit = lit;
+      stands.lift = clamp(lift, 0, 1);
+      stands.drawn = clamp(d, 0, 1);
       const vars = `${lx.toFixed(1)}|${ly.toFixed(1)}|${lit.toFixed(3)}|${lift.toFixed(3)}`;
       if (vars !== s.lastVars) {
         s.lastVars = vars;
@@ -623,17 +647,20 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
         slot.style.setProperty('--drawn', clamp(d, 0, 1).toFixed(3));
       }
     }
+    // What the cards are made of goes with the cursor, or with a finger drawn over them.
+    const by = finger.on ? finger : { x: px, y: py, on: pointerOn, finger: false };
+    const under = !ready || reduced ? -1 : drawn >= 0 ? drawn : finger.on ? cardAt(R, L, finger.x, finger.y) : hit >= 0 ? hit : nearD < 1.35 ? near : -1;
+    beads.frame(performance.now(), dt, stances.current, by, under);
   });
 
-  const count = `${n} ${domain.officers ? (n === 1 ? 'Officer' : 'Officers') : n === 1 ? 'Director' : 'Directors'}`;
   return (
     <div ref={stage} className="hand-stage" style={{ '--tone': domain.tone, '--print-top': PRINT_BAND.top, '--print-h': PRINT_BAND.height } as CSSProperties}>
       <header ref={ident} className="hand-ident" style={{ opacity: 0 }}>
-        <p className="hand-index">{domainIndexLabel(index)}</p>
+        <p className="hand-index">{index + 1} of {DOMAIN_COUNT}</p>
         <h2 id="domain-detail-title" ref={heading} tabIndex={-1} className="hand-title">
-          {domain.name}
+          {domainTitle(domain.name)}
         </h2>
-        <p className="hand-count">{count}</p>
+        <p className="hand-count">{countOf(domain, n)}</p>
       </header>
       <ul className="hand" aria-labelledby="domain-detail-title">
         {people.map((person, i) => (
@@ -642,6 +669,7 @@ export function MemberHand({ domain, index, open }: { domain: TeamDomain; index:
               ref={(el) => void (buttons.current[i] = el)}
               type="button"
               className="hand-card"
+              data-heard=""
               disabled={!open}
               onPointerDown={() => void (pressed.current = i)}
               onClick={(e) => {

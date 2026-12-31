@@ -49,6 +49,10 @@
   opacity: var(--hub);
   visibility: hidden;
 }
+/* (Seen from half-way out of a room, its rooms can be chosen; what stands at its foot is for the whole of it.) */
+.evx-hub[data-whole='false'] :is(.evx-crew, .evx-focusbar) {
+  visibility: hidden !important;
+}
 .evx-bays {
   list-style: none;
   margin: 0;
@@ -143,7 +147,7 @@
   will-change: transform;
 }
 .evx-label[data-on='true'] {
-  opacity: 1;
+  opacity: var(--seen, 1);
 }
 .evx-label-text {
   display: block;
@@ -231,67 +235,32 @@
   gap: 8px;
   width: max-content;
   max-width: calc(100vw - 2 * var(--gutter));
-  padding-bottom: max(var(--gutter-y), env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--foot);
   will-change: transform;
 }
 .evx-crew-hint {
   margin: 0;
-  font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 12px;
-  letter-spacing: var(--t-ui);
-  text-transform: uppercase;
-  color: var(--bone-2);
+  font-family: var(--ui);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: var(--label-2);
   white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
-/* The way on: an invitation, set as a line of the page — not a button's box. A hairline under it draws
-   in from the left when it is pointed at, and the arrow leans on. */
+/* The way on. (Its look is the journey's controls': .hud-btn, journey.css.) */
 .evx-crew-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35em;
-  min-height: 44px;
-  padding: 10px 2px 8px;
-  font-family: var(--sans);
-  font-weight: var(--w-title);
-  font-size: 19px;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  color: var(--bone);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  gap: 11px;
 }
-.evx-crew-k {
-  color: var(--bone-dim);
+.evx-crew-btn kbd {
+  margin: 0;
 }
-.evx-crew-btn::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 4px;
-  height: 1px;
-  background: var(--bone);
-  opacity: 0.35;
-  transform-origin: left center;
-  transition:
-    opacity 0.3s var(--ease),
-    transform 0.45s var(--ease);
+.evx-crew-btn svg {
+  color: var(--label-2);
 }
 .evx-hub[data-live='true'] .evx-crew-btn {
   pointer-events: auto;
-}
-.evx-crew-btn:hover::after,
-.evx-crew-btn:focus-visible::after {
-  opacity: 0.9;
-}
-.evx-crew-btn:focus-visible {
-  outline: 1px solid rgba(239, 233, 223, 0.7);
-  outline-offset: 4px;
-}
-.evx-crew-btn:hover .evx-arrow,
-.evx-crew-btn:focus-visible .evx-arrow {
-  transform: translate3d(0, 3px, 0);
 }
 .evx[data-touch='true'] .evx-crew {
   /* Keep its layout measurable before it becomes interactive: no first-frame jump at the hub. */
@@ -441,8 +410,15 @@
   font-size: var(--ed-title);
   font-weight: var(--w-display);
   color: var(--ed-white);
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   text-wrap: balance;
+}
+/* (Its longest word is never broken: where the column is too narrow for it at that size, the name is as large as leaves it
+   whole, and a little room before the words beside it. --word: that word's own width, in ems, measured as the name is set —
+   EventsUI.) */
+@supports (width: 1cqi) {
+  .evx-name { container-type: inline-size; justify-items: stretch; }
+  .evx-title { font-size: min(var(--ed-title), calc(96cqi / var(--word, 4))); }
 }
 .evx-title:focus {
   outline: none;
@@ -796,107 +772,681 @@
 .evx-next:hover .evx-arrow {
   transform: translate3d(6px, 0, 0);
 }
-
-/* In the Events the site's chapter rail is a quiet index (it says where the journey is; it never moves
-   the scroll), and while a record is on the screen it steps back altogether: the event is the page. */
-html[data-evx-quiet='true'] .rail {
-  opacity: 0.8;
-  transition: opacity 0.3s var(--ease);
-}
-html[data-evx-quiet='true'] .rail:hover,
-html[data-evx-quiet='true'] .rail:focus-within {
-  opacity: 1;
-}
-html[data-evx-record='true'] .rail {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.3s var(--ease),
-    visibility 0s linear 0.3s;
+/* (A finger hovers over whatever it pressed last: there the arrows stay where they are.) */
+@media (hover: none) {
+  .evx-choice:hover .evx-arrow {
+    transform: none;
+  }
 }
 
-/* ── Smaller screens ─────────────────────────────────────────────────────── */
-
-/* Narrower: the index then the name across the top; the introduction and context side by side; the later
-   parts' labels over them. */
+/* ── A phone, either way up, and a tablet held upright ── */
 @media (max-width: 1000px) {
+  /* Over the picture: one thing at a time, on the floor under the matrix and never over a room (EventsUI stands it there). What
+     is said at the door; then, before the matrix, the way on; and in its place, for a room that has the keyboard, its way in.
+     (They are in the middle by their own place, not by being moved to it: their letters stay on whole dots of the screen.) */
+  .evx-crew,
+  .evx-focusbar,
+  .evx-room-hint p {
+    --across: 0px;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: auto;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--gutter));
+    margin: 0 auto;
+    will-change: transform;
+  }
+  /* (At the door the picture stays as light as it is: only the floor, where the words are, is darker.) */
+  .evx-room-hint::before {
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.42) 26%, rgba(0, 0, 0, 0) 48%);
+  }
+  .evx-room-hint p {
+    /* (Its foot: clear of the film's buttons.) */
+    padding: 4px 0 calc(var(--foot) + 64px);
+    font-family: var(--ui);
+    font-size: 22px;
+    letter-spacing: -0.018em;
+    color: var(--label);
+  }
+  .evx-crew {
+    transition: opacity 0.35s var(--ease), visibility 0.35s;
+  }
+  /* (A room chosen, it goes with the matrix: not its words first, and its button after.) */
+  .evx-crew-btn {
+    transition-property: background-color, color, scale;
+  }
+  .evx[data-touch='true'] .evx-crew:not([data-away='true']) {
+    visibility: inherit;
+  }
+  .evx[data-touch] .evx-hub[data-live] .evx-crew:not([data-near='true']) {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .evx-crew-hint {
+    font-size: 15px;
+  }
+  .evx-focusbar {
+    justify-items: center;
+    gap: 8px;
+    padding: 0 0 var(--foot);
+    background: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.35s var(--ease), visibility 0.35s;
+  }
+  .evx-focusbar[data-on='true'] {
+    opacity: 1;
+    visibility: inherit;
+  }
+  .evx-focusbar-name,
+  .evx-focusbar-kind {
+    display: block;
+    font-family: var(--ui);
+    font-weight: 500;
+    font-size: 15px;
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+    text-transform: none;
+    color: var(--label-2);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  }
+  .evx-focusbar-name > :not(.evx-focusbar-kind),
+  .evx-focusbar-visit .evx-br {
+    display: none;
+  }
+  .evx-focusbar-visit {
+    min-height: 48px;
+    padding: 10px 20px;
+    border: 0;
+    border-radius: 24px;
+    font-family: var(--ui);
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    text-wrap: balance;
+    background: rgba(255, 255, 255, 0.92);
+    color: #111113;
+  }
+
+  /* The record is the twin of the event's own page (components/page/page.css, components/editorial/editorial.css), and is laid
+     out as that is: not the wide sheet made narrow, but one column with room about it, words at the size they are read at in
+     the device's own type, and what belongs together gathered in a panel. The big number, the ruled lines, and a part only to
+     say what kind it is, are the wide sheet's. */
   .evx {
-    --ed-title: clamp(52px, 9vw, 96px);
-    --ed-copy: clamp(24px, 3.8vw, 36px);
+    --ed-black: #080808;
+    --ed-white: #f1f0eb;
+    --ed-soft: #c3c1ba;
+    --ed-label: #98978f;
+    --ed-rule: rgba(255, 255, 255, 0.1);
+    --ed-panel: #161618;
+    --ed-round: 22px;
+    --ed-bar: calc(env(safe-area-inset-top, 0px) + 80px);
   }
+  .evx-sheet {
+    --ed-font: var(--ui);
+    --sans: var(--ui);
+    --ed-gutter: max(20px, var(--gutter));
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--ed-round) var(--ed-round) 0 0;
+    font-weight: 400;
+  }
+  /* (Behind the sheet's round corners as well, once it is up.) */
+  .evx-record::after {
+    z-index: -1;
+    height: calc(var(--ed-bar) + var(--ed-round));
+  }
+  /* (An iPhone's own type has no such arrow, and borrows a very small one.) */
+  .evx-sheet .out-arrow {
+    font-family: var(--font-family);
+  }
+  /* (Read out, not shown: what the look of a thing says already.) */
+  .evx-meta-at,
+  .evx-kind > .evx-side,
+  .evx-details-part > .evx-side,
+  .evx-aside {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* In the order of the event's own page: the way back, its name and, quietly, its kind; what it is; what can be done about it,
+     and its facts; then the rest. */
   .evx-intro {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--ed-step);
+    display: contents;
   }
+  .evx-meta { order: -4; }
+  .evx-name { order: -3; }
+  .evx-kind { order: -2; }
+  .evx-opening,
+  .evx-details-part { order: -1; }
+
+  /* The way back stays: EventsUI holds it at the top, and what is read goes under it. */
+  .evx-meta {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 -2px;
+    padding: 0 2px;
+    background: var(--ed-black);
+    will-change: transform;
+  }
+  .evx-meta::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 12px;
+    background: linear-gradient(var(--ed-black), rgba(8, 8, 8, 0));
+    pointer-events: none;
+  }
+  .evx-toplink {
+    gap: 5px;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ed-soft);
+  }
+
   .evx-name {
-    grid-column: 1 / -1;
+    display: block;
+    padding-top: 10px;
+  }
+  .evx-number {
+    display: none;
+  }
+  .evx-title {
+    font-size: clamp(31px, 9vw, 46px);
+    font-weight: 700;
+    line-height: 1.07;
+    letter-spacing: -0.028em;
   }
   .evx-opening {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--ed-col-gap);
-    align-items: start;
+    display: block;
+    margin-top: 20px;
+  }
+  .evx-lede,
+  .evx-lede-2 {
+    max-width: none;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+    color: var(--ed-soft);
   }
   .evx-lede-2 {
-    margin: 0;
+    margin-top: 12px;
+    color: var(--ed-label);
   }
-  .evx-split,
-  .evx-decide {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 12px;
+
+  /* A part: what it is, and itself under that. */
+  .evx-split {
+    display: block;
+    margin-top: 44px;
+    padding-top: 0;
+    border-top: 0;
   }
-  .evx-split > *,
   .evx-split > .evx-side,
-  .evx-decide > *,
   .evx-decide-note {
-    grid-column: 1 / -1;
+    max-width: none;
+    margin-bottom: 14px;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--ed-white);
+  }
+  .evx-cap-note {
+    margin-top: 3px;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ed-label);
+  }
+  /* (Its kind belongs to its name, and is there with it.) */
+  .evx-sheet .evx-kind {
+    margin-top: 8px;
+    opacity: 1;
+    transform: none;
+  }
+  .evx-kindlist {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0;
+    color: var(--ed-label);
+  }
+
+  /* The panels, and their rows: what each is, and under it what is said of it. */
+  .evx-facts,
+  .evx-steps,
+  .evx-prog,
+  .evx-related,
+  .evx-path {
+    padding: 4px 20px;
+    border-radius: var(--ed-round);
+    background: var(--ed-panel);
+  }
+  .evx-rows > * {
+    padding: 15px 0;
+  }
+  .evx-steps > li,
+  .evx-prog > li,
+  .evx-related > li {
+    display: block;
+  }
+  .evx-step-title {
+    display: block;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.32;
+    letter-spacing: -0.01em;
+  }
+  .evx-step-note,
+  .evx-related-note {
+    display: block;
+    margin-top: 3px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .evx-steps-sequence > li {
+    padding-left: 40px;
+  }
+  .evx-steps-sequence > li::after {
+    position: absolute;
+    left: 0;
+    top: 14px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--ed-white);
+    line-height: 26px;
+    text-align: center;
+  }
+  /* (A line of them: it may end with an arrow, never begin with one.) */
+  .evx-path {
+    display: block;
+    padding-block: 16px;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.6;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .evx-path li {
+    display: inline;
+  }
+  .evx-path-to {
+    margin-left: 0.35em;
+  }
+
+  /* What can be done about it, the first thing the one that stands out; and its facts. */
+  .evx-details-part {
+    margin-top: 22px;
+  }
+  .evx-details,
+  .evx-details > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .evx-details > ul,
+  .evx-details > ul > li {
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 0;
+  }
+  .evx-details > ul > li::before {
+    display: none;
+  }
+  .evx-rowlink {
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    min-height: 50px;
+    padding: 0 20px;
+    border-radius: 25px;
+    background: rgba(255, 255, 255, 0.11);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.005em;
+  }
+  .evx-facts + ul > li:first-child .evx-rowlink {
+    background: var(--ed-white);
+    color: #0b0b0c;
+  }
+  .evx-rowlink .evx-rowlink-go {
+    font-size: inherit;
+    color: inherit;
+    transform: none;
+  }
+  .evx-facts {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .evx-facts:not(:only-child) {
+    margin-top: 12px;
+  }
+  /* (Its kind and cadence: said already, under its name.) */
+  .evx-facts > .evx-fact-kind,
+  .evx-fact-kind + :not(.evx-fact-kind)::before {
+    display: none;
+  }
+  .evx-facts > div {
+    grid-template-columns: 78px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .evx-facts dt {
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  .evx-facts dd {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+  }
+
+  /* About it: its photograph, then the record's own words. */
+  .evx-about {
+    display: flex;
+    flex-direction: column;
+  }
+  .evx-split.evx-media-row {
+    margin-top: 14px;
+  }
+  .evx-media-row > .evx-photograph {
+    order: -1;
+    margin-bottom: 44px;
+  }
+  .evx-photograph img {
+    aspect-ratio: 3 / 2;
+    border-radius: var(--ed-round);
+    background-color: var(--ed-panel);
+  }
+  .evx-photograph figcaption {
+    padding: 0 4px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .evx-text {
+    columns: auto;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.58;
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+
+  /* Where next: two things to press, the way on the one that stands out. (At the foot of the screen, however short the record.) */
+  .evx-decide {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: auto;
+    padding: 52px 0 calc(28px + env(safe-area-inset-bottom, 0px));
+    border-top: 0;
+  }
+  .evx-decide-note {
+    margin-bottom: 6px;
+  }
+  .evx-choice::after {
+    display: none;
+  }
+  .evx-back {
+    order: 1;
+    align-content: center;
+    justify-items: center;
+    min-height: 50px;
+    padding: 0 20px;
+    border-radius: 25px;
+    background: rgba(255, 255, 255, 0.11);
+  }
+  .evx-choice-t {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+  }
+  .evx-next {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 2px 16px;
+    padding: 16px 20px 19px;
+    border-radius: var(--ed-round);
+    background: var(--ed-white);
+  }
+  .evx-next > * {
+    color: #0b0b0c;
+  }
+  .evx-next > .evx-choice-k {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #5d5c56;
+  }
+  .evx-choice-big {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .evx-next > .evx-choice-go {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+    font-size: 24px;
+    line-height: 1;
+  }
+
+  /* Pressed, a button gives a little, as the journey's other controls do. */
+  .evx-toplink,
+  .evx-rowlink,
+  .evx-choice,
+  .evx-focusbar-visit {
+    transition: scale 0.2s var(--ease), opacity 0.2s var(--ease);
+  }
+  :is(.evx-toplink, .evx-rowlink, .evx-choice, .evx-focusbar-visit):active {
+    scale: 0.97;
+    opacity: 0.85;
+  }
+}
+/* (Where the site's bar is lower: components/experience/journey.css.) */
+@media (max-width: 760px) {
+  .evx {
+    --ed-bar: calc(env(safe-area-inset-top, 0px) + 72px);
+  }
+}
+/* With room across: buttons as wide as what they say, a photograph no larger than can be seen whole, and the two ways on side
+   by side. */
+@media (min-width: 600px) and (max-width: 1000px), (max-width: 1000px) and (orientation: landscape) and (max-height: 520px) {
+  .evx-details > ul,
+  .evx-details > ul > li {
+    flex: none;
+  }
+  .evx-media-row > .evx-photograph {
+    width: min(66%, 150vh - 130px);
   }
   .evx-decide {
-    row-gap: 24px;
+    flex-flow: row wrap;
   }
-  .evx-media-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
-  .evx-media-row > .evx-side { grid-column: 1; grid-row: 1; }
-  .evx-media-row > .evx-photograph { grid-column: 2; grid-row: 1; }
-  .evx-media-row > .evx-said { grid-column: 2; }
+  .evx-decide-note {
+    flex: 1 0 100%;
+  }
+  .evx-choice {
+    flex: 1 1 0;
+    order: 0;
+    border-radius: var(--ed-round);
+  }
 }
-/* One column: the index and the way back over the name, then the introduction, context, and the
-   rest in the same order. */
-@media (max-width: 640px) {
+/* A phone on its side has no height to spare: the way back is in the line of the site's bar, between the mark and Explore; and
+   what is said at the door, in the line of the buttons at the foot. */
+@media (max-width: 1000px) and (orientation: landscape) and (max-height: 520px) {
   .evx {
-    --ed-title: clamp(44px, 14vw, 72px);
-    --ed-copy: clamp(24px, 6.4vw, 32px);
+    --ed-bar: 0px;
   }
-  .evx-intro {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .evx-intro > * {
-    grid-column: 1;
-  }
-  .evx-opening {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--ed-tight);
+  .evx-meta {
+    justify-content: center;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 218px 4px 112px;
   }
   .evx-toplink {
     min-height: 44px;
   }
-  .evx-said {
-    column-count: 1;
+  .evx-room-hint p {
+    padding-bottom: calc(var(--foot) + 12px);
+    font-size: 18px;
+    line-height: 24px;
+    letter-spacing: -0.012em;
   }
-  .evx-media-row { grid-template-columns: minmax(0, 1fr); }
-  .evx-media-row > .evx-side, .evx-media-row > .evx-photograph, .evx-media-row > .evx-said { grid-column: 1; grid-row: auto; }
-  .evx-photograph img { aspect-ratio: 4 / 3; }
-  .evx-facts > div,
-  .evx-steps > li,
-  .evx-prog > li,
-  .evx-related > li {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  .evx-focusbar {
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: clamp(12px, 2vw, 24px);
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
-  .evx-steps-sequence > li {
-    grid-template-columns: 2.2em minmax(0, 1fr);
+  .evx-focusbar-visit {
+    min-height: 44px;
   }
-  .evx-steps-sequence > li > .evx-step-note {
-    grid-column: 2;
+}
+
+/* ── Under a finger ──────────────────────────────────────────────────────
+   The record lies in the page itself, a screen below the room it is of (systems/scroll/ScrollTimeline: layInPage), and the
+   browser scrolls it over the room as it scrolls any page: nothing here is moved from the frame. So what the frame does for the
+   wide one is the stylesheet's to do: under the site's bar what goes up passes behind a band of the sheet's own black, which
+   sticks there once the sheet has come that far; and its parts are simply there. */
+.evx-own {
+  --cap: 0px;
+  position: absolute;
+  inset: 0 0 auto;
+}
+.evx-own .evx-record {
+  position: relative;
+  inset: auto;
+  top: auto;
+  padding-top: var(--cap);
+  overflow: visible;
+}
+.evx-own .evx-record::after {
+  display: none;
+}
+.evx-own .evx-sheet {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100lvh;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: clip;
+  will-change: auto;
+}
+/* (As high as the bar, and just above the sheet's own top: cut off there with everything else, until it sticks.) */
+@supports (overflow: clip) {
+  .evx-own .evx-sheet::before {
+    content: '';
+    order: -9;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: block;
+    flex: none;
+    height: var(--ed-bar);
+    margin: calc(-1 * var(--ed-bar)) calc(-1 * max(var(--ed-gutter), env(safe-area-inset-right, 0px))) 0 calc(-1 * max(var(--ed-gutter), env(safe-area-inset-left, 0px)));
+    background: var(--ed-black);
+    pointer-events: none;
+  }
+}
+.evx-own .evx-sheet [data-reveal] {
+  --in: 1;
+  transform: none;
+}
+/* (The band's place over the sheet is the sheet's own business: it is not to pull the sheet up with it.) */
+@media (min-width: 1000.02px) {
+  .evx-own .evx-sheet {
+    display: flow-root;
+  }
+}
+@media (max-width: 1000px) {
+  .evx-own {
+    --cap: var(--ed-round);
+  }
+  /* Its round top edge, with something to take hold of. */
+  .evx-own .evx-record::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: calc(var(--cap) + 1px);
+    border-radius: var(--ed-round) var(--ed-round) 0 0;
+    background: var(--ed-black);
+  }
+  .evx-own .evx-record::after {
+    display: block;
+    position: absolute;
+    left: calc(50% - 19px);
+    right: auto;
+    top: 9px;
+    z-index: auto;
+    width: 38px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.28);
+    opacity: 1;
+  }
+  .evx-own .evx-meta {
+    top: var(--ed-bar);
+    will-change: auto;
+  }
+}
+
+/* In a room, at the foot of the screen: there is more to read, and how to come to it. It does it itself, too. */
+.evx-cue {
+  position: absolute;
+  left: 50%;
+  bottom: var(--foot);
+  max-width: calc(100vw - 2 * var(--gutter));
+  opacity: 0;
+  visibility: hidden;
+  translate: -50% 10px;
+  transition:
+    opacity 0.35s var(--ease),
+    translate 0.5s var(--ease),
+    scale 0.2s var(--ease),
+    visibility 0.35s;
+}
+.evx-cue[data-on='true'] {
+  opacity: 1;
+  visibility: visible;
+  translate: -50% 0;
+  pointer-events: auto;
+}
+.evx-cue[data-on='true'] svg {
+  animation: evx-down 1.8s var(--ease) infinite;
+}
+@keyframes evx-down {
+  0%, 100% { transform: translateY(-2px); }
+  45% { transform: translateY(3px); }
+}
+/* (A phone on its side has the room down to the foot of the screen: there it is in the line of the site's bar, where the way back
+   comes to be, and in fewer words.) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .evx-cue {
+    bottom: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 14px);
+    min-height: 44px;
+    border-radius: 22px;
   }
 }
 
@@ -910,6 +1460,9 @@ html[data-evx-record='true'] .rail {
 }
 .evx[data-reduced='true'] [data-reveal] {
   transform: none;
+}
+.evx[data-reduced='true'] .evx-cue svg {
+  animation: none;
 }
 .evx[data-reduced='true'] .evx-label *,
 .evx[data-reduced='true'] .evx-focusbar {

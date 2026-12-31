@@ -85,15 +85,31 @@ try {
       assert.ok(first.p<await page.evaluate(()=>window.__acm.events.track.arrival.start),'Hint starts inside doorway, before hall-to-wall travel');
     }
     await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.evx-room-hint p')).opacity)>.98);
+    // Up to 1000 px wide the words stand on the floor under the wall, by themselves, and the wall is left as light as it is.
+    const small=w<=1000;
     const style=await page.$eval('.evx-room-hint',e=>{
-      const p=e.querySelector('p'),s=getComputedStyle(p),veil=getComputedStyle(e,'::before'),r=p.getBoundingClientRect();
+      const p=e.querySelector('p'),s=getComputedStyle(p),veil=getComputedStyle(e,'::before'),range=document.createRange();
+      range.selectNodeContents(p);
+      const r=range.getBoundingClientRect();
+      const shown=e=>{ let o=1; for(let n=e;n;n=n.parentElement) o*=+getComputedStyle(n).opacity; return o>.05&&getComputedStyle(e).visibility==='visible'&&e.getBoundingClientRect().width>0; };
       return {text:p.textContent,font:s.fontFamily,siteFont:getComputedStyle(document.body).fontFamily,
-        weight:s.fontWeight,size:parseFloat(s.fontSize),tint:veil.backgroundColor,pointer:getComputedStyle(e).pointerEvents,
-        overflow:p.scrollWidth>p.clientWidth+1,bounds:[r.left,r.top,r.right,r.bottom],duration:veil.animationDuration,motion:veil.animationTimingFunction};
+        weight:s.fontWeight,size:parseFloat(s.fontSize),tint:veil.backgroundColor,shade:veil.backgroundImage,pointer:getComputedStyle(e).pointerEvents,
+        overflow:p.scrollWidth>p.clientWidth+1,bounds:[r.left,r.top,r.right,r.bottom],duration:veil.animationDuration,motion:veil.animationTimingFunction,
+        over:[...document.querySelectorAll('.evx-bay,.evx-crew-hint,.evx-crew-btn,.intro-skip,.travel-cue,.topbar .bar')].filter(shown).filter(e=>{
+          const b=e.getBoundingClientRect(); return r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top;
+        }).map(e=>e.className),
+        also:[...document.querySelectorAll('.evx-crew-hint,.evx-crew-btn')].filter(shown).map(e=>e.className)};
     });
     assert.equal(style.text,touch?'Tap a room to explore more':'Hover over the rooms to explore more');
-    assert.equal(style.font,style.siteFont); assert.equal(style.weight,'600'); assert.ok(style.size>=22&&style.size<=40);
-    assert.equal(style.tint,'rgba(0, 0, 0, 0.48)'); assert.equal(style.pointer,'none'); assert.equal(style.overflow,false);
+    assert.equal(style.weight,'600');
+    if(small) {
+      assert.match(style.font,/^-apple-system/,'The type of the journey\'s other words over the picture'); assert.ok(style.size>=18&&style.size<=24);
+      assert.deepEqual(style.over,[],'The words are over no room and no button'); assert.deepEqual(style.also,[],'One thing is said at a time');
+      assert.equal(style.tint,'rgba(0, 0, 0, 0)'); assert.match(style.shade,/^linear-gradient\(0deg, .*rgba\(0, 0, 0, 0\) 48%\)$/,'Only the floor is darker, not the wall');
+    } else {
+      assert.equal(style.font,style.siteFont); assert.ok(style.size>=22&&style.size<=40); assert.equal(style.tint,'rgba(0, 0, 0, 0.48)');
+    }
+    assert.equal(style.pointer,'none'); assert.equal(style.overflow,false);
     assert.ok(style.bounds[0]>=0&&style.bounds[1]>=0&&style.bounds[2]<=w+1&&style.bounds[3]<=h+1);
     assert.equal(style.duration,reduced?'2s':'3s'); if(reduced) assert.equal(style.motion,'steps(1)');
     assert.equal((await bay(page,4)).hit,true,'The active veil passes input through to the actual room aperture');
@@ -118,6 +134,8 @@ try {
       assert.equal(await count(page),1,'Threshold oscillation is not a new entrance');
     }
     await jump(page,'hub',.3); await quietAtWall(page,1);
+    if(small) await page.waitForFunction(()=>['.evx-crew-hint','.evx-crew-btn'].every(s=>getComputedStyle(document.querySelector(s)).visibility==='visible')
+      &&getComputedStyle(document.querySelector('.evx-crew')).opacity==='1',{timeout:3000}); // Before the wall, the way on.
     const hit=await bay(page,4); assert.equal(hit.hit,true,'Non-blocking veil preserves real aperture hit testing');
     if(touch) await page.touchscreen.tap(hit.x,hit.y);
     else { await page.mouse.move(hit.x,hit.y); await page.waitForFunction(()=>window.__acm.events.snapshot().hover===4); await page.evaluate(()=>document.querySelectorAll('.evx-bay')[4].focus({preventScroll:true})); await page.keyboard.press('Enter'); }

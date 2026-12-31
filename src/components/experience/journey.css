@@ -1,9 +1,8 @@
-/* The journey's interface: the stage and what lies over it, the bar, the rail, the controls, the loader, Explore, a dossier,
+/* The journey's interface: the stage and what lies over it, the bar, the controls, the loader, Explore, a dossier,
    the text version. (Every page's own basis is app/globals.css.) */
 
-/* On a touch screen the page's ends don't pull to refresh or bounce: the journey comes round inside
-   its own mist (JourneyLoop), and where it can't (reduced motion) a swipe past the start mustn't
-   reload the page. (Sideways, the browser's own back gesture is left alone.) */
+/* On a touch screen the page's ends don't pull to refresh or bounce: a swipe back past the start of the
+   journey mustn't reload it. (Sideways, the browser's own back gesture is left alone.) */
 @media (hover: none) and (pointer: coarse) {
   html,
   body {
@@ -114,16 +113,26 @@
   /* Touch scrolls the journey; in the workspace, touch drags look around. */
   touch-action: pan-y !important;
 }
-html.scroll-locked .experience-canvas {
+html:is(.scroll-locked, [data-still]) .experience-canvas {
   touch-action: none !important;
+}
+/* On its way over into the chapter's pages, and back, the page is held (ScrollTimeline: holdStill). As wide as with its scrollbar, as the next one is:
+   what stands in the middle of the one is in the middle of the other. */
+html:is([data-still], [data-home]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 .experience-canvas canvas {
   display: block;
-  will-change: filter;
 }
 /* The track is measured in the large viewport's heights (ScrollTimeline sets --track): its length
    never changes as a phone's bars come and go — the scroll trigger isn't re-measured for them, and
    the two must agree for progress to mean one place. (Elsewhere the large viewport is the viewport.) */
+.scroll-room {
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
 .scroll-track {
   position: relative;
   width: 1px;
@@ -131,51 +140,16 @@ html.scroll-locked .experience-canvas {
   height: calc(var(--track) * 1lvh);
   pointer-events: none;
 }
-/* The opening's mist over the world (ScreenFx, fx.mist): its tones are the opening's first frame's —
-   the mist above, the darker road below — so the loop's two ends meet in the same air. Under the
-   vignette and the grain; never over the interface. */
-.fx-mist {
-  position: fixed;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  overflow: hidden;
-  visibility: hidden;
-}
-.fx-mist-base {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  background: linear-gradient(180deg, #444850 0%, #484b50 45%, #3a3c40 70%, #303134 100%);
-}
-.fx-mist-cloud {
-  position: absolute;
-  inset: -20% -100% -20% -100%;
-  opacity: 0;
-  background-repeat: repeat;
-  background-size: 64vmax 64vmax;
-  /* The mist's own lighter wisps over its body, never bright: the opening is before dawn. */
-  filter: blur(6px) brightness(0.36);
-  will-change: transform, opacity;
-}
-.fx-mist-cloud-b {
-  background-size: 110vmax 110vmax;
-  filter: blur(14px) brightness(0.3);
-}
-/* Deep in the mist the interface recedes with the world (it comes back as the mist thins): where
-   the journey comes round, one chrome gives way to the other unseen. */
-.rail,
+/* As the picture lets go, at the end, the interface goes before it (JourneyEnds); and comes back with it. */
 .topbar,
 .teams-hud,
 .intro-layer {
   transition: opacity 0.6s var(--ease);
 }
-html[data-mist='deep'] .rail,
-html[data-mist='deep'] .topbar,
-html[data-mist='deep'] .teams-hud,
-html[data-mist='deep'] .intro-layer {
+html[data-going] :is(.topbar, .teams-hud, .travel-cue, .journey-line) {
   opacity: 0 !important;
   pointer-events: none;
+  transition: opacity 0.24s var(--ease);
 }
 .fx-vignette {
   position: fixed;
@@ -204,6 +178,13 @@ html[data-mist='deep'] .intro-layer {
 .fx-grain[data-still] {
   animation-play-state: paused;
 }
+/* (Not on a phone: at three pixels to one it is a haze and no grain, and to blend it over the whole screen costs more than
+   anything else the page draws there.) */
+@media (hover: none) and (pointer: coarse) {
+  .fx-grain {
+    display: none;
+  }
+}
 @keyframes grain {
   0% { transform: translate(0, 0); }
   20% { transform: translate(-4.8%, 3.2%); }
@@ -211,6 +192,26 @@ html[data-mist='deep'] .intro-layer {
   60% { transform: translate(-3.2%, -1.6%); }
   80% { transform: translate(4.8%, 4.8%); }
   100% { transform: translate(0, 0); }
+}
+/* Behind a phone's clock (ClockStrip): the picture comes out of the colour the browser's strip has there; and the bar an
+   iPhone takes that colour from, over everything along the very edge. */
+.clock-sky,
+.clock-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  pointer-events: none;
+}
+.clock-sky {
+  z-index: 7;
+  height: 84px;
+  -webkit-mask: linear-gradient(#000 6px, rgba(0, 0, 0, 0.62) 34%, rgba(0, 0, 0, 0.2) 70%, transparent);
+  mask: linear-gradient(#000 6px, rgba(0, 0, 0, 0.62) 34%, rgba(0, 0, 0, 0.2) 70%, transparent);
+}
+.clock-bar {
+  z-index: 160;
+  height: 6px;
 }
 .fx-fade {
   position: fixed;
@@ -233,7 +234,132 @@ html[data-mist='deep'] .intro-layer {
     display: none;
   }
 }
-/* ── Top bar & rail ────────────────────────────────────────────────────── */
+/* The dark between the journey and the chapter's pages (passage): the pages' own (editorial.css), over everything, so that
+   the one gives way to the other with nothing to see. */
+.fx-dusk {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: #080808;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.fx-late {
+  position: fixed;
+  z-index: 152;
+  left: 0;
+  right: 0;
+  bottom: max(7%, 26px);
+  margin: 0;
+  text-align: center;
+  font: var(--w-sub) 14px/1.4 var(--sans);
+  color: #a5a49f;
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-gone] .fx-late {
+  opacity: 1;
+  transition: opacity 0.8s ease 2.6s;
+}
+/* From the journey's end a quiet curtain covers both documents (components/mosaic). */
+.fx-mosaic {
+  position: fixed;
+  inset: 0;
+  z-index: 151;
+  pointer-events: none;
+}
+/* The journey opened at its end, from the page: the curtain is there from the first frame.
+   If the world takes time to build, its existing loader shows a restrained, centred progress meter. */
+html[data-home] .fx-dusk {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html[data-home] .loader {
+  z-index: 152;
+  display: block;
+  padding: 0;
+  background: none;
+}
+html[data-home] :is(.threshold-mark, .loader-enter, .threshold-credit) {
+  display: none !important;
+}
+html[data-home] .threshold-center {
+  position: absolute;
+  inset: 0;
+  animation: home-meter 0.6s ease 1.4s backwards;
+}
+html[data-home] .threshold-meter {
+  margin: 0;
+}
+html[data-home] .threshold-count {
+  margin: 0;
+  font-size: 14px;
+  color: #f2f2f0;
+}
+@keyframes home-meter {
+  from {
+    opacity: 0;
+  }
+}
+/* (Longer than anybody should have to wait: the way back to the page.) */
+html[data-home] .threshold-foot {
+  animation: home-meter 0.8s ease 7s backwards;
+}
+html[data-home] .threshold-page {
+  animation: home-press 7s step-end;
+}
+@keyframes home-press {
+  from {
+    visibility: hidden;
+  }
+}
+@media (max-height: 520px) {
+  html[data-home] .threshold-foot {
+    justify-content: flex-end;
+  }
+}
+/* ── Glass ─────────────────────────────────────────────────────────────────
+   What the journey's controls are made of: a clear dark glass with a lit rim, round at its ends, that takes its colour from
+   the picture behind it. Where there is a mouse there is also the graphics card to blur what is behind; on a touch screen it
+   is a little denser instead, and costs nothing. Its type is the device's own (SF on an iPhone or a Mac), else the site's. */
+:root {
+  --ui: -apple-system, BlinkMacSystemFont, var(--font-family);
+  --glass: rgba(38, 38, 43, 0.78);
+  --glass-rim: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --label: #fff;
+  --label-2: rgba(255, 255, 255, 0.68);
+  --label-3: rgba(255, 255, 255, 0.56);
+  /* How a sheet comes: quick off the mark, a long settle. */
+  --sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* How far from the foot of the screen what stands there is. */
+  --foot: calc(clamp(16px, 2.2vw, 28px) + env(safe-area-inset-bottom, 0px));
+}
+.glass {
+  background: var(--glass);
+  box-shadow: var(--glass-rim), 0 4px 22px rgba(0, 0, 0, 0.2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .glass {
+    --glass: rgba(34, 34, 39, 0.56);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+  }
+}
+/* (A computer that can't keep up with the picture does without the blur: Experience, data-plain.) */
+html[data-plain] .glass {
+  --glass: rgba(38, 38, 43, 0.82);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    --glass: #2b2b30;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* ── The bar ───────────────────────────────────────────────────────────── */
 .topbar {
   position: fixed;
   top: 0;
@@ -241,137 +367,118 @@ html[data-mist='deep'] .intro-layer {
   right: 0;
   z-index: 40;
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 28px;
-  padding: calc(22px + env(safe-area-inset-top)) var(--gutter) 18px;
-  background: linear-gradient(to bottom, rgba(11, 11, 12, 0.8), transparent);
+  gap: 16px;
+  padding: calc(18px + env(safe-area-inset-top)) var(--gutter) 0;
+  font-family: var(--ui);
   pointer-events: none;
 }
-/* Over the film nothing is dimmed for it: what it has stands on plates of its own. */
-.topbar[data-film='true'] {
-  background: none;
-}
-.topbar > * {
+.bar {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  border-radius: 28px;
   pointer-events: auto;
 }
 .wordmark {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: var(--w-meta);
-  letter-spacing: var(--t-mark);
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0 15px 0 22px;
+  border-radius: inherit;
 }
 .wordmark-logo {
   display: block;
-  width: 99px;
+  width: 88px;
   height: auto;
 }
-.wordmark {
-  flex-shrink: 0;
-  /* (On its plate, which begins at the margin as every other does.) */
-  margin: -7px -8px -7px 0;
-  padding: 7px 14px;
-  transition: background-color 0.5s var(--ease);
-}
-.topbar[data-film='true'] .wordmark {
-  background: rgba(9, 9, 11, 0.5);
-}
-@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
-  .wordmark-logo { width: 76px; }
-  .wordmark { margin: -6px -6px -6px 0; padding: 6px 10px; }
-}
-.chapter-indicator {
-  margin: 0;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 13px;
-  letter-spacing: var(--t-ui);
-  text-transform: uppercase;
+/* Where the journey is: the chapter's name, and a part for each chapter. */
+.way {
   display: flex;
-  gap: 10px;
-}
-.chapter-indicator .num {
-  color: var(--bone);
-}
-.chapter-indicator .label {
-  color: var(--bone-2);
-}
-.topbar[data-film='true'] .chapter-indicator {
-  margin-left: -8px;
-  padding: 9px 12px;
-  background: rgba(9, 9, 11, 0.5);
-}
-/* (The film has the rail to say how it moves; the switch for it waits for a quieter place, and is always in Explore.) */
-.topbar[data-film='true'] .ctl-motion {
-  display: none;
-}
-.controls {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
   align-items: center;
+  height: 100%;
+  padding-right: 14px;
 }
-.ctl-motion {
-  margin-right: 12px;
+.way::before {
+  content: '';
+  width: 1px;
+  height: 20px;
+  margin-right: 16px;
+  background: rgba(255, 255, 255, 0.2);
 }
-.ctl {
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 11px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone-2);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-.ctl:hover {
-  color: var(--bone);
-}
-.ctl .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  border: 1px solid var(--bone-dim);
-}
-.ctl.on .dot {
-  background: var(--warm);
-  border-color: var(--warm);
-}
-.index-symbol { font-size: 22px; font-weight: 400; line-height: 1; }
-.chapter-indicator,
-.ctl {
+.way-name {
+  min-width: 4.85em;
+  margin: 0 12px 0 0;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: -0.01em;
   white-space: nowrap;
+  color: var(--label);
 }
-/* Tablets: keep the bar on one line (how it moves, and the pages, are in the index too). */
-@media (max-width: 1080px) {
-  .topbar {
-    gap: 18px;
-  }
-  .ctl-motion {
-    display: none;
-  }
+.way-name[data-over='true'] {
+  color: var(--label-2);
 }
-@media (max-width: 820px) {
-  .topbar .ctl-page {
-    display: none;
-  }
+.way ol {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.journey-line {
-  /* How far along: a line along the top of every screen, in as many parts as there are chapters. */
-  position: fixed;
-  z-index: 46;
-  top: calc(5px + env(safe-area-inset-top, 0px));
-  left: var(--gutter);
-  right: var(--gutter);
+.way li {
+  width: 23px;
+  transition: width 0.5s var(--sheet);
+}
+.way li.active {
+  width: 42px;
+}
+.way button {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 2.5px;
+}
+.way-part {
+  position: relative;
   height: 5px;
   border-radius: 3px;
   overflow: hidden;
-  background: rgba(239, 233, 223, 0.34);
-  box-shadow: 0 0 0 1px rgba(6, 6, 8, 0.5), 0 1px 8px rgba(0, 0, 0, 0.55);
+  background: rgba(255, 255, 255, 0.3);
+  transition: transform 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+.way-part span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--warm);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.way button:focus-visible .way-part {
+  background: rgba(255, 255, 255, 0.55);
+  transform: scaleY(1.8);
+}
+.way button:focus-visible {
+  outline: none;
+}
+/* The line along the top, where the bar has no room for the parts. (Where it has, this is only read out.) */
+.journey-line {
+  position: fixed;
+  z-index: 46;
+  top: calc(6px + env(safe-area-inset-top, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.34);
+  /* (The parts: a gap at each chapter's end.) */
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--parts) - 4px), transparent calc(100% / var(--parts) - 4px) calc(100% / var(--parts)));
+  mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--parts) - 4px), transparent calc(100% / var(--parts) - 4px) calc(100% / var(--parts)));
+  overflow: hidden;
   pointer-events: none;
 }
 .journey-line span {
@@ -381,184 +488,44 @@ html[data-mist='deep'] .intro-layer {
   transform-origin: left center;
   transform: scaleX(0);
 }
-/* (The parts: a gap at each chapter's end.) */
-.journey-line::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--parts) - 3px), rgba(6, 6, 8, 0.92) calc(100% / var(--parts) - 3px) calc(100% / var(--parts)));
-}
-.rail {
-  /* One column: label (on hover) · number · tick — the track runs through the ticks, and on to the percentage. */
-  --rail-row: 40px;
-  --rail-tick: 20px;
-  position: fixed;
-  right: var(--gutter);
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 30;
-}
-/* A plate under the figures and the track, as under the other controls, so they hold over the brightest frames (the cloud,
-   the aerial campus) as over the dark ones. (The active chapter's name, beside it, has its own.) */
-.rail::before {
-  content: '';
-  position: absolute;
-  inset: -14px -12px -16px auto;
-  width: 80px;
-  background: rgba(9, 9, 11, 0.5);
-  pointer-events: none;
-  z-index: -1;
-}
-.rail ol {
-  position: relative;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-auto-rows: var(--rail-row);
-}
-.rail li {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-}
-/* The track: from the first tick's centre, through the others, to one row past the last: the whole of the last chapter. */
-.rail-track {
-  position: absolute;
-  right: calc(var(--rail-tick) / 2 - 1.5px);
-  top: calc(var(--rail-row) / 2);
-  bottom: calc(var(--rail-row) / -2);
-  width: 3px;
-  background: rgba(239, 233, 223, 0.36);
-  /* (A breath of shade so the track still reads over bright scenes — the aerial campus, the cloud.) */
-  box-shadow: 0 0 5px rgba(0, 0, 0, 0.65);
-  pointer-events: none;
-}
-.rail-fill {
-  position: absolute;
-  inset: 0;
-  background: var(--warm);
-  transform-origin: top;
-  transform: scaleY(0);
-}
-.rail button {
-  display: grid;
-  grid-template-columns: auto 1.7em var(--rail-tick);
-  align-items: center;
-  column-gap: 10px;
-  height: var(--rail-row);
-  padding: 0 0 0 10px;
-  /* Numerals: the navigation's figures — medium when inactive, bold when active (below). */
-  font-family: var(--sans);
-  font-size: 14px;
-  font-weight: var(--w-ui);
-  font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: var(--t-num);
-  color: rgba(239, 233, 223, 0.88);
-  /* Each glyph carries its own close, dark halo — legible on the cloud and the sky without a
-     panel behind the column. */
-  text-shadow:
-    0 0 1px rgba(0, 0, 0, 0.9),
-    0 0 3px rgba(0, 0, 0, 0.8),
-    0 0 8px rgba(0, 0, 0, 0.6);
-}
-.rail .num {
-  text-align: right;
-}
-.rail .tick {
-  position: relative;
-  justify-self: stretch;
-  height: 2px;
-  background: rgba(239, 233, 223, 0.8);
-  transform: scaleX(0.6);
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
-  transition: transform 0.35s var(--ease), background-color 0.35s var(--ease);
-}
-.rail .label {
-  font-size: 12px;
-  font-weight: var(--w-label);
-  letter-spacing: var(--t-ui);
-  text-transform: uppercase;
-  white-space: nowrap;
-  margin-right: 4px;
-  padding: 7px 9px;
-  background: rgba(9, 9, 11, 0.62);
-  opacity: 0;
-  transform: translateX(6px);
-  transition:
-    opacity 0.3s var(--ease),
-    transform 0.3s var(--ease);
-}
-.rail button:hover,
-.rail button:focus-visible {
-  color: #fff;
-}
-.rail button:hover .label,
-.rail button:focus-visible .label,
-.rail li.active .label {
-  opacity: 1;
-  transform: none;
-}
-/* The active chapter is unmistakable: its name always shown, its figure bold and full white, its tick lit. */
-.rail li.active button {
-  color: #fff;
-  font-weight: var(--w-title);
-  font-size: 16px;
-}
-.rail li.active .tick {
-  height: 3px;
-  background: var(--warm);
-  transform: scaleX(1);
-}
-.rail-percent {
-  display: block;
-  margin-top: calc(var(--rail-row) / 2 + 10px);
-  text-align: right;
-  font: var(--w-title) 18px/1 var(--sans);
-  font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: 0;
-  color: var(--warm);
-  text-shadow:
-    0 0 1px rgba(0, 0, 0, 0.9),
-    0 0 3px rgba(0, 0, 0, 0.8),
-    0 0 8px rgba(0, 0, 0, 0.6);
-}
-@media (max-height: 640px) {
-  .rail {
-    --rail-row: 31px;
+@media (min-width: 1200px) and (min-height: 521px) {
+  .journey-line {
+    height: 1px;
+    opacity: 0;
   }
 }
-/* ── The controls over the picture: big enough to see and to press, and readable over any frame of it ── */
+/* ── The controls ──────────────────────────────────────────────────────── */
 .hud-btn {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 0 18px;
-  border: 1px solid rgba(239, 233, 223, 0.5);
-  background: rgba(9, 9, 11, 0.62);
-  color: var(--bone);
-  font-family: var(--sans);
-  font-weight: var(--w-ui);
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 21px;
+  border-radius: 25px;
+  color: var(--label);
+  font-family: var(--ui);
+  font-weight: 500;
   font-size: 15px;
-  line-height: 1.15;
-  letter-spacing: 0.01em;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background-color 0.25s var(--ease),
-    border-color 0.25s var(--ease),
-    color 0.25s var(--ease),
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease),
+    scale 0.2s var(--ease),
     opacity 0.45s var(--ease),
     visibility 0.45s;
 }
-.hud-btn:hover {
-  border-color: var(--bone);
-  background: rgba(24, 24, 28, 0.82);
+.hud-btn:focus-visible,
+.wordmark:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
 }
-.hud-btn:focus-visible {
-  outline: 2px solid var(--bone);
+.hud-btn.glass:focus-visible {
   outline-offset: 3px;
 }
 .hud-btn svg {
@@ -569,19 +536,62 @@ html[data-mist='deep'] .intro-layer {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.hud-btn svg.solid {
+  fill: currentColor;
+}
+/* In the bar they share one piece of glass; the one pointed at is lit inside it. */
+.bar .hud-btn {
+  min-height: 0;
+  height: 100%;
+  padding: 0 16px;
+}
+.bar .hud-btn::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 5px 1px;
+  border-radius: 23px;
+  transition: background-color 0.2s var(--ease);
+}
+.bar .hud-btn:first-child::before { left: 5px; }
+.bar .hud-btn:last-child::before { right: 5px; }
+.bar .hud-btn:first-child { padding-left: 21px; }
+/* Explore: the one to find first. */
+.bar .ctl-index {
+  margin-left: 4px;
+  padding: 0 20px 0 17px;
+  color: #111113;
+  font-weight: 600;
+}
+.bar .ctl-index::before {
+  background-color: rgba(255, 255, 255, 0.92);
+}
+/* The sound: on, the speaker sounds and is lit; off, it is struck through and stands back. */
+.bar .sound {
+  min-width: 118px;
+  justify-content: flex-start;
+}
+.sound .sound-box {
+  fill: currentColor;
+}
+.sound[aria-checked='true'] svg {
+  color: var(--warm);
+}
+.sound[aria-checked='false'] {
+  color: var(--label-2);
+}
+.sound > span + span {
+  margin-left: -5px;
+}
 kbd {
   display: inline-block;
   margin: 0 3px;
-  padding: 4px 9px 5px;
-  border: 1px solid currentColor;
-  border-bottom-width: 3px;
-  border-radius: 5px;
-  font-family: var(--sans);
-  font-weight: var(--w-title);
-  font-size: 0.86em;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  padding: 5px 9px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.17);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  font: 500 0.88em/1 var(--ui, inherit);
+  letter-spacing: -0.005em;
 }
 /* (The words about keys are for those who are likely to have some.) */
 .only-keys {
@@ -595,37 +605,14 @@ kbd {
     display: inline-block;
   }
 }
-/* The sound: on, it is lit; off, it is struck through and stands back. */
-.sound {
-  min-width: 128px;
-  padding: 0 16px 0 13px;
-  gap: 9px;
-}
-.sound .sound-box {
-  fill: currentColor;
-}
-.sound[aria-checked='true'] {
-  border-color: var(--warm);
-  color: #fff;
-}
-.sound[aria-checked='true'] svg {
-  color: var(--warm);
-}
-.sound[aria-checked='false'] {
-  color: rgba(239, 233, 223, 0.8);
-}
-.sound > span + span {
-  margin-left: -5px;
-}
 /* How to go on (TravelCue): at the foot, when the journey rests. */
 .travel-cue {
   position: fixed;
   z-index: 44;
   left: 50%;
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom, 0px));
-  min-height: 52px;
+  bottom: var(--foot);
   padding: 0 20px 0 22px;
-  font-size: 16px;
+  gap: 12px;
   opacity: 0;
   visibility: hidden;
   transform: translateX(-50%);
@@ -635,209 +622,137 @@ kbd {
   visibility: visible;
 }
 .travel-cue small {
-  font-size: 14px;
-  font-weight: var(--w-meta);
-  color: var(--bone-2);
+  font-size: inherit;
+  color: var(--label-2);
 }
 .travel-cue svg {
-  color: var(--warm);
+  color: var(--label-2);
 }
-/* The end of it (JourneyEnd): on the last card, what comes next. */
-.journey-end {
-  position: fixed;
-  z-index: 47;
-  left: 50%;
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom, 0px));
-  width: max-content;
-  max-width: min(620px, calc(100vw - 2 * var(--gutter)));
-  padding: 20px 22px 22px;
-  border: 1px solid rgba(239, 233, 223, 0.5);
-  background: rgba(9, 9, 11, 0.86);
-  color: var(--bone);
-  text-align: center;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateX(-50%);
-  transition:
-    opacity 0.5s var(--ease),
-    visibility 0.5s;
-}
-.journey-end[data-on='true'] {
-  opacity: 1;
-  visibility: visible;
-}
-.journey-end p {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
-  color: var(--bone-2);
-  text-wrap: balance;
-}
-.journey-end .journey-end-title {
-  margin-bottom: 4px;
-  font-family: var(--sans);
-  font-weight: var(--w-title);
-  font-size: 24px;
-  line-height: 1.15;
-  letter-spacing: var(--t-title);
-  color: #fff;
-}
-.journey-end-ways {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 16px;
-}
-.journey-end .hud-btn[data-first] {
-  background: var(--bone);
-  border-color: var(--bone);
-  color: var(--ink);
-}
-.journey-end .hud-btn[data-first]:hover {
-  background: #fff;
-}
-html[data-mist='deep'] .journey-end,
-html[data-mist='deep'] .travel-cue,
-html[data-mist='deep'] .journey-line {
-  opacity: 0;
-}
+/* ── An event's details ────────────────────────────────────────────────── */
 .dossier-backdrop {
   position: fixed;
   inset: 0;
   z-index: 75;
-  /* The room stays in view behind the file. */
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.72) 100%);
+  /* The room stays in view beside the sheet. */
+  background: rgba(0, 0, 0, 0.42);
 }
 .dossier {
   position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: min(980px, 100vw);
-  background: var(--ink-2);
-  border-left: 1px solid var(--line);
-  box-shadow: -30px 0 90px rgba(0, 0, 0, 0.45);
+  right: 14px;
+  top: 14px;
+  bottom: 14px;
+  width: min(940px, calc(100vw - 28px));
+  border-radius: 32px;
+  background: #212125;
+  box-shadow: var(--glass-rim), 0 30px 100px rgba(0, 0, 0, 0.5);
+  color: var(--label);
+  font-family: var(--ui);
+  letter-spacing: -0.008em;
   overflow-y: auto;
+  overscroll-behavior: contain;
   transform-origin: 0 0;
   scrollbar-width: thin;
-}
-.dossier::before {
-  content: '';
-  position: sticky;
-  display: block;
-  top: 0;
-  height: 3px;
-  background: var(--accent);
-  z-index: 2;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
 .dossier-content {
-  padding: calc(18px + env(safe-area-inset-top)) clamp(20px, 4vw, 56px) 72px;
+  padding: 0 clamp(20px, 3.4vw, 44px) 52px;
 }
+/* Its head stays, with the way out always in reach. */
 .dossier-file {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding-bottom: 14px;
-  margin-bottom: clamp(28px, 5vh, 52px);
-  border-bottom: 1px solid var(--line);
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone-dim);
+  gap: 13px;
+  margin: 0 calc(-1 * clamp(20px, 3.4vw, 44px));
+  padding: calc(16px + env(safe-area-inset-top)) 18px 14px clamp(20px, 3.4vw, 44px);
+  background: linear-gradient(#212125 78%, rgba(33, 33, 37, 0));
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--label-2);
 }
-.dossier-file span:nth-child(2) {
-  color: var(--accent);
+.dossier-file .index-sign {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
 }
 .dossier-close {
+  flex: none;
   margin-left: auto;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 11px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone-2);
-}
-.dossier-close:hover {
-  color: var(--bone);
+  background: #3a3a40;
 }
 .dossier-head {
-  max-width: 760px;
-  margin-bottom: clamp(32px, 6vh, 64px);
+  max-width: 700px;
+  margin: 14px 0 36px;
 }
 .dossier-title {
-  font-family: var(--serif);
-  font-weight: var(--w-display);
-  font-size: clamp(52px, 8vw, 112px);
-  line-height: 0.9;
-  letter-spacing: var(--t-display);
-  margin: 10px 0 26px;
+  font-weight: 700;
+  font-size: clamp(38px, 5.2vw, 64px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  margin: 0 0 16px;
+  outline: none;
 }
 .dossier-essence {
-  font-size: clamp(18px, 1.6vw, 22px);
-  line-height: 1.5;
-  color: var(--bone);
-  margin: 0 0 18px;
+  font-size: clamp(18px, 1.6vw, 21px);
+  line-height: 1.45;
+  letter-spacing: -0.012em;
+  margin: 0 0 12px;
 }
 .dossier-character {
-  font-family: var(--serif);
-  letter-spacing: var(--t-sub);
-  font-weight: var(--w-quote);
-  font-style: italic;
-  font-size: clamp(17px, 1.4vw, 20px);
-  color: var(--accent);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--label-2);
   margin: 0;
-  padding-left: 16px;
-  border-left: 1px solid var(--accent);
 }
 .dossier-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: clamp(28px, 4vw, 56px);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 40px);
   align-items: start;
 }
 .dossier-section {
-  margin: 0 0 40px;
+  margin: 0 0 32px;
 }
 .dossier-section h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 14px;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-mark);
-  text-transform: uppercase;
-  color: var(--bone-dim);
-  margin: 0 0 16px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
+  gap: 2px 12px;
+  margin: 0 0 12px;
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -0.016em;
 }
 .dossier-reading {
-  font-size: 9px;
-  letter-spacing: 0.16em;
-  color: var(--accent);
-  opacity: 0.85;
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  color: var(--label-2);
 }
 .dossier-record,
 .dossier p {
-  color: var(--bone-2);
-  line-height: 1.7;
+  line-height: 1.55;
+}
+.dossier-record {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.82);
 }
 .dossier-img {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  margin: 0 0 40px;
+  border-radius: 20px;
+  margin: 0 0 32px;
 }
 .dossier-figure {
-  margin: 0 0 44px;
-  padding: 22px 22px 14px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.015);
+  margin: 0 0 34px;
+  padding: 22px 22px 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.055);
 }
 .dossier-figure svg {
   display: block;
@@ -845,21 +760,20 @@ html[data-mist='deep'] .journey-line {
   height: auto;
   overflow: visible;
 }
-.fig-solid { fill: var(--bone-2); }
+.fig-solid { fill: rgba(255, 255, 255, 0.82); }
 .fig-accent { fill: var(--accent); }
-.fig-rule { stroke: var(--line); stroke-width: 1; }
-.fig-line { stroke: var(--bone-2); stroke-width: 1.4; fill: none; }
+.fig-rule { stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; }
+.fig-line { stroke: rgba(255, 255, 255, 0.82); stroke-width: 1.4; fill: none; }
 .fig-strong { stroke-width: 3; }
 .fig-accent-stroke { stroke: var(--accent); }
 .fig-branch { stroke: var(--accent); stroke-width: 1.6; fill: none; }
-.fig-thread { stroke: var(--bone-dim); stroke-width: 0.8; fill: none; stroke-dasharray: 2 3; }
-.fig-ring { stroke: var(--bone); stroke-width: 1.4; fill: none; }
-.fig-label { font-family: var(--mono);
-  font-weight: var(--w-label); font-size: 9px; letter-spacing: var(--t-ui); fill: var(--bone-dim); text-transform: uppercase; }
-.fig-title { font-family: var(--serif); font-size: 26px; fill: var(--bone); }
-.fig-title-sm { font-family: var(--serif); font-size: 17px; fill: var(--bone); }
+.fig-thread { stroke: rgba(255, 255, 255, 0.5); stroke-width: 0.8; fill: none; stroke-dasharray: 2 3; }
+.fig-ring { stroke: #fff; stroke-width: 1.4; fill: none; }
+.fig-label { font-family: var(--ui); font-weight: 500; font-size: 10.5px; fill: rgba(255, 255, 255, 0.62); }
+.fig-title { font-family: var(--ui); font-weight: 600; font-size: 25px; letter-spacing: -0.02em; fill: #fff; }
+.fig-title-sm { font-family: var(--ui); font-weight: 600; font-size: 16px; fill: #fff; }
 .fig-accent-text { fill: var(--accent); }
-/* How it runs: a drawn track (sequence) or a row of parts (set). */
+/* How it runs: its steps in their order (sequence), or its parts (set). */
 .flow {
   list-style: none;
   margin: 0;
@@ -867,167 +781,293 @@ html[data-mist='deep'] .journey-line {
 }
 .flow li {
   display: grid;
-  grid-template-columns: 34px 1fr;
-  column-gap: 12px;
-  align-items: baseline;
-}
-.flow-n {
-  font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 10px;
-  letter-spacing: var(--t-ui);
-  color: var(--accent);
+  gap: 2px;
 }
 .flow strong {
-  font-family: var(--serif);
-  letter-spacing: var(--t-sub);
-  font-weight: var(--w-sub);
-  font-size: 21px;
-  color: var(--bone);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.35;
 }
 .flow-note {
-  grid-column: 2;
-  color: var(--bone-2);
-  font-size: 14px;
-  line-height: 1.5;
-  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--label-2);
 }
 .flow-sequence li {
   position: relative;
-  padding: 0 0 18px;
+  padding: 0 0 18px 24px;
 }
 .flow-sequence li::before {
   content: '';
   position: absolute;
-  left: 7px;
-  top: 24px;
-  bottom: 0;
-  width: 1px;
-  background: linear-gradient(var(--accent), transparent);
-  opacity: 0.55;
+  left: 0;
+  top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
 }
-.flow-sequence li:last-child::before {
+.flow-sequence li::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 21px;
+  bottom: -1px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.flow-sequence li:last-child {
+  padding-bottom: 0;
+}
+.flow-sequence li:last-child::after {
   display: none;
 }
 .flow-set {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 18px 24px;
+  gap: 10px;
 }
 .flow-set li {
-  grid-template-columns: 1fr;
-  padding-top: 12px;
-  border-top: 1px solid var(--accent);
-}
-.flow-set .flow-n {
-  margin-bottom: 6px;
-}
-.flow-set .flow-note {
-  grid-column: 1;
+  align-content: start;
+  padding: 14px 16px 15px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.065);
 }
 /* At a glance. */
 .dossier-meta {
   margin: 0;
+  padding: 4px 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.065);
 }
 .dossier-meta div {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 88px 1fr;
   gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 11px 0;
+}
+.dossier-meta div + div {
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 .dossier-meta dt {
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 9px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone-dim);
-  padding-top: 3px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--label-2);
 }
 .dossier-meta dd {
   margin: 0;
-  color: var(--bone);
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 .dossier-with {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
-  font-family: var(--serif);
-  letter-spacing: var(--t-heading);
-  font-weight: var(--w-heading);
-  font-size: 30px;
-  color: var(--bone) !important;
+  gap: 4px 11px;
+  margin: 0;
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: -0.02em;
 }
 .dossier-with em {
   font-style: normal;
-  color: var(--accent);
+  color: var(--label-3);
 }
 .dossier-related {
+  display: grid;
+  gap: 10px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .dossier-related li {
   display: grid;
-  gap: 6px;
-  padding: 14px 0 16px 14px;
-  border-left: 2px solid var(--accent);
-  margin-bottom: 12px;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.065);
 }
 .dossier-related button {
   justify-self: start;
-  font-family: var(--serif);
-  letter-spacing: var(--t-sub);
-  font-weight: var(--w-sub);
-  font-size: 24px;
-  color: var(--bone);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.012em;
   text-align: left;
 }
-.dossier-related button:hover {
-  color: var(--accent);
-}
 .dossier-related li > span {
-  color: var(--bone-2);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--label-2);
 }
 .dossier-related .dossier-visit {
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone-dim);
+  min-height: 38px;
+  margin-top: 7px;
+  padding: 0 15px;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 500;
+  font-size: 14px;
 }
 .dossier-permalink {
-  margin-top: 8px;
+  margin: 8px 0 0;
 }
-/* Where the file is the whole screen (a phone, a tablet upright: nothing beside it to tap, and no
-   Escape key), its header stays at the top as the file scrolls — the close always in reach — and
-   the close is a full-size touch target. */
-@media (max-width: 980px) {
-  .dossier-file {
-    position: sticky;
-    top: 3px;
-    z-index: 1;
-    margin: calc(-18px - env(safe-area-inset-top)) calc(-1 * clamp(20px, 4vw, 56px)) clamp(28px, 5vh, 52px);
-    padding: calc(4px + env(safe-area-inset-top)) clamp(20px, 4vw, 56px) 4px;
-    background: var(--ink-2);
-  }
-  .dossier-close {
-    min-height: 44px;
-    padding: 0 2px 0 14px;
-  }
+.dossier .links,
+.dossier-permalink {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dossier .links a,
+.dossier-permalink a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 17px;
+  border-radius: 21px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--label);
+  font: 500 15px/1.2 var(--ui);
+  letter-spacing: -0.008em;
+  text-decoration: none;
+}
+.dossier-permalink a {
+  background: #fff;
+  color: #111113;
+  font-weight: 600;
+}
+.dossier :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.dossier .programme {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dossier .programme li {
+  margin: 0;
+  padding: 14px 16px 15px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.065);
+}
+.dossier .programme span {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--label-2);
 }
 @media (max-width: 860px) {
   .dossier-cols {
     grid-template-columns: 1fr;
   }
-  .dossier-file span:first-child {
-    display: none;
+}
+/* Where it is the whole screen (a phone, a tablet upright), it is a sheet up from the foot of it. */
+@media (max-width: 700px) {
+  .dossier {
+    top: calc(10px + env(safe-area-inset-top));
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    border-radius: 26px 26px 0 0;
+  }
+  .dossier-file {
+    padding: 12px 14px 12px 20px;
+  }
+}
+/* A phone, either way up: its words at reading size, and what is pressed as large as a thumb. */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 520px) {
+  html[data-dossier] .journey-line {
+    opacity: 0;
+  }
+  .dossier-dot {
+    white-space: nowrap;
+  }
+  .dossier-content {
+    padding-bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+  .dossier-file {
+    line-height: 1.3;
+  }
+  .dossier-head {
+    margin: 8px 0 32px;
+  }
+  .dossier-title {
+    margin-bottom: 14px;
+    font-size: clamp(31px, 9vw, 38px);
+    line-height: 1.07;
+    letter-spacing: -0.028em;
+  }
+  .dossier-essence {
+    font-size: 18px;
+  }
+  .dossier :is(.flow-note, .programme span, .dossier-meta dd, .dossier-related li > span) {
+    font-size: 16px;
+  }
+  /* (An odd one out has the line to itself: no hole beside it.) */
+  .flow-set {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .flow-set li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .dossier-figure {
+    padding: 22px 14px 18px;
+  }
+  .dossier-figure svg {
+    max-width: 290px;
+    margin-inline: auto;
+  }
+  .dossier-figure .fig-label {
+    font-size: 13.5px;
+  }
+  .dossier-figure .fig-title-sm {
+    font-size: 15.5px;
+  }
+  .dossier-related li > button:first-child {
+    min-height: 44px;
+    margin-block: -9px;
+  }
+  .dossier-related .dossier-visit {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 22px;
+    font-size: 15px;
+  }
+  .dossier .links a,
+  .dossier-permalink a {
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: 24px;
+    font-size: 16px;
+  }
+}
+/* On its side it goes down to the foot of the screen as well; and the facts stand beside the rest again. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .dossier {
+    top: 8px;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: 0;
+    width: calc(100vw - max(12px, env(safe-area-inset-right, 0px)) - max(12px, env(safe-area-inset-left, 0px)));
+    border-radius: 24px 24px 0 0;
+  }
+  .dossier-file {
+    padding: 10px 12px 10px clamp(20px, 3.4vw, 44px);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) {
+  .dossier-cols {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  /* (A programme goes on long after they have ended: it has the whole width, two and two, and they come after it.) */
+  .dossier-cols[data-long] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dossier .programme {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @keyframes fade-in {
@@ -1113,186 +1153,517 @@ html[data-mist='deep'] .journey-line {
   transform: none;
 }
 .loader-enter .btn { min-height: 52px; min-width: 210px; display: flex; justify-content: space-between; align-items: center; gap: 30px; }
-/* ── Index ────────────────────────────────────────────────────────────── */
+/* ── Explore ───────────────────────────────────────────────────────────── */
+/* The journey waits behind it, out of focus; its own interface steps aside. */
+html[data-explore] :is(.topbar, .journey-line, .intro-layer, .travel-cue, .teams-hud, .portal-hold, .domain-detail, .evx) {
+  opacity: 0;
+  transition: opacity 0.18s var(--ease);
+}
 .index {
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: rgba(11, 11, 12, 0.97);
-  overflow-y: auto;
-  padding: calc(22px + env(safe-area-inset-top)) var(--gutter) 60px;
-  animation: fade-in 0.35s var(--ease);
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: rgba(10, 10, 13, 0.46);
+  color: var(--label);
+  font-family: var(--ui);
+  letter-spacing: -0.008em;
+  animation: fade-in 0.24s ease-out;
+  transition: opacity 0.2s ease-out;
 }
-.index-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
+.index[data-open='false'] {
+  opacity: 0;
 }
-/* On a phone or a tablet (no Escape key), the index's head — and its close — stays at the top as
-   the index scrolls. */
-@media (max-width: 980px), (hover: none) and (pointer: coarse) {
-  .index-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: calc(-22px - env(safe-area-inset-top)) calc(-1 * var(--gutter)) 24px;
-    padding: calc(12px + env(safe-area-inset-top)) var(--gutter) 10px;
-    background: rgba(11, 11, 12, 0.97);
+@media (hover: hover) and (pointer: fine) {
+  .index {
+    -webkit-backdrop-filter: blur(26px) saturate(1.4);
+    backdrop-filter: blur(26px) saturate(1.4);
+  }
+  .index .index-sheet {
+    background: rgba(34, 34, 39, 0.8);
   }
 }
-.index-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; padding-bottom: 32px; margin-bottom: 34px; border-bottom: 1px solid var(--line); }
-.index-intro h2 { font: var(--w-title) clamp(40px, 5vw, 78px)/1.05 var(--serif); letter-spacing: var(--t-title); margin: 0; }
-.index-intro em { color: #ceb397; }
-.index-intro p { font-size: 13px; line-height: 1.8; color: var(--bone-dim); margin: 0; }
-.index-motion { margin-bottom: 28px; font-size: 9px; letter-spacing: .05em; }
-.index-contact .who {
-  display: block;
-  color: var(--bone);
-}
-.index-contact .role {
-  display: block;
-  margin: 2px 0 4px;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-meta);
-  text-transform: uppercase;
-  color: var(--bone-dim);
-}
-.index-more .credit {
-  font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 10px;
-  letter-spacing: var(--t-meta);
-  color: var(--bone-dim);
-  margin-top: 8px;
-}
-.index-more .credit a {
-  color: inherit;
-}
-/* Read as Page: the way to each of its pages. */
-.index-pages {
+.index-sheet {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 22px;
-  margin-bottom: 34px;
-  padding-bottom: 26px;
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  width: min(1220px, 100%);
+  max-height: 100%;
+  border-radius: 34px;
+  overflow: hidden;
+  background: #27272b;
+  box-shadow: var(--glass-rim), 0 30px 100px rgba(0, 0, 0, 0.45);
+  animation: index-in 0.42s var(--sheet);
 }
-.index-pages .kicker {
-  margin: 0;
+@keyframes index-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.975); }
 }
-.index-pages ul {
+html[data-plain] .index {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-plain] .index .index-sheet {
+  background: #27272b;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .index .index-sheet { background: #27272b; }
+}
+.index-head {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.index-pages a {
-  display: inline-flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
   align-items: center;
-  min-height: 44px;
-  padding: 0 15px;
-  border: 1px solid var(--line);
-  font-family: var(--sans);
-  font-weight: var(--w-ui);
-  font-size: 15px;
-  color: var(--bone);
-  text-decoration: none;
+  padding: 20px 22px 4px 34px;
 }
-.index-pages li:first-child a {
-  background: var(--bone);
-  border-color: var(--bone);
-  color: var(--ink);
+.index-head h2 {
+  margin: 0;
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.024em;
 }
-.index-pages a:hover,
-.index-pages a:focus-visible {
-  border-color: var(--bone);
-}
-.index-grid {
+.index-close {
   display: grid;
-  grid-template-columns: 1.1fr 1.2fr 1.1fr 1fr;
-  gap: 40px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.86);
+  transition: background-color 0.2s var(--ease);
 }
-.index-chapters,
-.index-rooms,
-.index-more,
-.index-keys {
+.index :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.icon {
+  display: block;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.index-scroll {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1.01fr;
+  grid-template-areas: 'journey journey journey' 'events crew side' 'foot foot foot';
+  align-content: start;
+  gap: 22px 20px;
+  padding: 10px 26px 24px;
+  /* (What is scrolled goes out softly under the head.) */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px);
+  mask-image: linear-gradient(to bottom, transparent, #000 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+}
+.index-journey { grid-area: journey; }
+.index-events { grid-area: events; }
+.index-crew { grid-area: crew; }
+.index-side { grid-area: side; display: grid; align-content: start; gap: 22px; }
+.index-foot { grid-area: foot; }
+.index h3 {
+  margin: 0 0 9px 8px;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.014em;
+}
+.index ol,
+.index ul {
   list-style: none;
-  margin: 0 0 36px;
+  margin: 0;
   padding: 0;
+}
+/* The chapters, by their pictures. */
+.index-chapters {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 12px;
+  padding: 0 8px !important;
 }
 .index-chapters button {
-  display: flex;
-  align-items: baseline;
-  gap: 18px;
-  padding: 8px 0;
-  width: 100%;
-  text-align: left;
-}
-.index-chapters .num {
-  font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 12px;
-  color: var(--bone-dim);
-}
-.index-chapters .label {
-  font-family: var(--serif);
-  letter-spacing: var(--t-title);
-  font-weight: var(--w-title);
-  font-size: clamp(30px, 3.6vw, 54px);
-  line-height: 1;
-  transition: color 0.2s;
-}
-.index-chapters li.current .label,
-.index-chapters button:hover .label {
-  color: var(--warm);
-}
-.index-rooms li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid var(--line);
-}
-.index-rooms button:first-child {
   display: grid;
-  grid-template-columns: 8px 1fr;
+  gap: 8px;
+  width: 100%;
+  border-radius: 16px;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--label-2);
+  text-align: center;
+  transition: color 0.2s var(--ease);
+}
+.index-chapters img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  transition:
+    transform 0.35s var(--sheet),
+    box-shadow 0.2s var(--ease);
+}
+.index-chapters .current button {
+  color: var(--label);
+  font-weight: 600;
+}
+.index-chapters .current img {
+  box-shadow: 0 0 0 3px var(--warm);
+}
+/* Rows on a card. */
+.index-card {
+  padding: 7px !important;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.065);
+}
+.index-card li {
+  position: relative;
+}
+.index-row {
+  display: flex;
   align-items: center;
-  gap: 4px 12px;
-  padding: 12px 0;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 9px;
+  border-radius: 15px;
+  color: inherit;
   text-align: left;
-  flex: 1;
+  text-decoration: none;
+  transition: background-color 0.15s var(--ease);
 }
-.index-rooms i {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
+.index-what {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
 }
-.index-rooms span {
-  font-size: 18px;
+.index-what b {
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.27;
 }
-.index-rooms em {
-  font-style: normal;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-ui);
-  text-transform: uppercase;
-  color: var(--bone-dim);
-  grid-column: 2;
-  font-size: 8px;
-  line-height: 1.7;
-}
-.index-more li,
-.index-keys li {
-  padding: 6px 0;
+.index-what small {
   font-size: 13px;
-  color: var(--bone-2);
+  line-height: 1.3;
+  color: var(--label-2);
+}
+.index-sign {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 88%, #fff), color-mix(in srgb, var(--tone) 86%, #000));
+  color: #fff;
+}
+.index-rooms .index-row {
+  padding-right: 52px;
+}
+.index-rooms .index-what {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.index-rooms small {
+  flex: none;
+}
+.index-info {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 50%;
+  color: var(--label-3);
+  transition: color 0.15s var(--ease);
+}
+.index-faces {
+  flex: none;
+  display: flex;
+  width: 58px;
+}
+.index-faces img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 2px #38383d;
+}
+.index-faces picture + picture {
+  margin-left: -6px;
+}
+/* The pages. */
+.index-pages ul,
+.index-out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.index-pages a,
+.index-out a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--label);
+  font-weight: 500;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s var(--ease);
+}
+.index-contact .icon {
+  color: var(--label-2);
+}
+.index-out {
+  margin-top: 10px !important;
+}
+/* How the journey moves, and the small print. */
+.index-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 26px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--label-2);
+}
+.index-foot p {
+  margin: 0;
+}
+.index-more {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  color: var(--label);
+  font-size: 14px;
+}
+.index-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+}
+.index-switch i {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background-color 0.25s var(--ease);
+}
+.index-switch i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  transition: transform 0.25s var(--sheet);
+}
+.index-switch[aria-checked='true'] i {
+  background: #30b158;
+}
+.index-switch[aria-checked='true'] i::after {
+  transform: translateX(18px);
+}
+.index-text {
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+}
+.index-keys span {
+  display: inline-block;
+  margin-right: 18px;
+  white-space: nowrap;
+}
+.index-keys kbd {
+  margin: 0 4px 0 0;
+}
+.index-credit {
+  margin-left: auto !important;
+  font-size: 12px;
+  color: var(--label-3);
+}
+.index-credit a {
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 3px;
+}
+/* A lower window: everything a little closer. */
+@media (min-width: 1101px) and (max-height: 830px) {
+  .index { padding: 14px 24px; }
+  .index-head { padding-top: 14px; padding-bottom: 0; }
+  .index-head h2 { font-size: 26px; }
+  .index-scroll { gap: 16px 20px; padding-bottom: 14px; }
+  .index-chapters img { aspect-ratio: 16 / 9; }
+  .index-row { min-height: 40px; padding-block: 3px; }
+  .index-side { gap: 14px; }
+}
+/* A tablet: two columns. */
+@media (max-width: 1100px) {
+  .index-scroll {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'journey journey' 'events crew' 'side side' 'foot foot';
+  }
+  .index-side { grid-template-columns: 1fr 1fr; gap: 20px; }
+}
+@media (max-width: 900px) {
+  .index-chapters { grid-template-columns: repeat(4, 1fr); gap: 16px 12px; }
+}
+/* A phone: a sheet up from the foot of the screen, the chapters a row to push along. */
+@media (max-width: 700px) {
+  .index {
+    place-items: end stretch;
+    padding: calc(10px + env(safe-area-inset-top)) 0 0;
+  }
+  .index-sheet {
+    width: 100%;
+    height: 100%;
+    border-radius: 26px 26px 0 0;
+    animation-name: index-up;
+  }
+  .index-head { padding: 12px 14px 2px 20px; }
+  .index-head h2 { font-size: 27px; }
+  .index-scroll {
+    display: block;
+    padding: 10px 14px calc(28px + env(safe-area-inset-bottom));
+    /* (A scroll begun on the sheet stays the sheet's.) */
+    -webkit-overflow-scrolling: touch;
+  }
+  .index-scroll > * + * { margin-top: 26px; }
+  .index h3 { margin-left: 6px; font-size: 19px; }
+  .index-chapters {
+    display: flex;
+    gap: 11px;
+    margin: 0 -14px !important;
+    padding: 4px 20px 2px !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding: 20px;
+    scrollbar-width: none;
+  }
+  .index-chapters li { flex: 0 0 142px; scroll-snap-align: start; }
+  .index-row { min-height: 52px; }
+  .index-what b { font-size: 16px; }
+  .index-what small { font-size: 14px; }
+  .index-side { grid-template-columns: 1fr; gap: 26px; }
+  .index-pages a,
+  .index-out a { min-height: 44px; border-radius: 22px; padding: 0 17px; font-size: 15px; }
+  .index-foot { display: grid; gap: 10px; }
+  .index-more { justify-content: space-between; font-size: 16px; }
+  .index-credit { margin-left: 0 !important; }
+}
+/* (On the narrowest, what an event is goes under its name: beside it, the longest names were set a word to a line.) */
+@media (max-width: 374px) {
+  .index-rooms .index-what { display: grid; gap: 1px; }
+}
+@keyframes index-up {
+  from { transform: translateY(28%); opacity: 0; }
+}
+/* A phone on its side. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .index { padding: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+  .index-sheet { height: 100%; border-radius: 24px 24px 0 0; }
+  .index-head { padding: 8px 12px 4px 26px; }
+  .index-head h2 { font-size: 22px; }
+  .index-scroll { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .index-pages a,
+  .index-out a { min-height: 44px; border-radius: 22px; padding: 0 16px; font-size: 15px; }
+}
+/* Either way up: a name stays in one piece, nothing is smaller than can be read, and a link in the small print can be hit. */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 520px) {
+  .index-what small span { white-space: nowrap; }
+  .index-credit { font-size: 13px; }
+  .index-credit a { display: inline-block; margin-block: -13px; padding-block: 13px; }
+}
+/* Pointed at. (A mouse's only: under a finger it would stay on whatever was tapped last.) */
+@media (hover: hover) {
+  .way button:hover .way-part {
+    background: rgba(255, 255, 255, 0.55);
+    transform: scaleY(1.8);
+  }
+  .hud-btn.glass:hover {
+    background-color: rgba(70, 70, 77, 0.72);
+  }
+  .bar .hud-btn:hover::before {
+    background-color: rgba(255, 255, 255, 0.14);
+  }
+  .bar .ctl-index:hover::before {
+    background-color: #fff;
+  }
+  .index-close:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .index-chapters button:hover {
+    color: var(--label);
+  }
+  .index-chapters button:hover img {
+    transform: scale(1.045);
+  }
+  .index-row:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .index-info:hover {
+    color: #fff;
+  }
+  .index-pages a:hover,
+  .index-out a:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .index-text:hover {
+    text-decoration-color: currentColor;
+  }
+  .dossier-close:hover {
+    background: #4b4b52;
+  }
+  .dossier-related button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .dossier-related .dossier-visit:hover {
+    background: rgba(255, 255, 255, 0.22);
+    text-decoration: none;
+  }
+  .dossier .links a:hover,
+  .dossier-permalink a:hover {
+    background: rgba(255, 255, 255, 0.22);
+    color: var(--label);
+  }
+  .dossier-permalink a:hover {
+    background: rgba(255, 255, 255, 0.88);
+    color: #111113;
+  }
+}
+/* Pressed: it gives a little. */
+:is(.hud-btn, .wordmark, .index-close, .index-row, .index-info, .index-pages a, .index-out a, .dossier-visit, .dossier .links a, .dossier-permalink a):active:not(:disabled) {
+  scale: 0.97;
+  opacity: 0.85;
+}
+.index-row:active {
+  background: rgba(255, 255, 255, 0.14);
 }
 /* ── Fallback notice ──────────────────────────────────────────────────── */
 .fallback-notice {
@@ -1307,6 +1678,20 @@ html[data-mist='deep'] .journey-line {
 .fallback-notice p {
   margin: 0;
   max-width: 72ch;
+}
+@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .fallback-notice {
+    padding: 18px max(20px, var(--gutter));
+    font-family: var(--ui);
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .fallback-notice .kicker {
+    margin-bottom: 4px;
+    font-family: var(--ui);
+    font-size: 14px;
+    letter-spacing: 0;
+  }
 }
 /* ── The printed edition (archive) ────────────────────────────────────── */
 .archive-layer {
@@ -1399,52 +1784,53 @@ html[data-fallback='true'] .archive-controls {
   font-size: 22px;
 }
 /* ── Responsive ───────────────────────────────────────────────────────── */
-@media (max-width: 900px) {
-  .index-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
+/* The parts of the way need room (the middle of the bar is the picture's: the portal's sign is there); the line along the
+   top has them instead. */
+@media (max-width: 1199px), (max-height: 520px) {
+  .way ol {
+    display: none;
+  }
+  .way {
+    padding-right: 6px;
   }
 }
-@media (max-width: 760px) {
-  .rail {
+@media (max-width: 1023px) and (min-aspect-ratio: 1/1) {
+  .topbar .ctl-page {
     display: none;
   }
+}
+@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  /* (Its last part ends where the bar does: the gap after it is outside.) */
   .journey-line {
-    left: max(12px, env(safe-area-inset-left, 0px));
-    right: max(12px, env(safe-area-inset-right, 0px));
+    right: calc(max(16px, env(safe-area-inset-right, 0px)) - 4px);
   }
-  /* (Beside "Skip intro", while the film has it.) */
-  .travel-cue[data-film='true'] {
-    left: var(--gutter);
-    transform: none;
-  }
-  .travel-cue[data-film='true'] .cue-more {
+  .way {
     display: none;
-  }
-  .travel-cue {
-    min-height: 48px;
-    padding: 0 14px 0 16px;
-    font-size: 15px;
   }
   .topbar {
-    gap: 14px;
-    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-top: calc(17px + env(safe-area-inset-top));
   }
-  .chapter-indicator .label {
+  .bar {
+    height: 48px;
+    border-radius: 24px;
+  }
+  .wordmark {
+    padding: 0 15px 0 16px;
+  }
+  .wordmark-logo {
+    width: 72px;
+  }
+  .topbar .ctl-page {
     display: none;
-  }
-  .topbar[data-film='true'] .chapter-indicator {
-    margin-left: -2px;
-    padding: 9px 10px;
-  }
-  .controls {
-    gap: 8px;
   }
   /* (The speaker, and on or off: the word for it is there for whoever is read to.) */
   .topbar .sound {
-    min-width: 0;
-    padding: 0 13px 0 11px;
+    min-width: 84px;
+    padding: 0 8px 0 17px;
     gap: 7px;
+  }
+  .topbar .sound::before {
+    left: 5px;
   }
   .topbar .sound-word {
     position: absolute;
@@ -1456,89 +1842,62 @@ html[data-fallback='true'] .archive-controls {
   .topbar .sound > span + span {
     margin-left: 0;
   }
-  .ctl-index {
-    padding: 0 13px 0 15px;
-    gap: 8px;
+  .hud-btn {
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 24px;
   }
-  /* (The domains' own numbers have the foot of the screen there.) */
-  html[data-teams='inside'] .travel-cue {
+  .travel-cue {
+    padding: 0 17px 0 19px;
+  }
+  /* (Beside "Skip intro", while the film has it.) */
+  .travel-cue[data-film='true'] {
+    left: var(--gutter);
+    transform: none;
+  }
+  .travel-cue[data-film='true'] .cue-more {
     display: none;
-  }
-  .journey-end {
-    width: calc(100vw - 2 * var(--gutter));
-    padding: 16px 14px 14px;
-  }
-  .journey-end .journey-end-title {
-    font-size: 21px;
-  }
-  .journey-end .hud-btn {
-    flex: 1;
-    padding: 0 10px;
-  }
-  .ctl {
-    font-size: 10px;
-    letter-spacing: 0.1em;
   }
   .loader { align-items: flex-start; padding-top: calc(26vh + 60px); padding-bottom: 110px; }
   .loader-enter .btn { min-width: 180px; }
-  .index-intro { display: block; }
-  .index-intro p { margin-top: 16px; }
   .body {
     font-size: 14px;
   }
 }
-/* A phone on its side. The bar is compact — on a short screen it would otherwise cover the top of
-   the picture, where the rooms' titles and the portal's sign are — and, as upright, the motion
-   switch is left to the index. */
-@media (orientation: landscape) and (max-height: 520px) {
-  .rail {
+/* (Among the Crew there: the domains' own numbers have the foot of the screen, or a card does. Before the first of them,
+   where THE CREW stands, nothing does, and the cue says how to go on.) */
+@media (max-width: 760px), (max-aspect-ratio: 9/10), (max-height: 520px) {
+  html[data-domains='shown'] .travel-cue {
     display: none;
-  }
-  .topbar {
-    padding-top: calc(12px + env(safe-area-inset-top));
-    padding-bottom: 8px;
-  }
-  .ctl-motion {
-    display: none;
-  }
-  .index-symbol {
-    line-height: 1;
   }
 }
-/* Narrow phones (most, upright): the bar holds on one line inside its margins — tighter spacing,
-   a compact index button, and a long track name trails off rather than pushing the bar off screen. */
-@media (max-width: 420px) {
+/* A phone on its side: the bar keeps to the very top — on a short screen it would otherwise cover the
+   picture where the rooms' titles and the portal's sign are. */
+@media (orientation: landscape) and (max-height: 520px) {
   .topbar {
-    gap: 10px;
+    padding-top: calc(14px + env(safe-area-inset-top));
   }
-  .controls {
-    gap: 8px;
-    min-width: 0;
+  .bar {
+    height: 44px;
+    border-radius: 22px;
   }
-  .wordmark {
-    font-size: 12px;
-    letter-spacing: 0.16em;
-    gap: 8px;
+  .wordmark-logo {
+    width: 66px;
   }
 }
 @media (max-width: 374px) {
   .travel-cue[data-film='true'] small {
     display: none;
   }
-}
-@media (max-width: 340px) {
-  .chapter-indicator {
-    display: none;
-  }
   .wordmark-logo {
-    width: 70px;
+    width: 64px;
   }
   .topbar .sound {
-    padding: 0 9px 0 8px;
+    min-width: 50px;
+    padding: 0 4px 0 15px;
   }
-  .topbar .ctl-index {
-    padding: 0 10px 0 11px;
-    gap: 6px;
+  .topbar .sound > span + span {
+    display: none;
   }
 }
 @media (max-width: 700px) and (max-height: 740px) {

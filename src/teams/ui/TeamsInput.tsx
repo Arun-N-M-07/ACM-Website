@@ -45,6 +45,18 @@ export function TeamsInput() {
     let down: { x: number; y: number; t: number; id: number; touch: boolean } | null = null;
     let closeAcc = 0;
     let lastTouchY: number | null = null;
+    /** A finger over an open domain: where it came down, where it is, and how far it has gone about. */
+    let stroke: { x: number; y: number; atX: number; atY: number; path: number } | null = null;
+    /**
+     * How far it has got up or down, if that is all it did. (A swipe takes you back; a finger going across the cards, or to and fro over
+     * them, is playing with what they are made of: beads.)
+     */
+    const swiped = () => {
+      if (!stroke) return 0;
+      const across = stroke.atX - stroke.x;
+      const down = stroke.atY - stroke.y;
+      return Math.abs(down) > 1.2 * Math.abs(across) && stroke.path < 1.5 * Math.hypot(across, down) ? Math.abs(down) * 1.6 : 0;
+    };
 
     const release = () => {
       f.press.card = -1;
@@ -137,16 +149,33 @@ export function TeamsInput() {
       const t = e.target instanceof Element ? e.target : null;
       // A finger on the portal is a hold, not a swipe.
       lastTouchY = e.touches.length === 1 && !t?.closest('.portal-target') ? e.touches[0].clientY : null;
+      const { clientX: x, clientY: y } = e.touches[0];
+      stroke = e.touches.length === 1 && teams().state === 'domainDetail' ? { x, y, atX: x, atY: y, path: 0 } : null;
     };
     const tmove = (e: TouchEvent) => {
       if (lastTouchY === null || e.touches.length !== 1) return;
-      const y = e.touches[0].clientY;
+      const { clientX: x, clientY: y } = e.touches[0];
+      if (stroke) {
+        stroke.path += Math.hypot(x - stroke.atX, y - stroke.atY);
+        stroke.atX = x;
+        stroke.atY = y;
+        if (closeAcc + swiped() > 140) {
+          closeAcc = 0;
+          stroke = null;
+          closeDomain();
+        }
+        return;
+      }
+      if (teams().state === 'cardFocused' || teams().state === 'domainDetail') return;
       // Finger down the screen = scrolling up.
       push((lastTouchY - y) * 1.6);
       lastTouchY = y;
     };
     const tend = () => {
       lastTouchY = null;
+      // (Two short ones are as good as one.)
+      closeAcc += swiped();
+      stroke = null;
     };
 
     const key = (e: KeyboardEvent) => {

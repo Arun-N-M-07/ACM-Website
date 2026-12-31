@@ -25,9 +25,9 @@ const nextConfig: NextConfig = {
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
     },
     {
-      // Large static media, the campus's map, the soundtrack and (future) GLB models:
+      // Large static media, the campus's map, the soundtrack, Explore's pictures and (future) GLB models:
       // kept for a week, and looked up again behind the visitor's back after that.
-      source: '/:dir(models|media|brand|offer|data|audio)/:path*',
+      source: '/:dir(models|media|brand|offer|data|audio|chapters)/:path*',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
     },
   ],

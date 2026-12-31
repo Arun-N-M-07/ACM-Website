@@ -15,15 +15,18 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { type Group, HalfFloatType, type Material, type Object3D, type Texture, Vector3, WebGLRenderTarget } from 'three';
+import { QUALITY } from '@/config/quality';
 import { backstage } from '@/experience/backstage';
 import { useExperience } from '@/store/experience';
 import { useLightAnchor } from '@/systems/lighting/lightPool';
 import { smoothstep } from '@/systems/camera/pose';
+import { Ice } from '../ice/Ice';
 import { cardCenter, composition, O } from '../layout';
 import { teamsFrame, teamsWorldActive } from '../state';
 import { Backdrop } from './Backdrop';
 import { DomainCards } from './DomainCards';
 import { teamsEnvironment } from './environment';
+import { behind } from './lean';
 import { ParticleField } from './ParticleField';
 import { Spine } from './Spine';
 import { Tunnel } from './Tunnel';
@@ -43,17 +46,19 @@ export function TeamsWorld() {
   const ready = useRef(false);
 
   // (Shared for the renderer's life — see environment.ts: never disposed per visit.)
-  const env = useMemo(() => teamsEnvironment(gl), [gl]);
+  const env = useMemo(() => teamsEnvironment(gl, Math.max(128, QUALITY[useExperience.getState().quality].environmentMap)), [gl]);
 
   // The frosted cards' transmission pass redraws only the spine behind them;
   // on smaller tiers it runs at reduced resolution (it's blurred anyway), and
   // a device that can't keep up (experience.degrade) steps it down the same way.
+  // (A phone draws more pixels to one than the others: the same frost, from fewer of them.)
   const quality = useExperience((s) => s.quality);
   const degrade = useExperience((s) => s.degrade);
   useEffect(() => {
     const r = gl as typeof gl & { transmissionResolutionScale?: number };
     const level = Math.max(0, (quality === 'high' ? 2 : quality === 'medium' ? 1 : 0) - degrade);
-    r.transmissionResolutionScale = [0.5, 0.75, 1][level];
+    r.transmissionResolutionScale = quality === 'phone' ? [0.5, 0.35, 0.25][degrade] : [0.5, 0.75, 1][level];
+    behind.uBehind.value = 1 / r.transmissionResolutionScale;
     return () => {
       r.transmissionResolutionScale = 1;
     };
@@ -193,6 +198,7 @@ export function TeamsWorld() {
       </group>
       <ParticleField comp={comp} />
       <DomainCards comp={comp} env={env} />
+      <Ice comp={comp} />
       <Tunnel />
     </group>
   );

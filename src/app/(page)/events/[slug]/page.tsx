@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { pad2 } from '@/components/archive/sections';
-import { EventActions, EventFacts, EventFlows, EventPager, EventPhotographs, EventProgramme, EventRelated, EventSection } from '@/components/page/EventParts';
+import { EventFacts, EventKind } from '@/components/archive/sections';
+import { EventActions, EventFlows, EventPager, EventPhotographs, EventProgramme, EventRelated, EventSection } from '@/components/page/EventParts';
 import { PageLink } from '@/components/page/PageLink';
 import { photoFile } from '@/components/editorial/Photo';
 import { EVENTS, eventBySlug } from '@/content/events';
@@ -39,24 +39,21 @@ export default async function EventPage({ params }: Props) {
   return (
     <article className="chapter-body page-body event-page">
       <header className="event-head">
-        <p className="event-crumb">
-          <PageLink href="/events">← All events</PageLink>
-          <span className="publication-label">{pad2(EVENTS.indexOf(event) + 1)} / {pad2(EVENTS.length)}</span>
-        </p>
+        <p className="event-crumb"><PageLink href="/events">← All events</PageLink></p>
         <h1>{event.title}</h1>
-        <p className="publication-kicker">{event.kind} · {event.cadence}{event.flagship ? ' · Flagship' : ''}</p>
+        <EventKind event={event} />
       </header>
 
       <div className="event-open">
         <div>
-          <p className="page-say">{event.summary}</p>
+          <p className="publication-lead">{event.summary}</p>
           <EventActions event={event} />
         </div>
         <EventFacts event={event} />
+        <EventPhotographs event={event} />
       </div>
 
-      <EventPhotographs event={event} />
-      {event.description !== event.summary && <EventSection label="About"><p className="event-about">{event.description}</p></EventSection>}
+      {event.description !== event.summary && <EventSection label="About"><p className="event-about" data-long={event.description.length > 400 || undefined}>{event.description}</p></EventSection>}
       <EventFlows event={event} />
       <EventProgramme event={event} />
       <EventRelated event={event} />

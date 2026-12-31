@@ -13,7 +13,7 @@
  */
 import { INTRO_CHAPTERS, introScrollAt, type IntroChapterId } from '@/intro/timeline';
 
-export type SegmentId = IntroChapterId | 'events' | 'portal' | 'teams' | 'return';
+export type SegmentId = IntroChapterId | 'events' | 'portal' | 'teams';
 
 /**
  * The Events (scenes/events). In order along the track:
@@ -52,25 +52,17 @@ const eventsVh = Object.values(EVENTS_VH).reduce((a, b) => a + b, 0);
 const PORTAL_VH = 210 * 0.94;
 /**
  * The Teams world: one continuous orbit of the spine — an establishing view,
- * the six domain cards, and the pull-back that closes the journey.
+ * the domains' cards — and, past the last of them, the way out of the journey,
+ * which is scrolled like everything before it (components/experience/passage).
+ * (With C_END, teams/layout: a card's step is 68.5vh.)
  */
-const TEAMS_VH = 610;
-/**
- * The return: a continuation past the last domain, in which the world comes apart into tiles and is
- * swallowed by the mist the opening begins in — and, inside it, the journey begins again
- * (components/experience/JourneyLoop). Long enough that the passage is the visitor's to scrub (on a
- * phone, more than a single fling). One finite track, read cyclically: nothing is appended, nothing
- * grows.
- */
-const RETURN_VH = 255;
-
+const TEAMS_VH = 656;
 const SEGMENT_WEIGHTS: { id: SegmentId; vh: number }[] = [
   // The opening's localized scroll density; later segments retain their own vh distances.
   ...INTRO_CHAPTERS.map((c) => ({ id: c.id as SegmentId, vh: introScrollAt(c.to) - introScrollAt(c.from) })),
   { id: 'events', vh: eventsVh },
   { id: 'portal', vh: PORTAL_VH },
   { id: 'teams', vh: TEAMS_VH },
-  { id: 'return', vh: RETURN_VH },
 ];
 
 export const SCROLL_LENGTH_VH = SEGMENT_WEIGHTS.reduce((s, x) => s + x.vh, 0);
@@ -164,9 +156,8 @@ export const CHAPTERS: ChapterDef[] = [
   ...INTRO_CHAPTERS.map((c) => ({ id: c.id, number: c.number, label: c.label, jumpTo: introAt(c.enterAt), segments: [c.id] as SegmentId[], intro: true })),
   { id: 'events', number: '06', label: 'Events', jumpTo: eventsAt('hub', 0.35), segments: ['events'] },
   { id: 'portal', number: '07', label: 'The Portal', jumpTo: SEGMENTS.portal.start + (SEGMENTS.portal.end - SEGMENTS.portal.start) * (PORTAL_DWELL + 0.08), segments: ['portal'] },
-  // Entered through the portal (navigation plays the travel), never jumped into. (Its return — into
-  // the mist, and round to the beginning — belongs to it.)
-  { id: 'teams', number: '08', label: 'The Crew', jumpTo: null, segments: ['teams', 'return'] },
+  // Entered through the portal (navigation plays the travel), never jumped into.
+  { id: 'teams', number: '08', label: 'The Crew', jumpTo: null, segments: ['teams'] },
 ];
 
 export function chapterForSegment(seg: SegmentId): ChapterId {

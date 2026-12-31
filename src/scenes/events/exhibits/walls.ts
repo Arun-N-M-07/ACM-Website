@@ -59,7 +59,8 @@ const headStart: WallDraw = (ctx, w, h, wall, u, t, info) => {
       ctx.fillRect(x + cw * 0.06, y - s * 9, cw * 0.88, s * 12);
       text(ctx, String(v), x + cw / 2, y, { family: 'mono', weight: 500, size: s * 6, color: hot ? '#10131a' : BONE, align: 'center' });
     });
-    text(ctx, done ? 'sorted ✓  — every journey starts with the fundamentals.' : `i = ${st.i}    j = ${st.j}    step ${k} / ${SORT.states.length - 1}`, w * 0.05, y0 + s * 58, {
+    // (An upright phone has the columns themselves there.)
+    if (!info.tall) text(ctx, done ? 'sorted ✓  — every journey starts with the fundamentals.' : `i = ${st.i}    j = ${st.j}    step ${k} / ${SORT.states.length - 1}`, w * 0.05, y0 + s * 58, {
       family: 'mono',
       size: s * 3.6,
       color: done ? '#9fd3a8' : DIM,
@@ -148,7 +149,7 @@ const codex: WallDraw = (ctx, w, h, wall, u, t, info) => {
     const rowH = s * 7.4;
     const tx = w * 0.05;
     PROBLEMS.forEach((p, i) => text(ctx, p, w * (0.5 + i * 0.07), y0 + s * 4, { family: 'mono', size: s * 3.4, color: DIM, align: 'center' }));
-    text(ctx, 'SOLVED', w * 0.95, y0 + s * 4, { family: 'mono', size: s * 3, color: DIM, align: 'right', tracking: 0.2 });
+    if (!info.tall) text(ctx, 'SOLVED', w * 0.95, y0 + s * 4, { family: 'mono', size: s * 3, color: DIM, align: 'right', tracking: 0.2 });
     teams.forEach((row, r) => {
       const y = y0 + s * 12 + r * rowH;
       ctx.fillStyle = r % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
@@ -191,7 +192,7 @@ const codex: WallDraw = (ctx, w, h, wall, u, t, info) => {
 
 // ─── C.O.D.E: the whiteboard round ─────────────────────────────────────────
 
-const BOXES: { label: string; x: number; y: number; at: number }[] = [
+export const BOXES: { label: string; x: number; y: number; at: number }[] = [
   { label: 'Client', x: 0.1, y: 0.55, at: 0.06 },
   { label: 'Load balancer', x: 0.3, y: 0.55, at: 0.16 },
   { label: 'API', x: 0.52, y: 0.4, at: 0.26 },
@@ -200,7 +201,7 @@ const BOXES: { label: string; x: number; y: number; at: number }[] = [
   { label: 'Cache', x: 0.74, y: 0.42, at: 0.44 },
   { label: 'Database', x: 0.74, y: 0.66, at: 0.5 },
 ];
-const ARROWS: [number, number, number][] = [
+export const ARROWS: [number, number, number][] = [
   [0, 1, 0.12],
   [1, 2, 0.24],
   [1, 3, 0.28],
@@ -217,20 +218,25 @@ const code: WallDraw = (ctx, w, h, wall, u, t, info) => {
     titleBand(ctx, w, h, info, '#16181c', 'rgba(22,24,28,0.55)');
     // Each box as wide as its label needs (and never narrower than the rest): the arrows run edge to
     // edge between them, so none crosses a word.
+    // (On an upright phone a label of two words goes on two lines, which leaves the arrows their room, and all of it stands
+    // a little lower: the topics have the line over it.)
     const label: TypeSpec = { family: 'serif', italic: true, size: s * 4.4, color: '#16181c', align: 'center' };
     applyType(ctx, label);
-    const bws = BOXES.map((b) => Math.max(w * 0.13, ctx.measureText(b.label).width + s * 5));
-    const bh = h * 0.1;
+    const words = BOXES.map((b) => (info.tall ? b.label.split(' ') : [b.label]));
+    const bws = words.map((l) => Math.max(w * 0.13, Math.max(...l.map((x) => ctx.measureText(x).width)) + s * 5));
+    const bh = h * (info.tall ? 0.115 : 0.1);
+    const down = info.tall ? h * 0.045 : 0;
+    const across = (x: number) => w * (info.tall ? 0.5 + (x - 0.42) * 1.12 : x);
     ctx.lineCap = 'round';
     ARROWS.forEach(([a, b, at]) => {
       const k = ramp(u, at, at + 0.06);
       if (k <= 0) return;
       const A = BOXES[a];
       const B = BOXES[b];
-      const x0 = w * A.x + bws[a] / 2;
-      const y0 = h * A.y;
-      const x1 = w * B.x - bws[b] / 2;
-      const y1 = h * B.y;
+      const x0 = across(A.x) + bws[a] / 2;
+      const y0 = h * A.y + down;
+      const x1 = across(B.x) - bws[b] / 2;
+      const y1 = h * B.y + down;
       ctx.strokeStyle = '#27415f';
       ctx.lineWidth = s * 0.6;
       ctx.beginPath();
@@ -253,21 +259,37 @@ const code: WallDraw = (ctx, w, h, wall, u, t, info) => {
       ctx.globalAlpha = k;
       ctx.strokeStyle = '#16181c';
       ctx.lineWidth = s * 0.55;
-      roundRect(ctx, w * b.x - bws[i] / 2, h * b.y - bh / 2, bws[i], bh, s * 1.5);
+      roundRect(ctx, across(b.x) - bws[i] / 2, h * b.y + down - bh / 2, bws[i], bh, s * 1.5);
       ctx.stroke();
-      text(ctx, b.label, w * b.x, h * b.y + s * 1.6, label);
+      words[i].forEach((l, j) => text(ctx, l, across(b.x), h * b.y + down + s * 1.6 + (j - (words[i].length - 1) / 2) * s * 4.7, label));
       ctx.globalAlpha = 1;
     });
     // The syllabus, as sticky notes (each topic set to fit its note).
     const noteW = w * 0.09;
+    let along = w * 0.05;
     (fact(info, 'Covers', 'OS · DBMS · Networks · System Design').split('·').map((x) => x.trim())).forEach((topic, i) => {
       const k = ramp(u, 0.58 + i * 0.05, 0.64 + i * 0.05);
       if (k <= 0) return;
       ctx.save();
       ctx.globalAlpha = k;
+      const paper = ['#f3d86b', '#9ed5b0', '#f2a6a0', '#a9c8f0'][i % 4];
+      // (On an upright phone side by side under the title, each as wide as its topic: beside the boxes there is no room to read them.)
+      if (info.tall) {
+        const note: TypeSpec = { family: 'sans', weight: 700, size: s * 4, color: '#1b1b1d', align: 'center' };
+        applyType(ctx, note);
+        const wide = ctx.measureText(topic).width + s * 5.4;
+        ctx.translate(along + wide / 2, h * 0.283);
+        ctx.rotate(((i % 3) - 1) * 0.02);
+        ctx.fillStyle = paper;
+        ctx.fillRect(-wide / 2, -s * 4.2, wide, s * 8.4);
+        text(ctx, topic, 0, s * 1.4, note);
+        ctx.restore();
+        along += wide + s * 2.6;
+        return;
+      }
       ctx.translate(w * (0.88 + (i % 2) * 0.05), h * (0.34 + i * 0.13));
       ctx.rotate(((i % 3) - 1) * 0.05);
-      ctx.fillStyle = ['#f3d86b', '#9ed5b0', '#f2a6a0', '#a9c8f0'][i % 4];
+      ctx.fillStyle = paper;
       ctx.fillRect(-noteW / 2, -h * 0.05, noteW, h * 0.1);
       // (A topic longer than its note goes on two lines, rather than smaller.)
       const note: TypeSpec = { family: 'sans', weight: 700, size: s * 3.1, color: '#1b1b1d', align: 'center' };
@@ -279,7 +301,7 @@ const code: WallDraw = (ctx, w, h, wall, u, t, info) => {
     });
     if (u > 0.86) {
       ctx.save();
-      ctx.translate(w * 0.3, h * 0.86);
+      ctx.translate(w * 0.3, h * (info.tall ? 0.905 : 0.86));
       ctx.rotate(-0.06);
       ctx.strokeStyle = '#1f6f3f';
       ctx.lineWidth = s * 0.8;
@@ -322,6 +344,9 @@ const code: WallDraw = (ctx, w, h, wall, u, t, info) => {
 
 // ─── MasterClass: the lecture ──────────────────────────────────────────────
 
+/** How many slides there are. */
+export const SLIDES = 4;
+
 const masterclass: WallDraw = (ctx, w, h, wall, u, t, info) => {
   const s = h / 100;
   if (wall === 'back') {
@@ -329,10 +354,9 @@ const masterclass: WallDraw = (ctx, w, h, wall, u, t, info) => {
     ctx.fillRect(0, 0, w, h);
     titleBand(ctx, w, h, info);
     // The screen.
-    const sx = w * 0.2;
-    const sy = h * 0.32;
-    const sw = w * 0.6;
-    const sh = h * 0.56;
+    // (All of the wall an upright phone sees, and its small lettering larger there.)
+    const [sx, sy, sw, sh] = info.tall ? [w * 0.05, h * 0.3, w * 0.9, h * 0.6] : [w * 0.2, h * 0.32, w * 0.6, h * 0.56];
+    const small = info.tall ? 1.45 : 1;
     ctx.fillStyle = '#f4efe6';
     ctx.fillRect(sx, sy, sw, sh);
     const slides = [
@@ -343,11 +367,11 @@ const masterclass: WallDraw = (ctx, w, h, wall, u, t, info) => {
     ];
     const i = Math.min(slides.length - 1, Math.floor(ramp(u, 0.02, 0.98) * slides.length));
     const sl = slides[i];
-    text(ctx, sl.k, sx + sw * 0.06, sy + sh * 0.18, { family: 'mono', size: s * 3, color: '#8a6d45', tracking: 0.26 });
+    text(ctx, info.tall ? sl.k[0] + sl.k.slice(1).toLowerCase() : sl.k, sx + sw * 0.06, sy + sh * 0.18, { family: 'mono', size: s * 3 * small, color: '#8a6d45', tracking: info.tall ? 0 : 0.26 });
     sl.t.split('\n').forEach((line, n) =>
       text(ctx, line, sx + sw * 0.06, sy + sh * (0.45 + n * 0.2), { family: 'serif', italic: n > 0, size: fitSize(ctx, line, sw * 0.88, { family: 'serif', size: s * 8 }, s * 8), color: '#1b1814' }),
     );
-    text(ctx, `${i + 1} / ${slides.length}`, sx + sw * 0.94, sy + sh * 0.9, { family: 'mono', size: s * 2.6, color: '#8a6d45', align: 'right' });
+    text(ctx, `${i + 1} / ${slides.length}`, sx + sw * 0.94, sy + sh * 0.9, { family: 'mono', size: s * 2.6 * small, color: '#8a6d45', align: 'right' });
     return;
   }
   // Slatted wood acoustic panels, with a line of type.
@@ -375,9 +399,15 @@ const prodigy: WallDraw = (ctx, w, h, wall, u, t, info) => {
     ctx.strokeStyle = 'rgba(239,233,223,0.18)';
     ctx.setLineDash([s * 1.2, s * 1.2]);
     ctx.lineWidth = s * 0.3;
-    ctx.strokeRect(w * 0.23, y0 + s * 4, w * 0.54, h - y0 - s * 16);
+    ctx.strokeRect(w * (info.tall ? 0.07 : 0.23), y0 + s * 4, w * (info.tall ? 0.86 : 0.54), h - y0 - s * 16);
     ctx.setLineDash([]);
     const done = u > 0.9;
+    // (On an upright phone as it is written, and as large as it is to be read.)
+    if (info.tall) {
+      const line = done ? `${fact(info, 'Legacy', 'More than 15 years')}  ·  ${fact(info, 'For')}` : fact(info, 'Scale');
+      text(ctx, line, w / 2, h * 0.952, { family: 'serif', size: fitSize(ctx, line, w * 0.9, { family: 'serif', size: s * 4.4 }, s * 4.4), color: done ? '#f2b09a' : DIM, align: 'center' });
+      return;
+    }
     text(ctx, done ? `${fact(info, 'Legacy', 'More than 15 years').toUpperCase()}  ·  ${fact(info, 'For').toUpperCase()}` : `${fact(info, 'Scale').toUpperCase()}`, w / 2, h * 0.95, {
       family: 'mono',
       size: s * 3,
@@ -545,6 +575,11 @@ const techTalks: WallDraw = (ctx, w, h, wall, _u, _t, info) => {
   const s = h / 100;
   if (wall === 'back') {
     titleBand(ctx, w, h, info);
+    // (An upright phone doesn't see the side walls, which say so.)
+    if (info.tall) {
+      const on = fact(info, 'Topics');
+      text(ctx, on, w * 0.05, h * 0.262, { family: 'serif', size: fitSize(ctx, on, w * 0.9, { family: 'serif', size: s * 5 }, s * 5), color: DIM });
+    }
     return;
   }
   // Toward the stage end of each side wall (the left wall's canvas runs portal → back, the right's back → portal).
@@ -627,6 +662,11 @@ const patternx: WallDraw = (ctx, w, h, wall, u, _t, info) => {
       ctx.beginPath();
       ctx.arc(x, railY, s * (i === stage ? 0.8 : 0.5), 0, Math.PI * 2);
       ctx.fill();
+      // (On an upright phone the word of the stage it is at, alone, and to be read.)
+      if (info.tall) {
+        if (i === Math.max(0, stage)) text(ctx, st.word, x, railY - s * 3, { family: 'mono', size: s * 4.4, color: '#ffffff', align: align(i) });
+        return;
+      }
       const y = crowded && i % 2 === 1 ? railY + s * 1.6 + size : railY - s * 2;
       text(ctx, st.word.toUpperCase(), x, y, { family: 'mono', size, color: i === stage ? '#ffffff' : on ? BONE : DIM, tracking: 0.2, align: align(i) });
     });
@@ -740,7 +780,7 @@ const openSource: WallDraw = (ctx, w, h, wall, u, _t, info) => {
     titleBand(ctx, w, h, info);
     // (The wall itself is built in front of this: main, the branches, the field, the rings.) Main is named where it begins.
     const g = OSS_WALL;
-    text(ctx, 'main', w * g.mainFrom, h * (g.mainY - 0.028), { family: 'mono', size: s * 2.6, color: DIM, tracking: 0.08 });
+    text(ctx, 'main', w * g.mainFrom, h * (g.mainY - 0.028), { family: 'mono', size: s * (info.tall ? 4 : 2.6), color: DIM, tracking: info.tall ? 0 : 0.08 });
     // The key, over the wall: each step lights as the work reaches it.
     const steps: [string, number][] = [
       ['FORK', OSS_U.fork(0) + 0.05],
@@ -756,7 +796,8 @@ const openSource: WallDraw = (ctx, w, h, wall, u, _t, info) => {
     const arrowW = ctx.measureText(arrow).width;
     let x = w * g.fieldLeft;
     const y = h * 0.305;
-    steps.forEach(([label, at], i) => {
+    // (On an upright phone they would be too small to read, and the work itself shows them.)
+    if (!info.tall) steps.forEach(([label, at], i) => {
       text(ctx, label, x, y, { ...font, color: u >= at ? BONE : 'rgba(239,233,223,0.32)' });
       x += widths[i];
       if (i < steps.length - 1) {
@@ -768,8 +809,10 @@ const openSource: WallDraw = (ctx, w, h, wall, u, _t, info) => {
     const k = sstep(u, OSS_U.head[0], OSS_U.head[1]);
     if (k > 0.01) {
       ctx.globalAlpha = k;
-      text(ctx, 'Merged', w * g.mainTo, h * 0.585, { family: 'serif', italic: true, size: s * 4, color: '#f4ecdc', align: 'right' });
-      text(ctx, 'upstream.', w * g.mainTo, h * 0.635, { family: 'serif', italic: true, size: s * 4, color: '#f4ecdc', align: 'right' });
+      // (Clear of the branches that come up beside it, on an upright phone.)
+      const right = info.tall ? w * 0.95 : w * g.mainTo;
+      text(ctx, 'Merged', right, h * 0.585, { family: 'serif', italic: true, size: s * 4, color: '#f4ecdc', align: 'right' });
+      text(ctx, 'upstream.', right, h * 0.635, { family: 'serif', italic: true, size: s * 4, color: '#f4ecdc', align: 'right' });
     }
     ctx.globalAlpha = 1;
     return;

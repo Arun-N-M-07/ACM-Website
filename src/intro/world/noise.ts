@@ -2,7 +2,8 @@
  * Procedural textures for the film's air (no image files are downloaded):
  * a tileable value-noise FBM, and a soft round glow.
  */
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping } from 'three';
+import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping } from 'three';
+import { softTexture } from '@/systems/textures/soft';
 
 /** Deterministic hash → 0..1. */
 export const hash = (x: number, y: number, s = 0) => {
@@ -16,7 +17,8 @@ export const hash = (x: number, y: number, s = 0) => {
  * non-repeating billows from one texture.
  */
 export function noiseTexture(size = 256) {
-  const tex = new CanvasTexture(noiseCanvas(size));
+  const { canvas, data } = noiseCanvas(size);
+  const tex = softTexture(canvas, data);
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.colorSpace = NoColorSpace;
   tex.minFilter = LinearMipmapLinearFilter;
@@ -28,9 +30,9 @@ export function noiseTexture(size = 256) {
 /**
  * The noise itself, drawn once per size and shared: the mist, the cloud and the story all ask for
  * the same field (each gets its own texture over it, to own and dispose), and drawing it is a
- * quarter of a million pixels of octaves on the main thread.
+ * quarter of a million pixels of octaves on the main thread. (With its numbers as they were made: textures/soft.)
  */
-const drawn = new Map<number, HTMLCanvasElement>();
+const drawn = new Map<number, { canvas: HTMLCanvasElement; data: Uint8ClampedArray }>();
 function noiseCanvas(size: number) {
   const cached = drawn.get(size);
   if (cached) return cached;
@@ -81,8 +83,9 @@ function noiseCanvas(size: number) {
     for (let k = 0; k < sum.length; k++) img.data[k * 4 + ch] = Math.round((sum[k] / norm) * 255);
   });
   ctx.putImageData(img, 0, 0);
-  drawn.set(size, canvas);
-  return canvas;
+  const made = { canvas, data: img.data };
+  drawn.set(size, made);
+  return made;
 }
 
 /** A soft round glow (for lights seen through mist). */
@@ -98,7 +101,7 @@ export function glowTexture(size = 128) {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  const tex = new CanvasTexture(canvas);
+  const tex = softTexture(canvas);
   tex.colorSpace = NoColorSpace;
   tex.needsUpdate = true;
   return tex;

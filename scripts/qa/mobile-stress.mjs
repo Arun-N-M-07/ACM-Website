@@ -81,14 +81,18 @@ async function outside(page) {
 }
 async function intro(page, beat) { await outside(page); await page.evaluate((t) => window.__acm.intro.at(t), beat); await sleep(350); }
 async function crew(page, i) { await page.evaluate((i) => window.__acm.teams.domain(i), i); await sleep(650); }
+/** The beginning again, as a visitor goes there: from Explore. (It opens at the chapter one is in: the first has to be brought into view.) */
+async function beginning(page) { await tap(page, '.ctl-index'); await page.waitForSelector('.index-chapters'); await sleep(500); await page.$eval('.index-chapters li:first-child button', (e) => e.scrollIntoView({ block: 'nearest', inline: 'center' })); await sleep(500); await tap(page, '.index-chapters li:first-child button'); await until(page, () => !window.__acm.teams.snapshot().inside && window.__acm.fx.fade < 0.01, 12000); await sleep(600); }
 async function hub(page) { await outside(page); await page.evaluate(() => window.__acm.jump(window.__acm.events.hubRest)); await sleep(900); }
 async function portal(page) { await outside(page); await page.evaluate(() => { const a = window.__acm, s = a.segments.portal; a.jump(s.start + (s.end - s.start) * 0.9); }); await until(page, () => window.__acm.teams.snapshot().state === 'portalIdle'); await sleep(500); }
 async function swipe({ page, cdp }, delta, duration = 200) {
   const v = page.viewport(); const x = v.width * 0.25, y = delta > 0 ? v.height * 0.78 : v.height * 0.22;
   const count = Math.max(2, Math.round(duration / 16));
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
-  for (let i = 1; i <= count; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - delta * i / count, id: 1 }] }); await sleep(duration / count); }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // (A page that has given way to another answers no more: it isn't waited for.)
+  const send = (type, touchPoints) => Promise.race([cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), sleep(400)]);
+  await send('touchStart', [{ x, y, id: 1 }]);
+  for (let i = 1; i <= count; i++) { await send('touchMove', [{ x, y: y - delta * i / count, id: 1 }]); await sleep(duration / count); }
+  await send('touchEnd', []);
 }
 async function hold(ctx, duration, cancel = false) {
   const p = await centre(ctx.page, '.portal-target');
@@ -119,18 +123,18 @@ async function domain(ctx, i, label) {
   check(opened && s.teams.selected === i && s.teams.focus > 0.999, `${label}: real tap enters domain ${i}`, s.teams);
   if (!opened) return;
   await sleep(250);
-  const cards = await ctx.page.$$eval('.hand-card', (els) => els.map((el) => ({ text: el.textContent.trim(), disabled: el.disabled, drawn: el.getAttribute('aria-pressed') })));
+  const cards = await ctx.page.$$eval('.domain-detail .hand-card', (els) => els.map((el) => ({ text: el.textContent.trim(), disabled: el.disabled, drawn: el.getAttribute('aria-pressed') })));
   check(cards.every((c) => c.drawn !== 'true'), `${label}: domain ${i} opens with no member drawn unasked`, cards);
   check(cards.length > 0 && cards.every((c) => c.text && !c.disabled), `${label}: domain ${i} has accessible member cards`, cards);
   if (i === 0) check(['Visvam Srinivasan', 'Sankara Krishnan P', 'Purushothaman V', 'Manesh Ram'].every((name) => cards.some((c) => c.text.includes(name))), `${label}: CORE preserves all four officers`);
   if (i === 1) check(cards.some((c) => c.text.includes('Prithvi')), `${label}: Prithvi remains in Web/App`);
   if (i === 5) check(cards.some((c) => c.text.includes('Varshhaa')), `${label}: Varshhaa remains in HR/Logistics`);
-  await tap(ctx.page, '.hand-card');
+  await tap(ctx.page, '.domain-detail .hand-card');
   await sleep(500);
-  check(await ctx.page.$eval('.hand-card', (b) => b.getAttribute('aria-pressed') === 'true'), `${label}: member can be drawn by touch`);
+  check(await ctx.page.$eval('.domain-detail .hand-card', (b) => b.getAttribute('aria-pressed') === 'true'), `${label}: member can be drawn by touch`);
   await ctx.page.keyboard.press('Escape');
   await sleep(300);
-  check(await ctx.page.$eval('.hand-card', (b) => b.getAttribute('aria-pressed') === 'false'), `${label}: member Escape returns it to the hand`);
+  check(await ctx.page.$eval('.domain-detail .hand-card', (b) => b.getAttribute('aria-pressed') === 'false'), `${label}: member Escape returns it to the hand`);
   await tap(ctx.page, '.domain-controls button[aria-label="Close"]');
   check(await until(ctx.page, () => window.__acm.teams.snapshot().state === 'teamsActive'), `${label}: touch Close returns domain ${i}`);
   const restored = await snapshot(ctx.page);
@@ -189,7 +193,7 @@ async function touch() {
 }
 async function resize() {
   const ctx = await boot('resize');
-  for (const [name, fixture] of [['gas', () => intro(ctx.page, -13)], ['building', () => intro(ctx.page, 95)], ['cloud', () => intro(ctx.page, 147)], ['events', () => hub(ctx.page)], ['room', async () => { await hub(ctx.page); await ctx.page.evaluate(() => window.__acm.jump(window.__acm.events.room(6, 0.55))); await sleep(500); }], ['crew', () => crew(ctx.page, 4)], ['final', () => crew(ctx.page, 6)], ['loop', async () => { await crew(ctx.page, 6); await ctx.page.evaluate(() => { const a = window.__acm, r = a.segments.return; a.jump(r.start + 0.72 * (r.end - r.start)); }); await sleep(1100); }]]) {
+  for (const [name, fixture] of [['gas', () => intro(ctx.page, -13)], ['building', () => intro(ctx.page, 95)], ['cloud', () => intro(ctx.page, 147)], ['events', () => hub(ctx.page)], ['room', async () => { await hub(ctx.page); await ctx.page.evaluate(() => window.__acm.jump(window.__acm.events.room(6, 0.55))); await sleep(500); }], ['crew', () => crew(ctx.page, 4)], ['final', () => crew(ctx.page, 6)], ['half-way out', async () => { await crew(ctx.page, 6); await sleep(400); /* (Stopped there: it goes by itself.) */ await ctx.page.evaluate(() => Object.assign(window.__acm.passage, { is: 'gone', k: 0.45, plain: false })); await sleep(700); check(await ctx.page.evaluate(() => window.__acm.fx.wall > 0.5 && window.__acm.fx.wall < 0.95), 'half-way out: it is'); }]]) {
     await fixture();
     let prev = await snapshot(ctx.page);
     for (const [width, height] of [[390, 744], [390, 900], [844, 390], [390, 844]]) {
@@ -230,22 +234,36 @@ async function loops() {
     for (const i of [0, 6, 8]) { await ctx.page.evaluate((i) => window.__acm.jump(window.__acm.events.room(i, 0.7)), i); await sleep(400); }
     await portal(ctx.page); await hold(ctx, 2200); await until(ctx.page, () => window.__acm.teams.snapshot().state === 'teamsActive'); await sleep(1600);
     for (let i = 0; i < 7; i++) await domain(ctx, i, `loop ${loop}`);
-    // Place just BEFORE the real seam, then CROSS it with actual user input.
-    await ctx.page.evaluate(() => { const a = window.__acm, r = a.segments.return; a.jump(r.start + 0.78 * (r.end - r.start)); }); await sleep(1100);
-    await swipe(ctx, 150, 220); await sleep(1700);
+    // Over towards the page, set going by actual user input, until the mosaic has closed over much of it; taken back; and to the beginning.
+    await crew(ctx.page, 6); await sleep(600); await swipe(ctx, 60, 90);
+    check(await until(ctx.page, () => window.__acm.passage.is === 'out' && window.__acm.passage.k > 0.3, 3000), `loop ${loop}: real forward touch sets it going from the last card`);
+    await ctx.page.keyboard.press('Escape');
+    check(await until(ctx.page, () => location.pathname === '/journey' && window.__acm.passage.is === 'here' && window.__acm.passage.k === 0 && window.__acm.fx.wall === 0 && !document.querySelector('.mosaic').dataset.is && !('still' in document.documentElement.dataset), 4000), `loop ${loop}: and Escape takes it back`);
+    await sleep(500); await beginning(ctx.page);
     let s = await snapshot(ctx.page);
-    check(!s.teams.inside && s.target < 0.05, `loop ${loop}: real forward touch crosses end→start`, s);
-    // Reverse the same seam with touch, then continue into the last Crew card.
-    await swipe(ctx, -190, 240); await sleep(1800); s = await snapshot(ctx.page);
-    check(s.teams.inside && s.target > 0.85, `loop ${loop}: real reverse touch crosses start→end`, s);
-    // Canonical sample point, after exercising both seams and all seven member hands.
-    await ctx.page.evaluate(() => { const a = window.__acm, r = a.segments.return; a.jump(r.start + 0.78 * (r.end - r.start)); }); await sleep(900); await swipe(ctx, 150, 220); await sleep(1600);
+    check(!s.teams.inside && s.target < 0.05, `loop ${loop}: from Explore, the beginning again`, s);
+    // Reverse at the start with touch: the film's first frame is where the journey begins, and there is nothing before it.
+    const first = await ctx.page.evaluate(() => { window.__acm.intro.at(-44); return window.__acm.progress.target; }); await sleep(500);
+    for (let n = 0; n < 3; n++) { await swipe(ctx, -420, 200); await sleep(300); }
+    await sleep(900); s = await snapshot(ctx.page);
+    check(!s.teams.inside && Math.abs(s.target - first) < 1e-4, `loop ${loop}: real reverse touch holds at the start`, s);
+    // Canonical sample point, after exercising both ends and all seven member hands.
     await intro(ctx.page, 0); await sleep(600); samples.push(await resources(ctx.page, `loop ${loop}`));
   }
   const warm = samples[1], end = samples.at(-1);
   check(end.memory.geometries <= warm.memory.geometries && end.memory.textures <= warm.memory.textures && end.memory.programs <= warm.memory.programs, 'five loops: GPU resources plateau after warming', samples.map((s) => s.memory));
   check(end.listeners <= warm.listeners && end.dom <= warm.dom + 4, 'five loops: listener identities and DOM do not accumulate', samples.map((s) => ({ listeners: s.listeners, dom: s.dom })));
   check(end.heap === undefined || end.heap <= warm.heap + 8 * 1048576, 'five loops: collected JS heap remains within 8MiB of warmed state', samples.map((s) => s.heap));
+  // And on from the last card, which is where the journey leads: the chapter's pages; and up past the top of them, and it is the journey again. A swipe each.
+  await crew(ctx.page, 6); await sleep(600);
+  await swipe(ctx, 300, 200);
+  check(await until(ctx.page, () => /^\/archive\/?$/.test(location.pathname) && !!document.querySelector('.chapter-title') && !('arriving' in document.documentElement.dataset), 9000), 'real forward touch from the last card opens the pages');
+  await sleep(900);
+  check((await ctx.page.evaluate(() => scrollY)) === 0, 'at their top');
+  // (The browser cuts off a line to a page as it puts it back.)
+  await swipe(ctx, -260, 320).catch(async () => { ctx.cdp = await ctx.page.createCDPSession(); });
+  const home = () => location.pathname === '/journey' && window.__acm?.passage.is === 'here' && window.__acm.passage.k === 0;
+  check((await until(ctx.page, home, 60000)) && (await ctx.page.evaluate(() => Math.round(window.__acm.teams.snapshot().c))) === 6, 'real reverse touch at the top of the page leads back up to the last card');
   await ctx.page.close();
 }
 async function reduced() {
@@ -258,10 +276,14 @@ async function reduced() {
   // (Arrived: the page is put where the first card is.)
   await sleep(600);
   for (let i = 0; i < 7; i++) await domain(ctx, i, 'reduced');
-  await ctx.page.keyboard.press('n'); await sleep(800);
-  check(!(await snapshot(ctx.page)).teams.inside, 'reduced N past final domain loops to opening still');
+  await crew(ctx.page, 6); await beginning(ctx.page);
+  check(!(await snapshot(ctx.page)).teams.inside, 'reduced: from Explore, the opening still again');
   await ctx.page.keyboard.press('p'); await sleep(800);
-  check((await snapshot(ctx.page)).teams.inside, 'reduced P before opening still returns to Crew');
+  check(!(await snapshot(ctx.page)).teams.inside, 'reduced P before the opening still stays at it');
+  await crew(ctx.page, 5); await ctx.page.keyboard.press('n'); await sleep(900);
+  check(Math.abs((await snapshot(ctx.page)).teams.c - 6) < 0.02 && (await ctx.page.evaluate(() => window.__acm.passage.is)) === 'here', 'reduced N to the final domain, where it holds');
+  await ctx.page.keyboard.press('n');
+  check(await until(ctx.page, () => /^\/archive\/?$/.test(location.pathname) && !!document.querySelector('.chapter-title'), 6000), 'reduced N past it opens the pages');
   await ctx.page.close();
 }
 async function lifecycle() {
@@ -275,7 +297,7 @@ async function lifecycle() {
   // (A page of its own: one that has been frozen this way counts as hidden once it is reloaded, and a hidden page draws nothing.)
   await ctx.page.close();
   ctx = await boot('reloads');
-  for (const [label, fixture] of [['Intro', () => intro(ctx.page, 95)], ['Events', () => hub(ctx.page)], ['Crew', () => crew(ctx.page, 6)], ['loop', async () => { await crew(ctx.page, 6); await ctx.page.evaluate(() => { const a = window.__acm, r = a.segments.return; a.jump(r.start + 0.72 * (r.end - r.start)); }); await sleep(700); }], ['repeated', () => intro(ctx.page, 147)]]) {
+  for (const [label, fixture] of [['Intro', () => intro(ctx.page, 95)], ['Events', () => hub(ctx.page)], ['Crew', () => crew(ctx.page, 6)], ['on the way out', async () => { await crew(ctx.page, 6); await ctx.page.keyboard.press('Space'); check(await until(ctx.page, () => window.__acm.passage.is === 'out' && window.__acm.passage.k > 0.1, 3000), 'on the way out: it is'); }], ['repeated', () => intro(ctx.page, 147)]]) {
     await fixture(); await ctx.page.reload({ waitUntil: 'domcontentloaded' }); await ctx.page.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
     await tap(ctx.page, '[aria-label="Enter silently"]'); await sleep(1000); const s = await assertScene(ctx.page, `${label}: reload`);
     check(!s.teams.inside && s.events.selected === -1 && s.target < 0.05, `${label}: reload starts deterministically, no stale selection`, s);

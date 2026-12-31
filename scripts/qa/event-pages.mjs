@@ -144,29 +144,23 @@ await Promise.all([
     assert.equal(html.split(`href="${reportHref}"`).length - 1, 1, 'once in the complete edition');
   })] : []),
 ]);
-// (By itself: the clipboard is only for the window in front.)
-await check('shared: the address on the clipboard, or a phone’s own share sheet', async (page, context) => {
-  await page.setViewport(DESK);
-  await context.overridePermissions(new URL(base).origin, ['clipboard-read', 'clipboard-sanitized-write']);
-  await page.goto(`${base}/events/codher?from=somewhere#x`, { waitUntil: 'networkidle0' });
-  const share = '.event-acts button';
-  await page.bringToFront();
-  await page.click(share);
-  await page.waitForFunction((s) => document.querySelector(s).textContent === 'Link copied', { timeout: 3000 }, share);
-  assert.equal(bare(await page.evaluate(() => navigator.clipboard.readText())), `${new URL(base).origin}/events/codher`);
-  await page.waitForFunction((s) => document.querySelector(s).textContent === 'Share this page', { timeout: 5000 }, share);
-  // Where the clipboard is refused, the address is shown, to be copied by hand.
-  await context.overridePermissions(new URL(base).origin, ['clipboard-read']);
-  const offered = new Promise((done) => page.once('dialog', async (d) => { done(d.defaultValue()); await d.dismiss(); }));
-  await page.click(share);
-  assert.equal(bare((await Promise.race([offered, wait(3000)])) ?? ''), `${new URL(base).origin}/events/codher`);
-  const phone = await context.newPage();
-  await phone.setViewport(PHONE);
-  await phone.evaluateOnNewDocument(() => { navigator.share = async (d) => { window.__shared = d; }; });
-  await phone.goto(`${base}/events/codher`, { waitUntil: 'networkidle0' });
-  await phone.tap(share);
-  await phone.waitForFunction(() => !!window.__shared, { timeout: 3000 });
-  assert.deepEqual(await phone.evaluate(() => ({ ...window.__shared, url: window.__shared.url.replace(/([^/])\/$/, '$1') })), { title: 'CodHer · ACM-CEG', url: `${new URL(base).origin}/events/codher` });
+// What can be done about an event is what its record has a link for: nothing else is there to press, and where there is nothing, no row for it.
+await check('only what an event has a link for can be pressed', async (page) => {
+  for (const size of [PHONE, DESK]) {
+    await page.setViewport(size);
+    for (const e of EVENTS) {
+      await page.goto(`${base}/events/${e.slug}`, { waitUntil: 'domcontentloaded' });
+      const there = await page.evaluate(() => ({
+        buttons: [...document.querySelectorAll('main button')].map((b) => b.textContent),
+        acts: [...document.querySelectorAll('.event-acts li')].map((li) => li.querySelector('a')?.getAttribute('href') ?? li.textContent),
+        row: !!document.querySelector('.event-acts'),
+        share: /share this page/i.test(document.body.textContent),
+      }));
+      assert.deepEqual([there.buttons, there.share], [[], false], `${e.slug}: nothing to share it with`);
+      assert.equal(there.row, there.acts.length > 0, `${e.slug}: no empty row`);
+      assert.ok(there.acts.every((href) => /^https:/.test(href)), `${e.slug}: ${there.acts}`);
+    }
+  }
 });
 await browser.close();
 console.log(failures.length ? `\n${failures.length} FAILED: ${failures.join('; ')}` : '\nall passed');

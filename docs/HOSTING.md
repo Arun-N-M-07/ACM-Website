@@ -11,7 +11,7 @@ Every page is made when the site is built — the nine events' too, each at its 
 **Before building**
 
 - `NEXT_PUBLIC_SITE_URL` — the address the site will have, if it isn't `https://auceg.acm.org` (share cards, the sitemap and canonical links are written with it): `NEXT_PUBLIC_SITE_URL=https://example.org npm run build`.
-- **The soundtrack** isn't in the repository (docs/ASSETS.md §2). Without the file the site is silent and its sound buttons are hidden.
+- **The soundtrack** isn't in the repository (docs/ASSETS.md §2). Without the file the journey has no music; everything else on the site is heard all the same (docs/SOUND.md).
 - `npm run reports` says which events still have no report link, and whether the ones given open for anyone.
 
 **As plain files**

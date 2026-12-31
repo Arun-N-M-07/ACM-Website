@@ -7,6 +7,7 @@
     "media:scan": "node scripts/scan-media.mjs",
     "campus:build": "node scripts/build-campus.mjs",
     "photos": "node scripts/photos.mjs",
+    "chapters": "node scripts/chapters.mjs",
     "reports": "node scripts/reports.mjs",
     "predev": "node scripts/scan-media.mjs && node scripts/photos.mjs",
     "dev": "next dev",

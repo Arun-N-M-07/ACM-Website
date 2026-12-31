@@ -44,7 +44,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // (A page's first script may mark it before React arrives: lib/visits.)
     <html lang="en" className={geist.variable} suppressHydrationWarning>
-      <body>
+      {/* (And some browser extensions write on the body before React does.) */}
+      <body suppressHydrationWarning>
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }} />
       </body>

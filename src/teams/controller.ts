@@ -113,14 +113,22 @@ export function pickCard(camera: PerspectiveCamera, x: number, y: number, proxim
   return best;
 }
 
+/** A cursor is about among the cards, and nothing lies over them (the menu, a record). What only plays with them (./ice) asks this first. */
+export function cursorAbout() {
+  const f = teamsFrame;
+  if (!f.inside || !f.pointer.active || f.reveal <= 0.9 || fx.wall > 0 || teams().state !== 'teamsActive') return false;
+  const ex = experience();
+  return !ex.menuOpen && !ex.dossier && !ex.textVersionOpen;
+}
+
 // ─── Per-frame update ────────────────────────────────────────────────────────
 
 const HOLDABLE = new Set(['outside', 'portalIdle', 'portalHolding']);
 let lastHover = -1;
 
 let lastCamera: PerspectiveCamera | null = null;
-/** Card under a screen point (NDC), using the camera as last placed. */
-export const pickAt = (x: number, y: number) => (lastCamera ? pickCard(lastCamera, x, y) : -1);
+/** Card under a screen point (NDC), using the camera as last placed. (None once the world is letting go, past the last one.) */
+export const pickAt = (x: number, y: number) => (lastCamera && !fx.wall ? pickCard(lastCamera, x, y) : -1);
 
 const _sc = new Vector3();
 /** Where card i's centre is on screen (CSS px) — for the QA harness. */
@@ -314,7 +322,7 @@ export function evaluateTeamsShot(dt: number, time: number, aspect: number, prev
   f.cVel += (v - f.cVel) * e(RATE.camera);
   f.cardVel += (v - f.cardVel) * e(RATE.cards);
   f.spineVel += (v - f.spineVel) * e(RATE.spine);
-  orbitShot(f.c, cp, A);
+  orbitShot(f.c + f.sink, cp, A);
   // The world is revealed as the camera comes out through the back of the letters.
   f.reveal = f.arrival * (f.c >= 0 ? 1 : letterClearance(A.pos.z));
 

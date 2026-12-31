@@ -17,13 +17,11 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArchiveLayerControls } from '@/components/archive/ArchiveLayerControls';
-import { enterJourney, startScore } from '@/components/experience/entry';
+import { enterJourney, startScoreSoon } from '@/components/experience/entry';
 import { Experience } from '@/components/experience/Experience';
-import { MUSIC } from '@/config/music';
-import { isAvailable } from '@/content/media';
 import { backstage } from '@/experience/backstage';
+import { asked } from '@/lib/hearing';
 import { useExperience } from '@/store/experience';
-import { music } from '@/systems/audio/music';
 
 /** The chapter as a page, over the journey: fetched and set out when somebody asks to read it. */
 const ArchiveDocument = dynamic(() => import('@/components/archive/ArchiveDocument').then((m) => m.ArchiveDocument), { ssr: false });
@@ -90,24 +88,12 @@ export default function World() {
   useEffect(() => {
     const offer = document.querySelector<HTMLElement>('.offer');
     if (!offer) return;
-    // The score starts with the press. If it can't be heard a moment later (the press came before this was here to
-    // hear it, and the browser wants sound to start in a click; the file is slow), the next touch or key starts it.
-    const gestures = ['touchend', 'click', 'keydown'] as const;
-    const again = () => {
-      gestures.forEach((g) => window.removeEventListener(g, again, true));
-      if (music.wantsSound && !music.running) startScore();
-    };
-    let heard = 0;
-    let begin = 0;
+    let never: (() => void) | null = null;
     const press = () => {
       useExperience.getState().set({ asleep: false });
-      if (!isAvailable(MUSIC.src)) return;
-      // (A moment after it, so that the screen answers first: setting up the sound holds the page a tenth of a second on
-      // a phone. It is still the press's to start: browsers allow a second.)
-      begin = window.setTimeout(startScore, 40);
-      heard = window.setTimeout(() => {
-        if (!music.running) gestures.forEach((g) => window.addEventListener(g, again, true));
-      }, 2500);
+      // The opening stays silent; the journey keeps the visitor's existing audio preference.
+      if (asked() === false) return;
+      never = startScoreSoon();
     };
     if (offer.dataset.state === 'holding') press();
     // Back at the front door's address: that page again, at its choice (start.ts). The world goes with this one.
@@ -133,9 +119,7 @@ export default function World() {
     offer.addEventListener('enter', press);
     offer.addEventListener('entered', show);
     return () => {
-      window.clearTimeout(heard);
-      window.clearTimeout(begin);
-      gestures.forEach((g) => window.removeEventListener(g, again, true));
+      never?.();
       offer.removeEventListener('enter', press);
       offer.removeEventListener('entered', show);
       window.removeEventListener('popstate', back);

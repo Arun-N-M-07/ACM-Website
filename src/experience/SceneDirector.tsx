@@ -6,12 +6,10 @@
  * and then stay: nothing is built, drawn to a canvas or compiled while the
  * visitor scrolls.
  *
- * (The journey is a loop — past its last card it comes round, through the
- * mist, to the opening's first frame, and back again the other way — so there
- * is no "behind the camera" to unmount: from any point, either end of the
- * world is one short scroll away, and rebuilding either there — the opening's
- * papers alone are seconds of canvas work — stalled the journey at the very
- * moment it should be seamless.)
+ * (There is no "behind the camera" to unmount: from Explore any chapter is one
+ * press away, and rebuilding it there — the opening's papers alone are seconds
+ * of canvas work — would stall the journey at the very moment it should be
+ * seamless.)
  *
  * What the camera can't see is hidden, not unmounted: the campus once the
  * opening is down in the lobby; the facility while the camera is in the

@@ -21,6 +21,7 @@ import { drawParchment, type ParchmentArt } from './parchmentTexture';
 export function Story() {
   const quality = useExperience((s) => s.quality);
   const scale = QUALITY[quality].textureScale;
+  const small = QUALITY[quality].lens === 'single';
   const [art, setArt] = useState<{ noise: Texture; sheets: ParchmentArt[] } | null>(null);
   const placed = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
@@ -28,10 +29,11 @@ export function Story() {
     const made: { noise: Texture; sheets: ParchmentArt[] } = { noise: noiseTexture(quality === 'low' ? 128 : 256), sheets: [] };
     placed.current = building();
     void (async () => {
-      const px = 1080 * Math.max(0.6, scale);
-      const ash = quality === 'high' ? 1700 : quality === 'medium' ? 1100 : 520;
+      // (On a phone a sheet is at most 1100 of its pixels wide, whatever the tier.)
+      const px = 1080 * (small ? 0.62 : Math.max(0.6, scale));
+      const ash = quality === 'high' ? 1700 : quality === 'low' ? 520 : 1100;
       for (const f of FRAGMENTS) {
-        const sheet = await unhurried(drawParchment(f, px, ash));
+        const sheet = await unhurried(drawParchment(f, px, ash, small ? 5 : 1));
         if (!alive) return disposeDeep(sheet);
         made.sheets.push(sheet);
       }
@@ -43,7 +45,7 @@ export function Story() {
       setArt(null);
       disposeDeep(made);
     };
-  }, [quality, scale]);
+  }, [quality, scale, small]);
 
   // Upload now (a 2k sheet with its mipmaps is a visible hitch if it waits for its first frame).
   const gl = useThree((s) => s.gl);

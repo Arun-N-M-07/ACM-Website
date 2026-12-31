@@ -43,6 +43,8 @@ export const progress = {
    */
   hold: null as number | null,
   holdUntil: 0,
+  /** The journey is moved from elsewhere for now, or the page is only on its way to where that got to: nothing the page says of its scroll counts. */
+  deaf: false,
   /**
    * Walls. Until the portal has been entered, scroll can't pass it; inside the
    * Teams world, it can't fall back through it (leaving takes a sustained
@@ -54,6 +56,7 @@ export const progress = {
 
   /** Returns true when the input was clamped at a wall (the page scroll should be pulled back). */
   setTarget(p: number): boolean {
+    if (this.deaf) return false;
     let v = p < 0 ? 0 : p > 1 ? 1 : p;
     if (this.hold !== null) {
       if (Math.abs(v - this.hold) > 0.002 && performance.now() < this.holdUntil) return false;

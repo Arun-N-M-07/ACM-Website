@@ -7,7 +7,7 @@ export const metadata = pageMetadata('/alumni', 'Alumni & office bearers', CHAPT
 
 export default function AlumniPage() {
   return (
-    <PageFrame at="/alumni" label="The network" title="Alumni & office bearers">
+    <PageFrame at="/alumni" title="Alumni & office bearers">
       <AlumniYears />
       <div className="page-gap"><Legacy /></div>
     </PageFrame>

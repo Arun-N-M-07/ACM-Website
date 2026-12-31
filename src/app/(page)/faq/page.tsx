@@ -9,7 +9,7 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntit
 
 export default function FaqPage() {
   return (
-    <PageFrame at="/faq" label="Questions" title="Frequently asked">
+    <PageFrame at="/faq" title="Frequently asked">
       <Questions />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </PageFrame>

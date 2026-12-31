@@ -33,9 +33,10 @@ try {
     await poseAt(150.5); await p.screenshot({ path: `${out}/${label}-wordmark.png` });
     const fonts = await p.evaluate(() => {
       const s = getComputedStyle(document.documentElement);
-      return { body: getComputedStyle(document.body).fontFamily, rail: getComputedStyle(document.querySelector('.rail')).fontFamily, canvas: ['--font-serif', '--font-sans', '--font-mono'].map((v) => s.getPropertyValue(v)), count: document.querySelectorAll('canvas').length };
+      return { body: getComputedStyle(document.body).fontFamily, bar: getComputedStyle(document.querySelector('.topbar')).fontFamily, canvas: ['--font-serif', '--font-sans', '--font-mono'].map((v) => s.getPropertyValue(v)), count: document.querySelectorAll('canvas').length };
     });
-    check(fonts.body.includes('Geist') && fonts.rail.includes('Geist') && fonts.canvas.every((f) => f.includes('Geist')), `${label}: page/navigation and every canvas-text role share Geist`, fonts);
+    // (The controls speak in the device's own type, where it is SF; in the site's anywhere else.)
+    check(fonts.body.includes('Geist') && /^-apple-system,.*Geist/.test(fonts.bar) && fonts.canvas.every((f) => f.includes('Geist')), `${label}: the page and every canvas-text role share Geist, and the controls fall back to it`, fonts);
     check(fonts.count === 1, `${label}: no second rendering canvas`, fonts);
     // Normal physical scrolling from the opening door, at different input speeds.
     for (const [name, delta, n, gap] of [['slow', 30, 8, 80], ['fast', 120, 6, 20], ['reverse', -30, 8, 40]]) {

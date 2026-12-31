@@ -4,7 +4,7 @@ The website of the **ACM-CEG Student Chapter**, College of Engineering Guindy, A
 
 ```
 CEG red building → drone ascent → the campus → straight down the light-well → the underground facility
-→ the events corridor (one room per programme) → the portal: TOUCH & HOLD
+→ the events corridor (one room per programme) → the portal: touch and hold
 → travel through it → THE TEAM → the Teams world: CORE and six domain cards around a spine
 ```
 
@@ -14,7 +14,7 @@ The event rooms are walk-in installations that perform their event as you scroll
 
 Content is never loose text over the 3D: every piece is a **plate** — a crisp HTML card that lifts out of the thing it describes (the clock tower, a room's title wall, the portal) and stays tied to it with a leader line and a pin; in the Teams world an open domain becomes a screen in a darkened room, its details typed in beside it. The facility has a split-flap departures board of every programme.
 
-**Music or silence.** Enter with music and one track plays for the whole journey (muffled as you go underground); there are no other sounds. The track isn't in the repo — add your own copy at `public/audio/pink-white.mp3` (see docs/ASSETS.md).
+**Sound, in the journey.** The opening person and both pills are silent, including handwriting, hover and selection. Journey audio begins only when entering the red-pill experience, respecting the existing preference. Physical Crew ice/beads and Events installation sounds remain; ordinary UI and Read as Page are silent (docs/SOUND.md).
 
 No WASD: scrolling does everything, including the orbit of the Teams world; pointer and touch add a restrained parallax and open cards.
 
@@ -52,22 +52,25 @@ src/
     portal/               the ring, membrane, motes (PortalEntry)
     world/                TeamsWorld scene: TeamEntrance + letters, Spine, ParticleField, DomainCards,
                           Tunnel, Backdrop, environment
+    ice/ · beads/         what a cursor does to the cards on the spine (config.ts has every number of it), and to the people's
     post/                 PostProcessing (bloom + one final pass; only near the portal and inside)
     ui/                   PortalHold, TeamsHud, DomainDetail + MemberHand (an open domain's hand of cards), TeamsInput, TypeIn, teams.css (mounted by TeamsExperience)
     state · layout · camera · travel · focus · controller   state machine, composition, shots, timelines
   systems/
     camera/               pose math, drone flight, cinematic shots, effects, CameraRig (the one camera owner)
-    scroll/               progress channel (with the portal walls), Lenis + ScrollTrigger timeline
+    scroll/               progress channel (with the portal walls), Lenis + ScrollTrigger timeline,
+                          and how the film is moved by hand (filmGlide)
     lighting/             pooled point lights
     textures/             canvas typesetting, procedural surfaces
-    audio/                the music player (one track, depth-filtered)
+    audio/                the music player (one track, fitted to where it plays), and the sound effects, all made in code (foley/: docs/SOUND.md)
     anchors/              world points the HTML content cards point at
     performance/          device tiers, WebGL detection, GPU resource disposal
     geometry/             merge / metric-UV helpers
   components/
     offer/                the intro at / (a film, three stills and a drawing), and the journey loaded behind it
-    experience/           HTML layer: loader, top bar, rail, chapter copy, captions, dossier,
-                          content plates, index, keyboard, music director
+    experience/           HTML layer: loader, the bar and its progress, Explore (IndexMenu), an event's
+                          details, keyboard, music director
+    mosaic/               the existing document-crossing lifecycle, now an opacity-only micro-grain dissolve without tiles or credits
     page/                 Read as Page: its bar and tabs (pages.ts lists them), a page's frame, what is under every page
     archive/              the parts of the chapter (sections.tsx), and all of them in one: the journey's text version
   store/                  Zustand store (discrete state only)

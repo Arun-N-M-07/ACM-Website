@@ -1,7 +1,7 @@
 'use client';
 /**
- * An event's dossier: the archive's file on it (accessible dialog), opened
- * from its room's card or from the index.
+ * An event's dossier: the details of it (accessible dialog), opened from
+ * Explore.
  *
  * The room answers "what is this?"; the file answers "how does it work?" —
  * the essence once, the record when it says more, how the programme runs
@@ -10,7 +10,7 @@
  * out of that card and folds back into it on close; the room stays visible
  * behind it.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { OutArrow } from '@/components/OutArrow';
 import { DOSSIERS } from '@/content/dossiers';
 import { EVENTS, eventBySlug, linksOf, type EventRecord } from '@/content/events';
@@ -18,10 +18,10 @@ import { isAvailable } from '@/content/media';
 import { useExperience } from '@/store/experience';
 import { DossierFigure } from './DossierFigure';
 import { dossierOrigin } from './dossierOrigin';
+import { CROSS, eventIcon, Icon } from './exploreIcons';
 import { goToRoom } from './navigation';
 import { useModalFocus } from './useModalFocus';
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
 const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]+/g) ?? []);
 
 /** The summary once, and the record only if it says more than the summary. */
@@ -34,6 +34,20 @@ export function essenceOf(ev: EventRecord) {
   return repeats ? { essence: ev.description, record: null } : { essence: ev.summary, record: ev.description };
 }
 
+/** Things said in a row with a dot between them. On a small screen (journey.css) the dot stays with the word before it: no line begins with one. */
+function Dotted({ of }: { of: string }) {
+  const parts = of.split(' · ');
+  return parts.map((part, i) => {
+    if (i === parts.length - 1) return part;
+    const last = part.lastIndexOf(' ') + 1;
+    return (
+      <Fragment key={part}>
+        {part.slice(0, last)}
+        <span className="dossier-dot">{part.slice(last)} ·</span>{' '}
+      </Fragment>
+    );
+  });
+}
 
 export function Dossier() {
   const slug = useExperience((s) => s.dossier);
@@ -54,7 +68,13 @@ export function Dossier() {
   }, [slug, shown]);
 
   const ev = shown ? eventBySlug(shown) : undefined;
-  useModalFocus(!!ev && !closing, root);
+  const there = !!ev && !closing;
+  useModalFocus(there, root);
+  // (The line along the top steps aside for a sheet that comes up to it: journey.css.)
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-dossier', there);
+    return () => document.documentElement.removeAttribute('data-dossier');
+  }, [there]);
 
   useEffect(() => {
     if (!ev) return;
@@ -135,20 +155,18 @@ export function Dossier() {
       >
         <div ref={content} className="dossier-content">
           <div className="dossier-file">
-            <span>ACM-CEG · Events archive</span>
-            <span>
-              File {pad2(index + 1)} / {pad2(EVENTS.length)}
+            <span className="index-sign" style={{ ['--tone' as string]: ev.accent }}>
+              <Icon d={eventIcon(ev.slug)} size={20} />
             </span>
-            <button className="dossier-close" onClick={close} aria-label="Close dossier">
-              Close ✕
+            <span>
+              <Dotted of={[ev.kind, ev.cadence, ...(ev.flagship ? ['Flagship'] : [])].join(' · ')} />
+            </span>
+            <button className="index-close dossier-close" onClick={close} aria-label="Close dossier">
+              <Icon d={CROSS} />
             </button>
           </div>
 
           <header className="dossier-head">
-            <p className="kicker">
-              {ev.kind} · {ev.cadence}
-              {ev.flagship ? ' · Flagship' : ''}
-            </p>
             <h2 id="dossier-title" className="dossier-title">
               {ev.title}
             </h2>
@@ -156,7 +174,7 @@ export function Dossier() {
             {file?.character && <p className="dossier-character">{file.character}</p>}
           </header>
 
-          <div className="dossier-cols">
+          <div className="dossier-cols" data-long={ev.programme ? true : undefined}>
             <div className="dossier-main">
               <DossierFigure event={ev} />
               {ev.image && isAvailable(ev.image.src) && (
@@ -170,11 +188,14 @@ export function Dossier() {
                     {f.reading && <span className="dossier-reading">The exhibition’s reading, not a syllabus</span>}
                   </h3>
                   <ol className={`flow flow-${f.kind}`}>
-                    {f.steps.map((st, i) => (
+                    {f.steps.map((st) => (
                       <li key={st.title}>
-                        <span className="flow-n">{pad2(i + 1)}</span>
                         <strong>{st.title}</strong>
-                        {st.note && <span className="flow-note">{st.note}</span>}
+                        {st.note && (
+                          <span className="flow-note">
+                            <Dotted of={st.note} />
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -208,7 +229,7 @@ export function Dossier() {
                   <div>
                     <dt>Room</dt>
                     <dd>
-                      {pad2(index + 1)} of {pad2(EVENTS.length)}
+                      {index + 1} of {EVENTS.length}
                     </dd>
                   </div>
                   <div>
@@ -218,14 +239,15 @@ export function Dossier() {
                   <div>
                     <dt>Runs as</dt>
                     <dd>
-                      {ev.cadence}
-                      {ev.flagship ? ' · flagship' : ''}
+                      <Dotted of={ev.cadence + (ev.flagship ? ' · flagship' : '')} />
                     </dd>
                   </div>
                   {ev.facts.map((f) => (
                     <div key={f.label}>
                       <dt>{f.label}</dt>
-                      <dd>{f.value}</dd>
+                      <dd>
+                        <Dotted of={f.value} />
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -253,11 +275,11 @@ export function Dossier() {
                       return (
                         <li key={r.slug} style={{ ['--accent' as string]: other.accent }}>
                           <button onClick={() => set({ dossier: r.slug })}>
-                            <span className="flow-n">{pad2(i + 1)}</span> {other.title} <span aria-hidden>→</span>
+                            {other.title}
                           </button>
                           <span>{r.note}</span>
                           <button className="dossier-visit" onClick={() => visitRoom(i)}>
-                            Visit room {pad2(i + 1)}
+                            Visit its room
                           </button>
                         </li>
                       );
@@ -280,7 +302,7 @@ export function Dossier() {
               )}
               <p className="dossier-permalink">
                 <a className="text-link" href={`/events/${ev.slug}`}>
-                  Permanent page for {ev.title} →
+                  Open the {ev.title} page
                 </a>
               </p>
             </aside>

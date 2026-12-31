@@ -7,7 +7,7 @@ export const metadata = pageMetadata('/newsletter', `${NEWSLETTER.title}, the ne
 
 export default function NewsletterPage() {
   return (
-    <PageFrame at="/newsletter" label="The newsletter" title={NEWSLETTER.title}>
+    <PageFrame at="/newsletter" title={NEWSLETTER.title} says="The newsletter">
       <NewsletterIssues />
     </PageFrame>
   );

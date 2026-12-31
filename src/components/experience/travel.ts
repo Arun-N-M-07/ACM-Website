@@ -8,12 +8,12 @@
  *   a room          its record, then a screen of it at a time; at its end the choice is the visitor's, and the keyboard is put on it
  *   the portal      through it
  *   the Crew        the next domain; with one open, the next one, open
- *   the last card   round to the beginning, through the mist
+ *   the last card   over into the chapter's pages (passage)
  */
 import { EVENTS_TRACK, INTRO_PROGRESS_END, PORTAL_DWELL, SCROLL_LENGTH_VH, SEGMENTS } from '@/config/timeline';
 import { DOMAIN_COUNT } from '@/content/teams';
 import { introTimeAt } from '@/intro/controller';
-import { atHub, backToFullView, RECORD_STILL, recordWall, visitCrew } from '@/scenes/events/controller';
+import { atHub, backToFullView, RECORD_STILL, recordStill, recordWall, visitCrew } from '@/scenes/events/controller';
 import { eventsState } from '@/scenes/events/state';
 import { experience } from '@/store/experience';
 import { activeStops } from '@/systems/camera/shots';
@@ -21,9 +21,9 @@ import { progress } from '@/systems/scroll/progress';
 import { headingTo, scrollSpan, scrollToProgress } from '@/systems/scroll/ScrollTimeline';
 import { closeDomain, stepDomain } from '@/teams/focus';
 import { teams, teamsFrame } from '@/teams/state';
-import { JOURNEY_END, JOURNEY_START } from './journey';
-import { END_SEAM } from './JourneyLoop';
+import { JOURNEY_START } from './journey';
 import { enterTeamsWorld, stepStop } from './navigation';
+import { atTheEnd, comeBack, goOn, passage } from './passage';
 
 /** When the last step was asked for: two presses closer than this are one. */
 let asked = 0;
@@ -35,8 +35,6 @@ export const steps = { taken: 0 };
 const AT = 0.0005;
 /** Before the portal: from here on the way is through it. */
 const PORTAL_STAND = SEGMENTS.portal.start + (SEGMENTS.portal.end - SEGMENTS.portal.start) * PORTAL_DWELL;
-/** Just past the seam at the track's end: the journey comes round on the way there. */
-const ROUND = END_SEAM + 0.05 * (SEGMENTS.return.end - SEGMENTS.return.start);
 /** The film's pace between two stills (beats a second), and the rest's (viewport-heights). */
 const FILM_PACE = 5.7;
 const WALK_PACE = 95;
@@ -68,18 +66,10 @@ function read(dir: 1 | -1, at: number) {
     if (at < end - AT) return go(Math.min(end, at + screen), 0.7);
     // At its end: what is next is chosen, not walked into. The next press, on the button itself, takes it.
     document.querySelector<HTMLElement>('.evx-next')?.focus({ preventScroll: true });
-  } else go(at - screen < RECORD_STILL + AT ? (at > RECORD_STILL + AT ? RECORD_STILL : EVENTS_TRACK.room.end - 1 / Math.max(1, scrollSpan())) : at - screen, 0.7);
-}
-
-/** From the last card on through the mist, to the film's first frame. (The two ends of the track are joined on the way: JourneyLoop.) */
-function round() {
-  go(ROUND, 4.4);
-  const off = progress.subscribe(() => {
-    if (!teamsFrame.inside) {
-      off();
-      go(JOURNEY_START, 2.6);
-    } else if (headingTo() !== ROUND) off(); // (The visitor has the scroll again.)
-  });
+  } else {
+    const first = recordStill();
+    go(at - screen < first + AT ? (at > first + AT ? first : EVENTS_TRACK.room.end - 1 / Math.max(1, scrollSpan())) : at - screen, 0.7);
+  }
 }
 
 /** One step on (or back). False: there was none to take. */
@@ -91,6 +81,10 @@ export function travelOn(dir: 1 | -1): boolean {
   const crew = teams();
   if (st.phase !== 'cinematic' || crew.state === 'cardFocused') return false;
   steps.taken += 1;
+  if (passage.is !== 'here') {
+    if (dir < 0) comeBack();
+    return true;
+  }
   if (crew.state === 'domainDetail') {
     const i = (crew.selected ?? 0) + dir;
     if (i < 0 || i >= DOMAIN_COUNT) closeDomain();
@@ -105,7 +99,7 @@ export function travelOn(dir: 1 | -1): boolean {
   // (From where the last step is going, if it is still on its way.)
   const at = headingTo() ?? progress.target;
   const visiting = eventsState().visiting;
-  if (visiting && at >= RECORD_STILL - AT) {
+  if (visiting && at >= recordStill() - AT) {
     read(dir, at);
     return true;
   }
@@ -125,12 +119,14 @@ export function travelOn(dir: 1 | -1): boolean {
   let next = dir > 0 ? stops.find((s) => s > at + AT) : [...stops].reverse().find((s) => s < at - AT);
   // (Back from the first still: the film's first frame, where the first step began.)
   if (dir < 0 && next === undefined && at > JOURNEY_START + AT) next = JOURNEY_START;
-  // (A room is held a pixel short of its record, as when it is visited: controller.visitEvent.)
-  if (visiting && next === EVENTS_TRACK.room.end) next -= 1 / Math.max(1, scrollSpan());
-  if (dir > 0 && teamsFrame.inside && at >= JOURNEY_END - AT) {
-    round();
+  // (Not before it is there: a press more than was needed doesn't leave the last card unseen.)
+  if (dir > 0 && next === undefined && atTheEnd()) {
+    goOn();
     return true;
   }
+  // (A room is held a pixel short of its record, as when it is visited: controller.visitEvent.)
+  if (visiting && next === EVENTS_TRACK.room.end) next -= 1 / Math.max(1, scrollSpan());
+  if (visiting && next === RECORD_STILL) next = recordStill();
   // (Back out of the Crew's world is through the portal, with a pull: TeamsInput. Before the film there is nothing.)
   if (next === undefined || next < progress.lock.min) return false;
   go(next);

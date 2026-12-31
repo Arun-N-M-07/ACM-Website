@@ -3,15 +3,17 @@
  * PostProcessing for the portal and the Teams world.
  *
  * Only drawn where it's needed — standing before the portal, travelling, and
- * inside the Teams world (and in the whole mist where the loop comes round).
+ * inside the Teams world.
  * Built once, behind the loader, and kept: it gives its render targets back
  * while unused, but its programs are never rebuilt. This file's frame
  * callback is also the one owner of the frame (experience/lens): it draws
  * through this chain, the opening's, or directly.
  *
  * Built from three's own passes (no new dependency):
- *   RenderPass → UnrealBloomPass (not on low tier) → OutputPass (tone mapping
- *   + sRGB) → [FXAA when the pixel ratio is low] → FinalPass
+ *   RenderPass → UnrealBloomPass → OutputPass (tone mapping + sRGB) →
+ *   [FXAA when the pixel ratio is low] → FinalPass
+ * On phones: the same glow and the same last pass, in a lens of one pass
+ * (experience/phoneLens).
  *
  * FinalPass is one fullscreen draw doing only what earns its place:
  *   uWarp        radial zoom blur towards uCenter (hold at 1.75 s, travel)
@@ -25,53 +27,52 @@
  * (Grain and the base vignette stay in the DOM overlay, as for the rest of
  * the site.)
  */
-import { progressAtIntroTime } from '@/intro/controller';
-import { T } from '@/intro/timeline';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { HalfFloatType, Vector2, Vector4, WebGLRenderTarget } from 'three';
+import { HalfFloatType, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { QUALITY } from '@/config/quality';
 import { PORTAL_DWELL, segmentProgress } from '@/config/timeline';
 import { onStage, onView, passesOf } from '@/experience/backstage';
 import { eventsFrame } from '@/scenes/events/state';
 import { LENS_IDLE_RELEASE, type Lens, lenses } from '@/experience/lens';
-import { MosaicStage } from '@/experience/mosaic';
+import { glance } from '@/experience/glance';
+import { DEVELOP, developUniforms, phoneLens } from '@/experience/phoneLens';
 import { fx } from '@/systems/camera/effects';
 import { experience, useExperience } from '@/store/experience';
 import { smoothstep } from '@/systems/camera/pose';
+import { useDisposable } from '@/systems/performance/useDisposable';
 import { progress } from '@/systems/scroll/progress';
 import { teams, teamsFrame } from '../state';
 
-const FinalShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uWarp: { value: 0 },
-    uAberration: { value: 0 },
-    uFlash: { value: 0 },
-    uDark: { value: 0 },
-    uCenter: { value: new Vector2(0.5, 0.5) },
-    uBarrel: { value: 0 },
-    uDim: { value: 0 },
-    uRect: { value: new Vector4(0, 0, 1, 1) },
-    uGrain: { value: 0 },
-    uTime: { value: 0 },
-    uResolution: { value: new Vector2(1, 1) },
-    uForce: { value: new Vector2(0.5, 0.5) },
-    uDir: { value: new Vector2(1, 0) },
-    uStir: { value: 0 },
-    uGrainPx: { value: 1 },
-  },
-  vertexShader: /* glsl */ `
+const finalUniforms = () => ({
+  uWarp: { value: 0 },
+  uAberration: { value: 0 },
+  uFlash: { value: 0 },
+  uDark: { value: 0 },
+  uCenter: { value: new Vector2(0.5, 0.5) },
+  uBarrel: { value: 0 },
+  uDim: { value: 0 },
+  uRect: { value: new Vector4(0, 0, 1, 1) },
+  uGrain: { value: 0 },
+  uTime: { value: 0 },
+  uResolution: { value: new Vector2(1, 1) },
+  uForce: { value: new Vector2(0.5, 0.5) },
+  uDir: { value: new Vector2(1, 0) },
+  uStir: { value: 0 },
+  uGrainPx: { value: 1 },
+});
+const VERTEX = /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
+  `;
+/** The last pass, over `picture(uv)`: the frame as it stands (in steps `N` while it warps). */
+const lastPass = (steps: number) => /* glsl */ `
     uniform float uWarp;
     uniform float uAberration;
     uniform float uFlash;
@@ -88,7 +89,7 @@ const FinalShader = {
       p3 += dot(p3, p3.yzx + 33.33);
       return fract((p3.x + p3.y) * p3.z);
     }
-    void main() {
+    vec3 last() {
       // Lens surge: magnify towards the middle, pulling the edges in.
       vec2 uv = vUv;
       if (uBarrel > 0.001) {
@@ -101,16 +102,17 @@ const FinalShader = {
       vec2 ca = dir * uAberration * 0.03 * (0.25 + edge);
       vec3 col = vec3(0.0);
       if (uWarp < 0.002) {
-        col = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
+        if (uAberration > 0.0) col = vec3(picture(uv + ca).r, picture(uv).g, picture(uv - ca).b);
+        else col = picture(uv);
       } else {
-        const int N = 12;
+        const int N = ${steps};
         float span = uWarp * 0.16;
         for (int i = 0; i < N; i++) {
           float s = 1.0 - span * float(i) / float(N - 1);
           vec2 p = uCenter + dir * s;
-          col.r += texture2D(tDiffuse, p + ca).r;
-          col.g += texture2D(tDiffuse, p).g;
-          col.b += texture2D(tDiffuse, p - ca).b;
+          col.r += picture(p + ca).r;
+          col.g += picture(p).g;
+          col.b += picture(p - ca).b;
         }
         col /= float(N);
       }
@@ -142,10 +144,52 @@ const FinalShader = {
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       float resp = clamp(lum * 4.0, 0.25, 1.0) * (1.0 - 0.5 * smoothstep(0.55, 1.0, lum));
       col += grain * 0.022 * resp * (1.0 + 0.6 * local) * uGrain;
-      gl_FragColor = vec4(col, 1.0);
+      return col;
     }
+  `;
+const FinalShader = {
+  uniforms: { tDiffuse: { value: null }, ...finalUniforms() },
+  vertexShader: VERTEX,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    vec3 picture(vec2 uv) { return texture2D(tDiffuse, uv).rgb; }
+    ${lastPass(12)}
+    void main() { gl_FragColor = vec4(last(), 1.0); }
   `,
 };
+/** The bloom's shape (its strength follows what is happening: setFinal). */
+const GLOW = { radius: 0.55, threshold: 1.05 };
+
+/**
+ * The last pass at this moment, on a screen of this size (CSS px) and pixel ratio, and — returned — how strong the bloom is.
+ */
+function setFinal(u: ReturnType<typeof finalUniforms>, width: number, height: number, ratio: number, time: number) {
+  const f = teamsFrame;
+  const tr = f.travel;
+  const h = f.hold;
+  const st = teams().state;
+  const travelling = st === 'portalEntering' || st === 'portalExiting';
+  const holdWarp = 0.4 * smoothstep(0.82, 1, h);
+  u.uWarp.value = Math.max(travelling ? tr.warp : 0, holdWarp);
+  u.uAberration.value = Math.max(travelling ? tr.aberration : 0, 0.55 * smoothstep(0.75, 1, h));
+  u.uFlash.value = travelling ? tr.flash : 0;
+  u.uDark.value = tr.dark;
+  u.uBarrel.value = f.dive * 0.5;
+  // The detail room: only once the card's rectangle is known on screen.
+  const r = f.cardRect;
+  u.uDim.value = 0;
+  const reduced = experience().reducedMotion;
+  u.uGrain.value = f.inside ? smoothstep(0, 0.4, f.arrival) : 0;
+  u.uTime.value = reduced ? 0 : time;
+  u.uResolution.value.set(width * ratio, height * ratio);
+  u.uForce.value.set(f.pointer.fx * 0.5 + 0.5, f.pointer.fy * 0.5 + 0.5);
+  u.uDir.value.set(f.pointer.dirX, f.pointer.dirY);
+  u.uStir.value = reduced ? 0 : f.pointer.stir;
+  // About one CSS pixel per grain cell at every pixel ratio.
+  u.uGrainPx.value = Math.max(1, Math.round(ratio));
+  if (r.visible) u.uRect.value.set(r.x / width, 1 - (r.y + r.h) / height, (r.x + r.w) / width, 1 - r.y / height);
+  return travelling ? 0.7 : f.inside ? 0.16 : 0.12 + 0.3 * smoothstep(0.3, 1, h);
+}
 
 function Composer({ want }: { want: { current: boolean } }) {
   const gl = useThree((s) => s.gl);
@@ -153,7 +197,6 @@ function Composer({ want }: { want: { current: boolean } }) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const clock = useThree((s) => s.clock);
-  const quality = useExperience((s) => s.quality);
   // (It follows the canvas's pixel ratio as that steps down, without being rebuilt.)
   const dpr = useThree((s) => s.viewport.dpr);
 
@@ -162,8 +205,8 @@ function Composer({ want }: { want: { current: boolean } }) {
     const composer = new EffectComposer(gl, target);
     const render = new RenderPass(scene, camera);
     composer.addPass(render);
-    const bloom = quality === 'low' ? null : new UnrealBloomPass(new Vector2(256, 256), 0.4, 0.55, 1.05);
-    if (bloom) composer.addPass(bloom);
+    const bloom = new UnrealBloomPass(new Vector2(256, 256), 0.4, GLOW.radius, GLOW.threshold);
+    composer.addPass(bloom);
     const output = new OutputPass();
     composer.addPass(output);
     // (Only where the pixel ratio is low; built either way, so a step down doesn't rebuild the chain.)
@@ -172,7 +215,7 @@ function Composer({ want }: { want: { current: boolean } }) {
     const final = new ShaderPass(FinalShader);
     composer.addPass(final);
     return { composer, target, bloom, fxaa, final, output };
-  }, [gl, scene, camera, quality]);
+  }, [gl, scene, camera]);
 
   const live = useRef({ allocated: false, idle: 0, blend: 0 });
   const view = useRef({ width: size.width, height: size.height, dpr });
@@ -192,7 +235,7 @@ function Composer({ want }: { want: { current: boolean } }) {
     () => () => {
       res.composer.dispose();
       res.target.dispose();
-      res.bloom?.dispose();
+      res.bloom.dispose();
       res.output.dispose();
       res.fxaa.dispose();
       res.final.dispose();
@@ -228,38 +271,9 @@ function Composer({ want }: { want: { current: boolean } }) {
         if (!L.allocated) fitRef.current();
         L.idle = 0;
         const { width, height, dpr: ratio } = view.current;
-        const f = teamsFrame;
-        const tr = f.travel;
-        const h = f.hold;
-        const st = teams().state;
-        const travelling = st === 'portalEntering' || st === 'portalExiting';
-        const u = res.final.material.uniforms;
-        const holdWarp = 0.4 * smoothstep(0.82, 1, h);
-        const orbitWarp = 0;
-        u.uWarp.value = Math.max(travelling ? tr.warp : 0, holdWarp, orbitWarp);
-        u.uAberration.value = Math.max(travelling ? tr.aberration : 0, 0.55 * smoothstep(0.75, 1, h));
-        u.uFlash.value = travelling ? tr.flash : 0;
-        u.uDark.value = tr.dark;
-        u.uBarrel.value = f.dive * 0.5;
-        // The detail room: only once the card's rectangle is known on screen.
-        const r = f.cardRect;
-        u.uDim.value = 0;
-        const reduced = experience().reducedMotion;
-        u.uGrain.value = f.inside ? smoothstep(0, 0.4, f.arrival) : 0;
-        u.uTime.value = reduced ? 0 : clock.elapsedTime;
-        (u.uResolution.value as Vector2).set(width * ratio, height * ratio);
-        (u.uForce.value as Vector2).set(f.pointer.fx * 0.5 + 0.5, f.pointer.fy * 0.5 + 0.5);
-        (u.uDir.value as Vector2).set(f.pointer.dirX, f.pointer.dirY);
-        u.uStir.value = reduced ? 0 : f.pointer.stir;
-        // About one CSS pixel per grain cell at every pixel ratio.
-        u.uGrainPx.value = Math.max(1, Math.round(ratio));
-        if (r.visible) (u.uRect.value as Vector4).set(r.x / width, 1 - (r.y + r.h) / height, (r.x + r.w) / width, 1 - r.y / height);
-        if (res.bloom) {
-          const target = travelling ? 0.7 : f.inside ? 0.16 : 0.12 + 0.3 * smoothstep(0.3, 1, h);
-          res.bloom.strength = target * L.blend;
-          // (Bloom is the first thing a struggling device gives up: experience.degrade.)
-          res.bloom.enabled = experience().degrade < 2;
-        }
+        res.bloom.strength = setFinal(res.final.material.uniforms as ReturnType<typeof finalUniforms>, width, height, ratio, clock.elapsedTime) * L.blend;
+        // (Bloom is the first thing a struggling device gives up: experience.degrade.)
+        res.bloom.enabled = experience().degrade < 2;
         res.composer.render(dt);
       },
       idle(dt) {
@@ -280,35 +294,73 @@ function Composer({ want }: { want: { current: boolean } }) {
   return null;
 }
 
-/** The whole mist before the film (intro/timeline T.mist), where the journey's loop comes round. */
-const LOOP_SEAM_ZONE = progressAtIntroTime(T.mist + 5);
+/** On phones: the same through the lens of one pass (experience/phoneLens), which is the film's too. */
+function Single({ want }: { want: { current: boolean } }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const clock = useThree((s) => s.clock);
+  const quality = useExperience((s) => s.quality);
+  const pass = useDisposable(
+    () =>
+      new ShaderMaterial({
+        uniforms: { ...developUniforms(), ...finalUniforms() },
+        vertexShader: VERTEX,
+        // (Fewer steps in the travel's streaks: they are gone by in a second, on a small screen.)
+        fragmentShader: `${DEVELOP} vec3 picture(vec2 uv) { return developed(uv); } ${lastPass(8)} void main() { gl_FragColor = vec4(steady(last()), 1.0); }`,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    [],
+  );
+  const view = useRef(size);
+  view.current = size;
+  const blend = useRef(0);
+  useFrame((_, dt) => {
+    blend.current = want.current ? Math.min(1, blend.current + dt * 1.5) : 0;
+  });
+  useEffect(() => {
+    const single = phoneLens(gl, QUALITY[quality]);
+    const draw = (k: number) => {
+      const strength = setFinal(pass.uniforms as ReturnType<typeof finalUniforms>, view.current.width, view.current.height, gl.getPixelRatio(), clock.elapsedTime);
+      single.draw(scene, camera, { ...GLOW, strength: experience().degrade < 2 ? strength * k : 0 }, pass);
+    };
+    const off = onStage({ roots: () => single.roots(pass), draw: () => draw(1) });
+    const lens: Lens = {
+      wants: () => want.current,
+      render: () => draw(blend.current),
+      idle: () => undefined,
+    };
+    lenses.teams = lens;
+    lenses.plain = () => single.plain(scene, camera);
+    return () => {
+      off();
+      if (lenses.teams === lens) lenses.teams = lenses.plain = null;
+    };
+  }, [gl, scene, camera, clock, quality, pass, want]);
+  // (Before anything else a phone that can't keep up does without smoothed edges.)
+  const smooth = useExperience((s) => s.degrade < 1);
+  useEffect(() => phoneLens(gl, QUALITY[quality]).smooth(smooth), [gl, quality, smooth]);
+  return null;
+}
 
 /**
  * The frame's owner: decides (with a little hysteresis) whether this chain is wanted, then draws
- * the frame through it, through the opening's chain, or directly — exactly one of them — and,
- * where the journey comes round, the mosaic over the finished frame (experience/mosaic).
+ * the frame through it, through the opening's chain, or directly — exactly one of them. (Whoever
+ * wants to see the finished picture is given it then: experience/glance.)
  */
 export function PostProcessing() {
   const want = useRef(false);
   const wait = useRef(0);
-  const mosaic = useMemo(() => new MosaicStage(), []);
-  useEffect(() => () => mosaic.dispose(), [mosaic]);
-  // (The mosaic's one program, too, is linked behind the loader, not on the loop's first frame.)
-  const renderer = useThree((s) => s.gl);
-  const { width, height } = useThree((s) => s.size);
-  const css = useRef({ width, height });
-  css.current = { width, height };
-  useEffect(() => onStage({ roots: () => [], draw: () => mosaic.draw(renderer, 0.5, 0, css.current.width, css.current.height) }), [mosaic, renderer]);
-  useFrame(({ gl, scene, camera, size }, dt) => {
+  useFrame(({ gl, scene, camera }, dt) => {
     // (An event's record is a sheet the size of the screen and more: under it only this, the drawing, stops.)
-    fx.under = eventsFrame.view.unfold >= 1 && !teamsFrame.inside;
+    // (On a phone it also stops while the record goes over it: the finger has the whole of the GPU.)
+    fx.under = (eventsFrame.view.unfold >= 1 || eventsFrame.record.passing) && !teamsFrame.inside;
     if (!onView() || fx.under) return;
     const st = teams().state;
     const nearPortal = progress.value > 0 && segmentProgress(progress.value, 'portal') > PORTAL_DWELL * 0.5 && progress.value <= 1;
-    // (…and in the whole mist before the film, where the loop comes round into this world from the
-    // opening's start: the frame there was always this chain's.)
-    const loopSeam = !teamsFrame.inside && progress.target < LOOP_SEAM_ZONE;
-    const w = teamsFrame.inside || st === 'portalEntering' || st === 'portalExiting' || (nearPortal && experience().segment === 'portal') || loopSeam;
+    const w = teamsFrame.inside || st === 'portalEntering' || st === 'portalExiting' || (nearPortal && experience().segment === 'portal');
     if (w === want.current) wait.current = 0;
     else {
       wait.current += dt;
@@ -328,13 +380,11 @@ export function PostProcessing() {
     } else {
       t?.idle(dt);
       i?.idle(dt);
-      gl.render(scene, camera);
+      if (lenses.plain) lenses.plain();
+      else gl.render(scene, camera);
     }
-    // The mosaic, over whatever drew the frame (not where the mist over it is whole: nothing of the
-    // canvas shows there).
-    const m = fx.mosaic;
-    if (m > 0.0005 && fx.mist < 0.999) mosaic.draw(gl, m, fx.mosaicSide, size.width, size.height);
-    else mosaic.idle(dt, LENS_IDLE_RELEASE);
+    glance.give(gl.domElement);
   }, 1);
-  return <Composer want={want} />;
+  const kind = useExperience((s) => QUALITY[s.quality].lens);
+  return kind === 'single' ? <Single want={want} /> : <Composer want={want} />;
 }

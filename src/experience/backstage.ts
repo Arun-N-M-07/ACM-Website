@@ -20,6 +20,7 @@
 import { ACESFilmicToneMapping, HalfFloatType, type Camera, type Material, Mesh, type Object3D, PerspectiveCamera, PlaneGeometry, type Scene, SRGBColorSpace, type Texture, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { fx } from '@/systems/camera/effects';
 
 export const backstage = {
   /** Nothing is drawn yet: the world is still being prepared. */
@@ -28,12 +29,21 @@ export const backstage = {
   covered: false,
   /** Something on screen is being drawn by hand just now (the front door's electricity and handwriting): nothing that can wait is begun. */
   hush: false,
+  /** The film's smog is being drawn (intro/prologue/GasVolume): by far the most a phone is asked for, and the first thing (ExperienceCanvas: PhonePace). */
+  smog: false,
+  /** …and it is marched a quarter at a time, though this is no phone: its GPU was seen not to manage the whole (ExperienceCanvas: SmogWatch). */
+  quarters: false,
   /** Nothing is left to prepare: the Teams world, which comes last (scenes behind the threshold), is ready too. */
   complete: false,
+  /**
+   * Small stand-ins for what the world is drawn to, where that isn't the screen and a plain target: a phone's lens
+   * (experience/phoneLens). A GPU finishes a program again for every kind of picture it draws to.
+   */
+  standIns: null as (() => WebGLRenderTarget[]) | null,
 };
 
-/** Is a frame worth drawing? */
-export const onView = () => !backstage.held && !backstage.covered;
+/** Is a frame worth drawing? (Not under the mosaic, nor in the whole dark before the pages: the page that is coming has the machine to itself.) */
+export const onView = () => !backstage.held && !backstage.covered && fx.dusk < 1 && !fx.still;
 
 // ─── taking time ─────────────────────────────────────────────────────────────
 
@@ -253,12 +263,13 @@ const HELPING = 31;
 
 /**
  * Draws the whole world once, a helping at a time: everything shown and nothing culled, into a small target and then to
- * the canvas itself — a program is only really finished the first time it draws, for each kind of place it draws to, and a
+ * the canvas itself (a phone: into stand-ins for its lens's picture) — a program is only really finished the first time it draws, for each kind of place it draws to, and a
  * geometry only uploaded then. How much is in a helping follows from how long the last one took.
  */
 async function drawOnce(gl: WebGLRenderer, scene: Scene, camera: Camera, step: (k: number) => void, alive: () => boolean) {
   const { things, lights } = thingsIn(scene);
-  const target = new WebGLRenderTarget(8, 8, { type: HalfFloatType });
+  const targets = backstage.standIns?.() ?? [new WebGLRenderTarget(8, 8, { type: HalfFloatType })];
+  const places = backstage.standIns ? targets : [...targets, null];
   let size = 4;
   for (let i = 0; i < things.length && alive(); ) {
     const helping = things.slice(i, i + size);
@@ -271,7 +282,7 @@ async function drawOnce(gl: WebGLRenderer, scene: Scene, camera: Camera, step: (
     culled.forEach((o) => (o.frustumCulled = false));
     try {
       allShown(scene, () => {
-        for (const to of [target, null]) {
+        for (const to of places) {
           gl.setRenderTarget(to);
           gl.shadowMap.needsUpdate = true;
           gl.render(scene, camera);
@@ -289,7 +300,7 @@ async function drawOnce(gl: WebGLRenderer, scene: Scene, camera: Camera, step: (
     const took = performance.now() - from;
     size = Math.max(1, Math.min(64, Math.round(size * Math.min(2, Math.max(0.5, (PIECE * 2) / took)))));
   }
-  target.dispose();
+  targets.forEach((t) => t.dispose());
 }
 
 /** All of it, in order. `step` reports how far along it is (0 → 1); `alive` says whether anyone still wants it. */

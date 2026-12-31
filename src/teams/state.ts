@@ -119,8 +119,10 @@ export const teamsFrame = {
   focusK: 0,
 
   // ── Orbit ─────────────────────────────────────────────────────────────────
-  /** The orbit coordinate: < 0 the entrance (THE CREW), 0 = card 01 centred … 6 = card 07, beyond = outro. */
+  /** The orbit coordinate: < 0 the entrance (THE CREW), 0 = card 01 centred … 6 = card 07, the last. */
   c: -0.35,
+  /** How far the camera has gone on from the last card as the picture lets go (cards: components/experience/JourneyEnds). */
+  sink: 0,
   /** dc/dt (cards per second), smoothed at the camera's rate (bank, particles). */
   cVel: 0,
   /** The orbit follower's own velocity (critically damped; the primary response). */

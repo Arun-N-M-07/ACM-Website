@@ -4,7 +4,8 @@
  * next/font sets on <html>), so walls, posters and screens share one typographic
  * voice without shipping extra font files to the GPU.
  */
-import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from 'three';
+import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import { softTexture } from './soft';
 
 export type Family = 'serif' | 'sans' | 'mono';
 
@@ -196,16 +197,17 @@ export function fitSize(ctx: CanvasRenderingContext2D, value: string, maxWidth: 
   return size;
 }
 
-export function makeCanvas(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(2, Math.round(width));
-  canvas.height = Math.max(2, Math.round(height));
-  const ctx = canvas.getContext('2d')!;
-  return { canvas, ctx };
-}
+export { makeCanvas } from './canvas';
 
-export function toTexture(canvas: HTMLCanvasElement, opts: { repeat?: boolean; anisotropy?: number } = {}) {
-  const tex = new CanvasTexture(canvas);
+interface TextureOptions {
+  repeat?: boolean;
+  anisotropy?: number;
+}
+export function toTexture(canvas: HTMLCanvasElement, opts?: TextureOptions): CanvasTexture;
+/** (`soft`: it fades into nothing somewhere — soft.ts says why that matters.) */
+export function toTexture(canvas: HTMLCanvasElement, opts: TextureOptions & { soft: true }): Texture;
+export function toTexture(canvas: HTMLCanvasElement, opts: TextureOptions & { soft?: true } = {}): Texture {
+  const tex = opts.soft ? softTexture(canvas) : new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = opts.anisotropy ?? 8;
   tex.minFilter = LinearMipmapLinearFilter;

@@ -2,9 +2,9 @@
  * How far along the journey a place on its track is — what the rail, the line at the top and the percentage all show, so
  * that they cannot disagree. Its chapters count alike, as the rail's ticks do.
  *
- * It is the journey that is measured, not the track: it begins at the film's first frame (what is before it is the mist the
- * journey comes round through), and is whole when the last of the Crew is reached (after that, the mist again); and an
- * event's room, which most go past, is no distance at all, or going by it would count as a quarter of the way.
+ * It is the journey that is measured, not the track: it begins at the film's first frame, and is whole when the last of the
+ * Crew is reached (what the track has before the one and after the other is only room); and an event's room, which most go
+ * past, is no distance at all, or going by it would count as a quarter of the way.
  */
 import { CHAPTERS, EVENTS_TRACK, SEGMENTS } from '@/config/timeline';
 import { DOMAIN_COUNT } from '@/content/teams';
@@ -12,7 +12,7 @@ import { progressAtIntroTime } from '@/intro/controller';
 import { T } from '@/intro/timeline';
 import { progressForDomain } from '@/teams/layout';
 
-/** The film's first frame, and the last card: where the journey begins and is whole. */
+/** The film's first frame, and the last card: where the journey begins and is whole. (There its scroll ends, too: past it is the way out, which goes by itself: passage.) */
 export const JOURNEY_START = progressAtIntroTime(T.prologue);
 export const JOURNEY_END = progressForDomain(DOMAIN_COUNT - 1);
 

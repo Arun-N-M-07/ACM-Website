@@ -41,7 +41,7 @@ import { IMPULSE_GLSL } from '../pointer';
 import { teamsFrame, teamsWorldActive } from '../state';
 
 const PALETTE = ['#e397b2', '#9b8cea', '#6f9ee6', '#e9dfcf', '#7fc4c6', '#c77fb0'].map((c) => new Color(c));
-const COUNTS = { high: [14000, 3600, 2400], medium: [7500, 2200, 1500], low: [2400, 1000, 800] } as const;
+const COUNTS = { high: [14000, 3600, 2400], medium: [7500, 2200, 1500], phone: [8000, 2400, 1600], low: [2400, 1000, 800] } as const;
 /** The air volume wrapped round the camera (metres). */
 const AIR = [10, 7, 10] as const;
 /** …centred this far in front of the eye: the air between the camera and the cards. */

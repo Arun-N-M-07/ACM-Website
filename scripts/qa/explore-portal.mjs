@@ -71,7 +71,7 @@ try {
               const img = el.querySelector('img'), r = img?.getBoundingClientRect(), name = el.querySelector('h3'), role = el.querySelector('header p'), bio = el.querySelector(':scope > p');
               return {
                 photo: img?.dataset.photo ?? null, file: img?.currentSrc ?? null, alt: img?.alt ?? null, category: el.dataset.category ?? null, caption: el.querySelector('figcaption')?.textContent ?? null,
-                width: r?.width, height: r?.height, natural: img && img.width && img.height ? [Number(img.getAttribute('width')), Number(img.getAttribute('height'))] : null, fit: img && getComputedStyle(img).objectFit,
+                width: r?.width, height: r?.height, natural: img && img.width && img.height ? [Number(img.getAttribute('width')), Number(img.getAttribute('height'))] : null, fit: img && getComputedStyle(img).objectFit, from: img && getComputedStyle(img).objectPosition,
                 name: name?.textContent ?? null, nameSize: size(name), family: name && getComputedStyle(name).fontFamily, role: role?.textContent ?? null, roleSize: size(role), bio: bio?.textContent ?? null, bioSize: size(bio),
               };
             }),
@@ -108,7 +108,10 @@ try {
       assert.equal(f.name, name); assert.equal(f.alt, name);
       assert.match(f.file, /\/photos\/[^/]+\.(avif|webp)$/, 'The cut portrait, never the original');
       assert.ok(f.width >= 96 && f.width <= width, 'A portrait within its page');
-      assert.ok(f.fit === 'contain' || Math.abs(f.width / f.height - f.natural[0] / f.natural[1]) < 0.012, `Original image ratio; no face crop/distortion (${f.width}×${f.height} of ${f.natural}, ${f.fit})`);
+      // Whole, as it was taken; or, on a wide page, where the three are one shape, square: never distorted, and what a taller one has too much (a seventh of it, at most) is taken from its foot, never from the face.
+      const whole = f.fit === 'contain' || Math.abs(f.width / f.height - f.natural[0] / f.natural[1]) < 0.012;
+      const footOnly = width > 1000 && Math.abs(f.width - f.height) < 1 && f.fit === 'cover' && f.from === '50% 0%' && f.natural[0] <= f.natural[1] && f.natural[0] / f.natural[1] > 0.85;
+      assert.ok(whole || footOnly, `Original image ratio; no face crop/distortion (${f.width}×${f.height} of ${f.natural}, ${f.fit} ${f.from})`);
       assert.ok(forItsPlace(f), `${name}: a size for its place (${cutAt(f)} px for ${Math.round(f.width)})`);
       assert.ok(f.nameSize >= 22, 'Faculty name is a prominent heading');
       assert.ok(f.role && f.roleSize >= 10 && f.roleSize < f.nameSize);

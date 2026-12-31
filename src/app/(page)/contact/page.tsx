@@ -7,10 +7,10 @@ export const metadata = pageMetadata('/contact', 'Get in touch', `Write to, call
 
 export default function ContactPage() {
   return (
-    <PageFrame at="/contact" label="Contact" title="Get in touch">
+    <PageFrame at="/contact" title="Get in touch">
       <ContactDetails />
-      <div className="chapter-reading page-gap">
-        <h2 className="publication-label">Joining the chapter</h2>
+      <div className="page-gap">
+        <h2 className="page-subhead">Joining the chapter</h2>
         <Membership />
       </div>
     </PageFrame>

@@ -1,11 +1,12 @@
 'use client';
 /**
  * The bar over every page: the chapter's mark (home), the tabs — which one this is, always shown — and the way into the 3D
- * journey. Where they don't fit, the tabs are a menu behind one button that says where you are; the browser's own popover
+ * journey. The pages are silent. Where they don't fit, the tabs are a menu behind one button that says where you are; the browser's own popover
  * opens and closes it (a press outside, or Escape, too). One that has none shows the tabs as a strip under the bar.
  */
 import { usePathname } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { letGoOfWhatIsPressed } from './letGo';
 import { PageLink } from './PageLink';
 import { HOME, pageAt, PAGES } from './pages';
 
@@ -15,6 +16,14 @@ export function SiteBar() {
   const here = pageAt(path);
   const tabs = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
+  // (On the whole page: this is on every one of them.)
+  useEffect(() => letGoOfWhatIsPressed(document), []);
+  // The next page opens at its very top. (From one that was only a little way down, the router leaves it as far down.)
+  const was = useRef(path);
+  useEffect(() => {
+    if (was.current !== path && window.scrollY < 64) window.scrollTo(0, 0);
+    was.current = path;
+  }, [path]);
   return (
     <header className="site-bar">
       <PageLink className="site-mark" href={HOME} aria-label="ACM-CEG Student Chapter — home">
@@ -33,13 +42,8 @@ export function SiteBar() {
         }}
       >
         <ul>
-          {PAGES.map((p, i) => (
-            <li key={p.href}>
-              <PageLink href={p.href} aria-current={p === here ? (p.href === path ? 'page' : 'true') : undefined}>
-                <span className="site-tab-number" aria-hidden="true">{i ? String(i).padStart(2, '0') : ''}</span>
-                {p.label}
-              </PageLink>
-            </li>
+          {PAGES.map((p) => (
+            <li key={p.href}><PageLink href={p.href} aria-current={p === here ? (p.href === path ? 'page' : 'true') : undefined}>{p.label}</PageLink></li>
           ))}
         </ul>
       </nav>

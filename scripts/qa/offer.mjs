@@ -1,6 +1,6 @@
 // The intro at / (src/components/offer) and its two ways in, in headless Chrome against a production build:
 //
-//   node scripts/qa/offer.mjs <base> [out-dir] [shapes|ways|all]
+//   node scripts/qa/offer.mjs <base> [out-dir] [shapes|ways|all, or a few words of the one check wanted]
 //
 //   shapes  the open hand on two dozen shapes of screen: nothing cut off, nothing over anything else, no dead
 //           space under the words, both pills and both names pressable (contact sheets in out-dir)
@@ -175,6 +175,34 @@ const CHECKS = {
     const [late, all] = await page.evaluate(() => { const q = document.querySelector('.offer video').getVideoPlaybackQuality(); return [q.droppedVideoFrames, q.totalVideoFrames]; });
     assert.ok(all > 200 && late < all * 0.1, `${late} of ${all} frames dropped`);
   },
+  'each screen gets as sharp a film as it can show, and none of them is heavy': async (open) => {
+    const few = () => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 });
+    const noAV1 = () => { const can = HTMLMediaElement.prototype.canPlayType; HTMLMediaElement.prototype.canPlayType = function (type) { return /av01/.test(type) ? '' : can.call(this, type); }; };
+    for (const [name, screen, pre, film, width] of [
+      ['a laptop with a fine screen', { ...DESK, deviceScaleFactor: 2 }, null, 'film-wide.webm', 2560],
+      ['an ordinary screen', DESK, null, 'film-wide-small.webm', 1920],
+      ['a phone', { ...PHONE, deviceScaleFactor: 3 }, null, 'film-tall.webm', 1080],
+      ['a small phone', { ...PHONE, width: 360, height: 680 }, null, 'film-tall-small.webm', 720],
+      ['a phone with little strength', { ...PHONE, deviceScaleFactor: 3 }, few, 'film-tall-small.webm', 720],
+      ['a phone without AV1', { ...PHONE, deviceScaleFactor: 3 }, noAV1, 'film-tall.mp4', 960],
+      ['a laptop without AV1', { ...DESK, deviceScaleFactor: 2 }, noAV1, 'film-wide.mp4', 1920],
+    ]) {
+      const page = await open(screen, { pre });
+      await until(page, 'film', 5000);
+      await page.waitForFunction(() => document.querySelector('.offer video').currentTime > 0.3, { timeout: 8000 });
+      assert.deepEqual([(await at(page)).film, await page.evaluate(() => document.querySelector('.offer video').videoWidth)], [film, width], name);
+      await page.close();
+    }
+    // What a visitor downloads: one film, and three pictures. (KB: what the first, blurrier cut of it came to.)
+    const weight = async (file) => (await (await fetch(`${base}/offer/${file}`)).arrayBuffer()).byteLength / 1024;
+    for (const [shape, av1, plain, pictures] of [['wide', 314, 528, 84], ['tall', 329, 577, 118]]) {
+      const held = (await Promise.all(['rest', 'red', 'blue'].map((k) => weight(`hold-${shape}-${k}.webp`)))).reduce((a, b) => a + b);
+      for (const [file, most] of [[`film-${shape}.webm`, av1], [`film-${shape}-small.webm`, av1], [`film-${shape}.mp4`, plain]]) {
+        const film = await weight(file);
+        assert.ok(film > 50 && film + held <= most + pictures, `${file} and its pictures weigh ${Math.round(film + held)} KB, more than ${most + pictures}`);
+      }
+    }
+  },
   'Skip is remembered, and Replay forgets it': async (open) => {
     const page = await open(DESK);
     await until(page, 'film');
@@ -189,6 +217,48 @@ const CHECKS = {
     await until(page, 'film', 1000);
     await page.goto(base);
     await until(page, 'film', 3000);
+  },
+  'Replay: the words, the charge and the hand go out together, and nothing of them is left over the film': async (open) => {
+    const page = await open(DESK);
+    await until(page, 'film');
+    await page.click('.offer-skip');
+    await until(page, 'choice', 1000);
+    await wait(2200);
+    // Pressed when the most is on: both strikes standing, and a pulse on its way along one of them.
+    await page.waitForFunction(() => document.querySelectorAll('.offer-charge[data-strike]').length === 2 && document.querySelector('.offer-charge[data-run]'), { timeout: 15000, polling: 10 });
+    await page.evaluate(() => {
+      // At every frame of the film: whatever of the drawing can be seen, and whether the hand holds still as it goes.
+      const o = document.querySelector('.offer'), film = o.querySelector('.offer-film'), size = getComputedStyle(film).transform;
+      window.__left = [];
+      window.__frames = 0;
+      (function look() {
+        if (o.dataset.state === 'film') {
+          window.__frames++;
+          if (!('again' in o.dataset)) o.querySelectorAll('.offer-ink *').forEach((e) => getComputedStyle(e).visibility === 'visible' && window.__left.push(e.getAttribute('class') ?? e.tagName));
+          else if (getComputedStyle(film).transform !== size) window.__left.push('the hand jumps');
+        }
+        requestAnimationFrame(look);
+      })();
+    });
+    await page.click('.offer-skip');
+    await until(page, 'film', 500);
+    await wait(1600);
+    const r = await page.evaluate(() => ({ left: [...new Set(window.__left)], frames: window.__frames, again: 'again' in document.querySelector('.offer').dataset, focus: document.activeElement === document.body }));
+    assert.deepEqual(r.left, [], 'seen over the film');
+    assert.ok(r.frames > 20 && !r.again, `${r.frames} frames looked at`);
+    assert.ok(r.focus, 'no ring round the button, pressed with a mouse');
+    // And as it looks: the walk has no colour in it.
+    const { data } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let coloured = 0;
+    for (let i = 0; i < data.length; i += 3) if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 70) coloured++;
+    assert.equal(coloured, 0, 'red or blue over the film');
+    // Offered again, it is all drawn anew.
+    await page.click('.offer-skip');
+    await until(page, 'choice', 1000);
+    assert.equal((await ink(page)).strikes, 'red -, blue -');
+    await wait(3700);
+    const s = await ink(page);
+    assert.deepEqual([s.strikes, s.unwritten], ['red 0, blue 0', 0]);
   },
   'red opens straight into the journey that was loaded behind the film': async (open) => {
     const page = await open(DESK, { world: true });
@@ -474,7 +544,7 @@ const CHECKS = {
     assert.ok((await at(page)).time > 0.2, 'it plays when asked');
   },
   'the newest format is missing: the plain one plays': async (open) => {
-    const page = await open(PHONE, { block: /\.webm|\.hevc/ });
+    const page = await open(PHONE, { block: /\.webm/ });
     await wait(1500);
     const s = await at(page);
     assert.deepEqual([s.state, s.film], ['film', 'film-tall.mp4']);
@@ -567,13 +637,13 @@ async function ways() {
     }
     await Promise.all(browsers.map((b) => b.close()));
   };
-  const queue = Object.entries(CHECKS);
+  const queue = Object.entries(CHECKS).filter(([name]) => /^(all|ways)$/.test(mode) || name.includes(mode));
   await Promise.all(Array.from({ length: 5 }, async () => {
     for (let c; (c = queue.shift()); ) await run(...c);
   }));
 }
 
-if (mode !== 'ways') await shapes();
+if (/^(all|shapes)$/.test(mode)) await shapes();
 if (mode !== 'shapes') await ways();
 console.log(failures.length ? `\n${failures.length} failed:\n- ${failures.join('\n- ')}` : '\nall passed');
 process.exit(failures.length ? 1 : 0);

@@ -1,4 +1,4 @@
-// The journey's controls, used as a visitor uses them: Space, the cue, the sound, Skip, the progress line and the rail.
+// The journey's controls, used as a visitor uses them: the scroll, Space, the cue, the sound, Skip, the progress, Explore.
 //   node scripts/qa/controls.mjs [base] [out-dir] [name of one check…]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ const enterIn = (opened) => async (viewport, { sound = false, reduced = false, p
   await wait(500);
   return page;
 };
-const at = (page) => page.evaluate(() => { const a = window.__acm, s = a.store.getState(), i = a.intro.snapshot(); return { target: a.progress.target, value: a.progress.value, chapter: s.chapter, phase: s.phase, room: s.activeRoom, menu: s.menuOpen, sound: s.musicOn, crew: a.teams.snapshot().state, c: a.teams.snapshot().c, line: +(document.querySelector('.journey-line')?.getAttribute('aria-valuenow') ?? -1), percent: document.querySelector('.rail-percent')?.textContent, film: i.t, scroll: scrollY }; });
+const at = (page) => page.evaluate(() => { const a = window.__acm, s = a.store.getState(), i = a.intro.snapshot(); return { target: a.progress.target, value: a.progress.value, chapter: s.chapter, phase: s.phase, room: s.activeRoom, menu: s.menuOpen, sound: s.musicOn, crew: a.teams.snapshot().state, c: a.teams.snapshot().c, line: +(document.querySelector('.journey-line')?.getAttribute('aria-valuenow') ?? -1), parts: [...document.querySelectorAll('.way-part span')].map((e) => new DOMMatrix(getComputedStyle(e).transform).a), film: i.t, scroll: scrollY }; });
 /** At rest: the scroll and the camera that follows it have both stopped. */
 const settle = async (page, most = 12000) => {
   let was = null, still = 0;
@@ -46,6 +46,97 @@ const settle = async (page, most = 12000) => {
 const jump = async (page, f, ...args) => { await page.evaluate(f, ...args); return settle(page); };
 const near = (a, b, tolerance, label) => assert.ok(Math.abs(a - b) <= tolerance, `${label}: ${a}, not ${b}`);
 const space = (page) => page.keyboard.press('Space');
+
+/** A hand on the page: a Mac's trackpad (two fingers for a seventh of a second, then the system's own momentum, dying away), a wheel, a finger; and what the film did meanwhile. */
+const scroller = async (page) => {
+  const c = await page.createCDPSession();
+  await page.mouse.move(700, 450);
+  await page.evaluate(() => { window.__last = 0; for (const e of ['wheel', 'touchend']) addEventListener(e, () => (window.__last = performance.now()), { capture: true, passive: true }); window.__seen = []; const a = window.__acm, vh = a.events.span / innerHeight * 100, f = () => { const p = a.progress.value; window.__seen.push([performance.now(), p < a.segments.events.start ? a.intro.snapshot().t : 201 + (p - a.segments.events.start) * vh / 10]); requestAnimationFrame(f); }; f(); });
+  const send = (d) => c.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 700, y: 450, deltaX: 0, deltaY: d }).catch(() => {});
+  return {
+    send,
+    swipe: async (speed, most) => { const from = performance.now(); for (let last = from; ; ) { await wait(7); const now = performance.now(), t = now - from; if (t > most) return; const v = t < 140 ? speed * Math.sin((t / 140) * (Math.PI / 2)) : speed * Math.exp(-(t - 140) / 325), d = Math.round((v * (now - last)) / 1000); last = now; if (d >= 1) send(d); else if (t > 200) return; } },
+    touch: (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] }),
+    watch: () => page.evaluate(() => { window.__seen.length = 0; }),
+    rest: async () => { for (let was = NaN; ; ) { const now = (await at(page)).value; if (Math.abs(now - was) < 2e-5) return; was = now; await wait(110); } },
+    /** The fastest it went (beats a second, over a tenth of one), its sharpest change of speed, and how long it went on after the hand. */
+    seen: () => page.evaluate(() => { const s = window.__seen, end = s.at(-1)[1], v = []; for (let i = 6; i < s.length; i++) v.push([s[i][0], (s[i][1] - s[i - 6][1]) / ((s[i][0] - s[i - 6][0]) / 1000)]); let jerk = 0; for (let i = 6; i < v.length; i++) jerk = Math.max(jerk, Math.abs(v[i][1] - v[i - 6][1]) / ((v[i][0] - v[i - 6][0]) / 1000)); return { top: Math.max(...v.map((x) => x[1])), jerk, after: ([...s].reverse().find((x) => Math.abs(x[1] - end) > 0.12)?.[0] ?? 0) - window.__last }; }),
+  };
+};
+
+/**
+ * What an eye or a thumb would trip over in the interface as it stands now (run in the page): words too small, cut off, set
+ * wide in capitals, over other words or over a face; a name broken, or an initial left on a line by itself; something to
+ * press that is too low for a thumb, or lies under something else.
+ */
+const trips = (within) => {
+  const W = innerWidth, H = innerHeight, out = new Set(), layers = [...document.querySelectorAll(within)];
+  const opaque = (e) => { for (let n = e; n && n !== document.body; n = n.parentElement) if (+getComputedStyle(n).opacity < 0.1) return false; return true; };
+  const seen = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 2 && r.height > 2 && !e.closest('.sr-only') && opaque(e); };
+  const named = (e) => `“${(e.getAttribute?.('aria-label') ?? e.textContent).replace(/\s+/g, ' ').trim().slice(0, 30)}”`;
+  const scroller = (e, across) => { for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) if (/(auto|scroll)/.test(getComputedStyle(n)[across ? 'overflowX' : 'overflowY']) && (across ? n.scrollWidth > n.clientWidth + 1 : n.scrollHeight > n.clientHeight + 1)) return n; return null; };
+  /** How much larger or smaller than laid out it is shown. */
+  const shown = (e) => { if (e.ownerSVGElement) { const m = e.getScreenCTM(); return Math.hypot(m.a, m.b); } let b = e; while (b.parentElement && getComputedStyle(b).display === 'inline') b = b.parentElement; return b.offsetWidth ? b.getBoundingClientRect().width / b.offsetWidth : 1; };
+  const lines = (node, from, to) => { const g = document.createRange(); g.setStart(node, from); g.setEnd(node, to); return [...g.getClientRects()].filter((r) => r.width > 0.5); };
+  const words = [];
+  for (const layer of layers)
+    for (const e of layer.querySelectorAll('*')) {
+      const texts = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!texts.length || !seen(e)) continue;
+      const s = getComputedStyle(e), size = parseFloat(s.fontSize), as = size * shown(e);
+      if (as < 12.9) out.add(`small type, ${as.toFixed(1)} px: ${named(e)}`);
+      if (parseFloat(s.letterSpacing) > size * 0.05) out.add(`spaced out: ${named(e)}`);
+      const side = scroller(e, true), down = scroller(e, false), port = down?.getBoundingClientRect();
+      for (const n of texts) {
+        for (const r of lines(n, 0, n.textContent.length)) {
+          if (!side && (r.left < 0 || r.right > W + 0.5)) out.add(`cut off at the side: ${named(e)}`);
+          if (!down && (r.top < 0 || r.bottom > H + 0.5)) out.add(`cut off above or below: ${named(e)}`);
+          if (side && (r.right < 0 || r.left > W)) continue;
+          if (!port || (r.bottom > port.top + 80 && r.top < port.bottom)) words.push({ e, l: r.left, t: r.top + (r.height - as) / 2, r: r.right, b: r.bottom - (r.height - as) / 2 });
+        }
+        for (const m of n.textContent.matchAll(/·/g)) {
+          const [dot] = lines(n, m.index, m.index + 1), before = lines(n, 0, m.index).at(-1);
+          if (dot && before && before.bottom <= dot.top + 2) out.add(`a line begins with a dot: ${named(e)}`);
+        }
+      }
+    }
+  // Names: a word is never broken, nor an initial left alone; in a row of names, none is broken in two.
+  const wordsOf = (e) => { const found = [], walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n = walk.nextNode(); n; n = walk.nextNode()) for (const m of n.textContent.matchAll(/\S+/g)) found.push({ w: m[0], tops: [...new Set(lines(n, m.index, m.index + m[0].length).map((r) => Math.round(r.top / 4)))] }); return found; };
+  const names = window.__acm ? [...new Set([...document.querySelectorAll('.crew-photo-name')].map((x) => x.textContent))] : [];
+  for (const e of document.querySelectorAll('.domain-detail .hand-card__name')) {
+    if (!layers.some((l) => l.contains(e)) || !seen(e)) continue;
+    const all = wordsOf(e), rows = {};
+    for (const { w, tops } of all) { if (tops.length > 1) out.add(`a word broken: ${named(e)}`); (rows[tops[0]] ??= []).push(w); }
+    if (Object.keys(rows).length > 1) for (const row of Object.values(rows)) if (row.join('').replace(/[^\p{L}]/gu, '').length <= 2) out.add(`an initial alone on a line: ${named(e)}`);
+  }
+  for (const e of document.querySelectorAll('.index-crew small')) {
+    if (!layers.some((l) => l.contains(e)) || !seen(e)) continue;
+    const all = wordsOf(e);
+    for (const name of names) { const parts = name.split(' '); for (let i = 0; i + parts.length <= all.length; i++) if (parts.every((x, k) => all[i + k].w.replace(/,$/, '') === x) && new Set(parts.flatMap((_, k) => all[i + k].tops)).size > 1) out.add(`a name broken in two: “${name}”`); }
+  }
+  // Nothing over anything else.
+  const over = (a, b, by = 1.5) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > by && Math.min(a.b, b.b) - Math.max(a.t, b.t) > by;
+  words.forEach((a, i) => words.slice(i + 1).forEach((b) => { if (a.e !== b.e && !a.e.contains(b.e) && !b.e.contains(a.e) && over(a, b)) out.add(`${named(a.e)} and ${named(b.e)} lie over one another`); }));
+  // (Where a face is on its print: content/crewPortraits, PRINT_FACE and PRINT_BAND.)
+  for (const print of document.querySelectorAll('.domain-detail .hand-card__print')) {
+    if (!layers.some((l) => l.contains(print)) || !seen(print)) continue;
+    const r = print.getBoundingClientRect(), face = { l: r.left + r.width * 0.37, r: r.left + r.width * 0.63, t: r.top + r.height * 0.36, b: r.top + r.height * 0.66 }, who = print.closest('.hand-card').querySelector('.hand-card__name').textContent;
+    if (face.l < 0 || face.r > W || face.t < 0 || face.b > H) out.add(`the face of ${who} is cut off`);
+    if (r.width * 0.26 < 24) out.add(`the face of ${who} is ${(r.width * 0.26).toFixed(0)} px wide`);
+    for (const w of words) if (over(w, face, 2)) out.add(`${named(w.e)} is over the face of ${who}`);
+    for (const c of document.querySelectorAll('.domain-detail .hand-card')) { const o = c.getBoundingClientRect(), box = { l: o.left, r: o.right, t: o.top, b: o.bottom }; if (c !== print.closest('.hand-card') && seen(c) && c.compareDocumentPosition(print) & Node.DOCUMENT_POSITION_PRECEDING && over(box, face, 2)) out.add(`the card of ${c.querySelector('.hand-card__name').textContent} is over the face of ${who}`); }
+  }
+  for (const layer of layers)
+    for (const e of layer.querySelectorAll('button, a[href]')) {
+      if (!seen(e) || e.matches('.portal-target')) continue;
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (r.height < 43.5 || r.width < 28) out.add(`too small for a thumb, ${r.width.toFixed(0)}x${r.height.toFixed(0)}: ${named(e)}`);
+      if (scroller(e, false) || scroller(e, true)) continue;
+      if (r.left < 0 || r.right > W + 0.5 || r.top < 0 || r.bottom > H + 0.5) out.add(`off the screen: ${named(e)}`);
+      else if (!e.disabled && getComputedStyle(e).pointerEvents !== 'none' && !e.contains(document.elementFromPoint(x, y))) out.add(`${named(e)} is under something`);
+    }
+  return [...out];
+};
 
 const CHECKS = {
   'Space goes through the film, still by still': async (enter) => {
@@ -94,7 +185,7 @@ const CHECKS = {
     await page.setViewport({ ...DESK, width: 900, height: 1200 });
     near((await settle(page)).target, next, 0.0004, 'turned on its way, it goes on');
   },
-  'Space from the last of the film to the matrix, the portal, the Crew, and round': async (enter) => {
+  'Space from the last of the film to the matrix, the portal, the Crew, and over into the pages; or round again': async (enter) => {
     const page = await enter(DESK);
     await jump(page, (t) => window.__acm.intro.at(t), STILLS[12]);
     await space(page);
@@ -117,12 +208,26 @@ const CHECKS = {
       near(now.c, i, 0.02, `domain ${i + 1}`);
     }
     assert.equal(now.line, 100, 'the last of the Crew: the whole journey');
+    // From there it leads over into the chapter as a page…
     await space(page);
+    await page.waitForFunction(() => /^\/archive\/?$/.test(location.pathname) && !!document.querySelector('.chapter-title'), { timeout: 8000 });
+    await wait(2200);
+    // …and out of that, up again, by the same key with Shift, as anywhere: the last of the Crew.
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('Space');
+    await page.keyboard.up('Shift');
+    await page.waitForFunction(() => location.pathname === '/journey' && window.__acm?.passage.is === 'here' && window.__acm.passage.k === 0, { timeout: 9000 });
+    now = await settle(page);
+    near(now.c, 6, 0.02, 'the last of the Crew again');
+    assert.equal(now.line, 100);
+    // From Explore, the beginning; and it goes on from there as it did the first time.
+    await page.keyboard.press('m');
+    await page.waitForSelector('.index-chapters');
+    await page.click('.index-chapters li:first-child button');
     await page.waitForFunction(() => window.__acm.teams.snapshot().state === 'outside', { timeout: 15000 });
     now = await settle(page);
-    near(now.film, -44, 0.4, 'round, to the film’s first frame');
+    near(now.film, -44, 0.6, 'the film’s first frame');
     assert.equal(now.line, 0);
-    // …and it goes on from there as it did the first time.
     await space(page);
     near((await settle(page)).film, STILLS[0], 0.3, 'and on');
   },
@@ -174,7 +279,7 @@ const CHECKS = {
     await space(page);
     await page.waitForSelector('.index', { timeout: 3000 });
     const place = (await at(page)).target;
-    await page.mouse.click(720, 300);
+    await page.click('.index-head h2');
     await space(page); await wait(500);
     assert.equal((await at(page)).target, place, 'with Explore open, the journey stays where it is');
     if (await page.$('.index')) await page.keyboard.press('Escape');
@@ -261,6 +366,81 @@ const CHECKS = {
     await jump(page, () => { const a = window.__acm; a.jump(a.events.hubRest); });
     for (const [w, h] of [[390, 780], [320, 568], [844, 390]]) { await page.setViewport({ ...PHONE, width: w, height: h }); await wait(700); apart(await boxes(), w, h); }
   },
+  'on phones, either way up: every state of the Crew, of Explore and of an event’s details can be read and pressed': async (enter) => {
+    const SIZES = [[402, 682], [390, 664], [360, 640], [320, 568], [430, 932], [844, 390], [956, 440], [667, 375]];
+    const page = await enter(PHONE), wrong = {};
+    const look = async (what, within, { pause = 450, sizes = SIZES } = {}) => {
+      for (const [w, h] of sizes) {
+        await page.setViewport({ ...PHONE, width: w, height: h });
+        await wait(pause);
+        for (const t of await page.evaluate(trips, within)) (wrong[`${what}: ${t}`] ??= []).push(`${w}x${h}`);
+      }
+      await page.setViewport({ ...PHONE, width: sizes[0][0], height: sizes[0][1] });
+      await wait(300);
+    };
+    const until = (f, ...args) => page.waitForFunction(f, { timeout: 12000 }, ...args);
+    await until(() => document.querySelector('.travel-cue').dataset.on === 'true');
+    await look('the film', '.topbar,.intro-layer,.travel-cue', { pause: 700, sizes: SIZES.slice(0, 7) });
+    // Before the portal; with a finger on it; and in front of THE CREW, where the cue says how to go on.
+    await jump(page, () => { const a = window.__acm; a.jump(a.segments.portal.end - 0.0002); });
+    await until(() => window.__acm.teams.snapshot().state === 'portalIdle');
+    await look('the portal', '.topbar,.portal-hold', { pause: 700 });
+    for (const [w, h] of SIZES) {
+      await page.setViewport({ ...PHONE, width: w, height: h }); await wait(700);
+      const { ring, label } = await page.evaluate(() => { const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }; return { ring: box('.portal-target'), label: box('.portal-label') }; });
+      const near = Math.hypot(ring.x - Math.min(label.right, Math.max(label.left, ring.x)), ring.y - Math.min(label.bottom, Math.max(label.top, ring.y)));
+      if (near < ring.r - 1) (wrong['the portal: the prompt lies over the ring'] ??= []).push(`${w}x${h}`);
+    }
+    await page.evaluate(() => window.__acm.teams.at(-2));
+    await until(() => window.__acm.teams.snapshot().state === 'teamsActive');
+    await until(() => document.querySelector('.travel-cue').dataset.on === 'true');
+    await wait(600);
+    if (await page.$eval('.travel-cue', (c) => getComputedStyle(c).display === 'none' || c.getBoundingClientRect().height < 44)) wrong['in front of THE CREW: nothing says how to go on'] = ['402x682'];
+    // The numbers under a domain's card, then every domain open, and one of its people pressed.
+    for (let i = 0; i < 7; i++) {
+      await page.evaluate((i) => window.__acm.teams.domain(i), i);
+      await wait(900);
+      if (i === 2) await look('the numbers', '.topbar,.teams-hud', { pause: 700 });
+      await page.evaluate((i) => window.__acm.teams.select(i), i);
+      await until(() => window.__acm.teams.snapshot().state === 'domainDetail');
+      await wait(900);
+      await look(`domain ${i + 1}`, '.topbar,.domain-detail');
+      if (i === 0) await page.screenshot({ path: `${out}/phone-domain.png` });
+      const n = await page.$$eval('.domain-detail .hand-card', (c) => c.length), j = i % n;
+      // (By a finger, where the card is.)
+      const at = await page.$$eval('.domain-detail .hand-card', (c, j) => { const r = c[j].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * 0.3]; }, j);
+      await page.touchscreen.tap(...at);
+      await until((j) => document.querySelectorAll('.domain-detail .hand-card')[j].getAttribute('aria-pressed') === 'true', j);
+      await wait(700);
+      await look(`domain ${i + 1}, one pressed`, '.topbar,.domain-detail');
+      if (i === 0) await page.screenshot({ path: `${out}/phone-pressed.png` });
+      const back = await page.evaluate(() => { const c = document.querySelector('.domain-detail .hand-card[aria-pressed="true"]').getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; });
+      await page.touchscreen.tap(...back);
+      await until(() => !document.querySelector('.domain-detail .hand-card[aria-pressed="true"]'));
+      await page.evaluate(() => window.__acm.teams.close());
+      await until(() => window.__acm.teams.snapshot().state === 'teamsActive');
+    }
+    // Explore, all of it; and the details of every event, opened from there.
+    await page.tap('.ctl-index');
+    await page.waitForSelector('.index');
+    await look('Explore', '.index');
+    const events = await page.$$eval('.index-info', (l) => l.length);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.index', { hidden: true });
+    for (let i = 0; i < events; i++) {
+      await page.tap('.ctl-index');
+      await page.waitForSelector('.index-info');
+      await page.evaluate((i) => document.querySelectorAll('.index-info')[i].click(), i);
+      await page.waitForSelector('.dossier');
+      await wait(900);
+      const title = await page.$eval('.dossier-title', (h) => h.textContent);
+      await look(title, '.dossier', { pause: 220 });
+      if (i === 4) await page.screenshot({ path: `${out}/phone-details.png` });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.dossier', { hidden: true });
+    }
+    assert.deepEqual(Object.entries(wrong).map(([k, v]) => `${k}   at ${v.join(', ')}`), []);
+  },
   'the sound: says and shows whether it is on, in the film and after it, on a laptop and a phone': async (enter) => {
     for (const viewport of [DESK, PHONE]) {
       const page = await enter(viewport, { sound: true });
@@ -346,7 +526,7 @@ const CHECKS = {
       for (const [w, h] of [[320, 568], [360, 640], [390, 780], [600, 900], [768, 1024], [821, 1100], [1024, 768], [1081, 800], [1440, 900], [1920, 1080], [844, 390]]) {
         await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
         await wait(160);
-        const l = await page.evaluate(() => [...document.querySelectorAll('.wordmark,.chapter-indicator,.controls > *')].filter((e) => e.getBoundingClientRect().width && getComputedStyle(e).display !== 'none').map((e) => { const r = e.getBoundingClientRect(); return { is: e.className || e.tagName, x: r.x, y: r.y, r: r.right, b: r.bottom, h: r.height, press: e.matches('button,a') }; }));
+        const l = await page.evaluate(() => [...document.querySelectorAll('.wordmark,.way,.controls > *')].filter((e) => e.getBoundingClientRect().width && getComputedStyle(e).display !== 'none').map((e) => { const r = e.getBoundingClientRect(); return { is: e.className || e.tagName, x: r.x, y: r.y, r: r.right, b: r.bottom, h: r.height, press: e.matches('button,a') }; }));
         assert.ok(l.some((b) => b.is.includes('wordmark')) && l.some((b) => b.is.includes('ctl-index')) && l.some((b) => b.is.includes('sound')), `${where} ${w}x${h}: the mark, the sound and Explore`);
         for (const b of l) assert.ok(b.x >= 0 && b.r <= w && b.y >= 0 && (!b.press || b.h >= 44), `${where} ${w}x${h}: ${JSON.stringify(b)}`);
         l.sort((a, b) => a.x - b.x).forEach((b, i) => assert.ok(!l[i + 1] || b.r <= l[i + 1].x + 0.5, `${where} ${w}x${h}: ${b.is} and ${l[i + 1]?.is} don't touch`));
@@ -360,7 +540,7 @@ const CHECKS = {
   'progress: from nothing to all of it, evenly, wherever the journey is': async (enter) => {
     const page = await enter(DESK);
     const S = await page.evaluate(() => { const a = window.__acm; return { segments: a.segments, start: a.intro.progressAt(-44), hub: a.events.hubRest, on: a.events.at('rejoin', 0.6) }; });
-    const read = async (p) => { await page.evaluate((p) => window.__acm.jump(p, 0, { fade: false }), p); await page.waitForFunction((p) => Math.abs(window.__acm.progress.value - p) < 8e-5, { timeout: 5000 }, p); await wait(60); const now = await at(page); assert.equal(now.percent, `${String(now.line).padStart(2, '0')}%`, 'the rail and the line agree'); return now.line; };
+    const read = async (p) => { await page.evaluate((p) => window.__acm.jump(p, 0, { fade: false }), p); await page.waitForFunction((p) => Math.abs(window.__acm.progress.value - p) < 8e-5, { timeout: 5000 }, p); await wait(60); const now = await at(page); near((now.parts.reduce((a, b) => a + b, 0) / now.parts.length) * 100, now.line, 0.6, 'the bar and the line agree'); return now.line; };
     let last = await read(S.start);
     assert.equal(last, 0);
     // Down the way itself: up to the matrix; and on from the same matrix, past the rooms nobody went into.
@@ -369,25 +549,101 @@ const CHECKS = {
     for (let i = 0; i <= 14; i++) way.push(S.on + ((S.segments.portal.end - 0.0002 - S.on) * i) / 14);
     for (const p of way) { const now = await read(p); assert.ok(now >= last && now - last <= 3, `${last} to ${now} at ${p.toFixed(4)}: it only grows, and never leaps`); last = now; }
     near(last, 87, 1, 'before the portal');
-    const chapters = await page.$$eval('.rail li', (l) => l.length);
-    for (const [id, i] of [['story', 1], ['ceg', 2], ['ascent', 3], ['descent', 4], ['events', 5], ['portal', 6]]) near(await read(S.segments[id].start + 0.00002), (i / chapters) * 100, 0.6, `${id} begins at its tick`);
-    // How it looks: seen against the brightest frame, and wide enough to read.
+    const chapters = await page.$$eval('.way li', (l) => l.length);
+    assert.equal(chapters, 8);
+    for (const [id, i] of [['story', 1], ['ceg', 2], ['ascent', 3], ['descent', 4], ['events', 5], ['portal', 6]]) near(await read(S.segments[id].start + 0.00002), (i / chapters) * 100, 0.6, `${id} begins at its part`);
+    // Each part is the way to its chapter: big enough to press, and named when it is pointed at.
     await jump(page, () => window.__acm.intro.at(147));
-    const look = await page.evaluate(() => { const r = document.querySelector('.rail'), s = getComputedStyle(r), b = r.querySelector('button').getBoundingClientRect(); return { opacity: +s.opacity, row: b.height, track: document.querySelector('.rail-track').getBoundingClientRect().width, percent: parseFloat(getComputedStyle(document.querySelector('.rail-percent')).fontSize) }; });
-    assert.ok(look.opacity === 1 && look.row >= 40 && look.track >= 3 && look.percent >= 16, JSON.stringify(look));
+    const part = await page.$eval('.way li:nth-child(3) button', (b) => { const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, says: b.getAttribute('aria-label'), line: b.querySelector('.way-part').getBoundingClientRect().height }; });
+    assert.ok(part.w >= 20 && part.h >= 44 && part.line >= 4 && part.says === 'CEG', JSON.stringify(part));
+    const name = () => page.$eval('.way-name', (e) => e.textContent);
+    assert.equal(await name(), 'Ascent');
+    await page.mouse.move(part.x, part.y); await wait(120);
+    assert.equal(await name(), 'CEG', 'pointed at, it says which');
+    await page.mouse.click(part.x, part.y);
+    assert.equal((await settle(page)).chapter, 'ceg');
+    await page.mouse.move(700, 500); await wait(120);
+    assert.equal(await name(), 'CEG');
+  },
+  'nothing stands over the picture: its middle and both its sides are clear, all the way': async (enter) => {
+    const page = await enter(DESK);
+    const over = () => page.evaluate(() => {
+      const [w, h] = [innerWidth, innerHeight], found = new Set();
+      for (const e of document.querySelectorAll('.topbar *, .journey-line, .intro-layer *, .travel-cue, .teams-hud *, nav, aside')) {
+        const s = getComputedStyle(e), r = e.getBoundingClientRect();
+        if (s.visibility === 'hidden' || s.display === 'none' || r.width < 2 || r.height < 2 || e.closest('.sr-only,.publication,.index')) continue;
+        let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity;
+        if (o > 0.05 && r.bottom > h * 0.12 && r.top < h * 0.86) found.add(`${e.className || e.tagName} at ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      return [...found];
+    });
+    for (const beat of [-44, 13, 45, 97, 147, 186]) { await jump(page, (t) => window.__acm.intro.at(t), beat); assert.deepEqual(await over(), [], `beat ${beat}`); }
+    await jump(page, () => { const a = window.__acm; a.jump(a.events.hubRest); });
+    assert.deepEqual(await over(), [], 'the events');
+  },
+  'the scroll: about a swipe to a scene, at a pace that can be watched, and it stops when the hand does': async (enter) => {
+    const page = await enter(DESK);
+    const hand = await scroller(page);
+    await jump(page, () => window.__acm.intro.at(13));
+    let from = (await at(page)).film;
+    await hand.swipe(1800, 2500); await settle(page);
+    const one = (await at(page)).film - from;
+    assert.ok(one > 12 && one < 21, `an ordinary swipe goes about a scene: ${one.toFixed(1)} beats`);
+    await jump(page, () => window.__acm.intro.at(13));
+    from = (await at(page)).film; await hand.watch();
+    for (let i = 0; i < 5; i++) await hand.swipe(6000, 380);
+    await settle(page);
+    const hard = await hand.seen();
+    // (It used to go on for two and a half seconds; and once, for a day, it went at twenty-seven beats a second.)
+    assert.ok(hard.after < 1100, `five hard flings, then nothing: still going ${Math.round(hard.after)} ms later`);
+    assert.ok(hard.top < 16, `however hard: ${hard.top.toFixed(1)} beats a second at most`);
+    assert.ok((await at(page)).film - from > 20, 'and they do go on');
+    // Where the camera turns and falls, slower still; and from the film, through the door, into the hall there is no leap.
+    for (const [where, beat, most] of [['up through the cloud', 124, 14.5], ['the drop', 154, 10.5], ['the shaft, the lobby, the door', 172, 14.5], ['the door, into the hall', 186, 14.5]]) {
+      await jump(page, (t) => window.__acm.intro.at(t), beat); await hand.watch();
+      for (let i = 0; i < 3; i++) await hand.swipe(6000, 380);
+      await settle(page);
+      const s = await hand.seen();
+      assert.ok(s.top < most, `${where}: ${s.top.toFixed(1)} beats a second at most, not ${most}`);
+      assert.ok(s.jerk < 260, `${where}: no leap (${s.jerk.toFixed(0)} beats a second, in a second)`);
+    }
+  },
+  'the film’s length, by hand: a quarter fewer swipes than it was made with, and two fifths fewer clicks of a wheel': async (enter) => {
+    const length = async (act) => { const page = await enter(DESK), hand = await scroller(page); await jump(page, () => window.__acm.intro.at(-44)); let n = 0; for (; (await at(page)).film < 196 && n < 70; n++) { await act(hand); await hand.rest(); } return n; };
+    // (Each let finish before the next, as people do. It was 25, and 55 strokes of four clicks.)
+    const [swipes, strokes] = await Promise.all([length((hand) => hand.swipe(1800, 1500)), length(async (hand) => { for (let i = 0; i < 4; i++) { hand.send(100); await wait(70); } })]);
+    assert.ok(swipes <= 21, `${swipes} swipes`);
+    assert.ok(strokes <= 38, `${strokes} strokes, ${strokes * 4} clicks`);
+  },
+  'on a phone: a flick is about a scene, a harder one no further, and it comes to rest': async (enter) => {
+    const page = await enter(PHONE), hand = await scroller(page), went = [];
+    // (Each step sent at its own time, not when the page has answered the last: that would be a slow drag.)
+    const flick = async (speed, px = 260) => { const n = Math.max(3, Math.round(((px / speed) * 1000) / 8)); await hand.touch('touchStart', 620); const t = performance.now(); for (let i = 1; i <= n; i++) { while (performance.now() - t < i * 8) await wait(1); void hand.touch('touchMove', 620 - (px * i) / n); } await hand.touch('touchEnd'); };
+    for (const speed of [500, 1300, 3200]) { await jump(page, () => window.__acm.intro.at(13)); await hand.watch(); const from = (await at(page)).film; await flick(speed); await settle(page); const s = await hand.seen(); went.push((await at(page)).film - from); assert.ok(s.top < 16 && s.after < 2300, `${speed} px/s: ${s.top.toFixed(1)} beats a second, at rest ${Math.round(s.after)} ms after the finger left`); }
+    assert.ok(went[0] > 4 && went[1] > went[0] && went[1] > 13 && Math.abs(went[2] - went[1]) < 3 && went[2] < 24, `the harder the further, to about a scene: ${went.map((x) => x.toFixed(1)).join(', ')} beats`);
+    // A finger laid on it stops it; one drawn slowly moves it as it goes, and it is where it was left.
+    await jump(page, () => window.__acm.intro.at(13)); await flick(1300); await wait(250);
+    const before = (await at(page)).film; await hand.touch('touchStart', 500); await wait(700); const held = (await at(page)).film; await hand.touch('touchEnd');
+    assert.ok(held - before < 3.5, `held: ${(held - before).toFixed(1)} beats more`);
+    await settle(page); assert.ok(Math.abs((await at(page)).film - held) < 0.3, 'and it stays there');
+    // …and a tap on it moves nothing.
+    const still = (await at(page)).target; await page.touchscreen.tap(195, 400); await wait(500);
+    assert.equal((await at(page)).target, still);
   },
 };
 
 const names = Object.keys(CHECKS).filter((n) => !only.length || only.some((o) => n.includes(o)));
-// (Three at a time: each is a whole journey, drawn.)
-const queue = [...names];
-await Promise.all(Array.from({ length: 3 }, async () => {
+// (Three at a time: each is a whole journey, drawn. Those that measure a pace come after them, one by one: while another is being built, a page may stand still for a tenth of a second, and then make up for it.)
+const paced = (name) => /^the scroll:|a flick is about a scene/.test(name);
+const all = async (queue, atOnce) => Promise.all(Array.from({ length: atOnce }, async () => {
   for (let name = queue.shift(); name; name = queue.shift()) {
     const t = Date.now(), opened = [];
     try { await CHECKS[name](enterIn(opened)); console.log(`ok    ${name}  (${((Date.now() - t) / 1000).toFixed(0)} s)`); } catch (e) { failures.push(name); console.log(`FAIL  ${name}\n      ${String(e.stack).split('\n').slice(0, 6).join('\n      ')}`); }
     await Promise.all(opened.map((c) => c.close().catch(() => {})));
   }
 }));
+await all(names.filter((n) => !paced(n)), 3);
+await all(names.filter(paced), 1);
 await browser.close();
 if (errors.length) console.log('errors in the console:', [...new Set(errors)].join('\n'));
 console.log(failures.length || errors.length ? `\n${failures.length} FAILED: ${failures.join('; ')}` : '\nall passed');

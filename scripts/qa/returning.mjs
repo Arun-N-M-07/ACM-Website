@@ -80,19 +80,22 @@ const CHECKS = {
     assert.equal(await kept(page), null, 'nor is skipping the film');
     await toDomain(page, 6);
     assert.equal(await kept(page), null, 'nor all but the last');
-    assert.equal(await page.$eval('.journey-end', (e) => e.dataset.on), 'false');
     await page.keyboard.press('Space');
     await rest(page);
     assert.equal(await kept(page), 'done', 'the last of the Crew: it is done');
-    await page.waitForFunction(() => document.querySelector('.journey-end').dataset.on === 'true', { timeout: 4000 });
-    await wait(600);
-    const end = await page.$eval('.journey-end', (e) => ({ says: e.innerText.replace(/\s+/g, ' ').trim(), page: e.querySelector('a').getAttribute('href'), box: (({ top, bottom, left, right }) => top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth)(e.getBoundingClientRect()), cue: document.querySelector('.travel-cue').dataset.on }));
-    assert.ok(/That was the whole journey/.test(end.says) && /Next time, ACM-CEG opens on its pages/.test(end.says) && end.page === '/archive' && end.box && end.cue === 'false', JSON.stringify(end));
+    // At rest there it says where the way goes on to; and there it is said what that was.
+    await page.waitForFunction(() => { const e = document.querySelector('.travel-cue'); return e.dataset.on === 'true' && getComputedStyle(e).visibility === 'visible' && /Keep scrolling to read it as a page/.test(e.innerText.replace(/\s+/g, ' ')); }, { timeout: 6000 });
     await page.screenshot({ path: `${out}/end.png` });
-    // Round again from there; what it said goes as it moves.
-    await page.click('.journey-end button');
-    await page.waitForFunction(() => window.__acm.teams.snapshot().state === 'outside', { timeout: 15000 });
-    assert.equal(await page.$eval('.journey-end', (e) => e.dataset.on), 'false');
+    await page.keyboard.press('Space');
+    await isPages(page);
+    await wait(1800);
+    const end = await page.$eval('.page-replay', (e) => ({ says: e.innerText.replace(/\s+/g, ' ').trim(), again: e.querySelector('a').getAttribute('href'), box: (({ top, bottom, left, right }) => top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth)(e.getBoundingClientRect()) }));
+    assert.ok(/^That was the journey\. This is the chapter, page by page\. To go back, scroll up\. Replay the 3D journey/.test(end.says) && end.again === '/journey' && end.box, JSON.stringify(end));
+    // Again from there, from its beginning.
+    await page.click('.page-replay a');
+    await page.waitForFunction(() => location.pathname === '/journey', { timeout: 6000 });
+    await page.waitForSelector('.loader[data-state="ready"]', { timeout: 120000 });
+    assert.equal(await page.evaluate(() => 'home' in document.documentElement.dataset), false, 'by its own door');
     await page.close();
 
     // The next visit.
@@ -126,7 +129,7 @@ const CHECKS = {
     await isDoor(page);
     assert.equal(await kept(page), null);
     await page.close();
-    // Sent from Explore straight to the last domain, or come to the end backwards: that is not all of it.
+    // Sent from Explore straight to the last domain: that is not all of it.
     page = await v.visit('/journey?debug');
     await enter(page);
     await page.click('.ctl-index');
@@ -136,7 +139,6 @@ const CHECKS = {
     await rest(page);
     await wait(1500);
     assert.equal(await kept(page), null, 'carried to the last domain');
-    assert.equal(await page.$eval('.journey-end', (e) => e.dataset.on), 'false');
     assert.deepEqual(v.errors, []);
   },
 
@@ -196,13 +198,16 @@ const CHECKS = {
     page = await v.visit('/journey?debug');
     await enter(page);
     await toDomain(page, 7);
-    await page.waitForFunction(() => document.querySelector('.journey-end').dataset.on === 'true', { timeout: 6000 });
-    const says = await page.$eval('.journey-end', (e) => e.innerText);
-    assert.ok(/That was the whole journey/.test(says) && !/Next time/.test(says), 'nothing is promised that can’t be kept');
+    // (Where the domains' numbers have the foot of the screen, they say how the way goes on.)
+    await page.waitForFunction(() => /Swipe up to read it as a page/.test(document.querySelector('.teams-nav-title')?.innerText ?? ''), { timeout: 6000 });
     await wait(600);
-    const box = await page.$eval('.journey-end', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, b: innerHeight - r.bottom, small: [...e.querySelectorAll('.hud-btn')].filter((x) => x.getBoundingClientRect().height < 48).length }; });
+    const box = await page.$eval('.teams-nav', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, b: innerHeight - r.bottom, small: [...e.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().height < 44).length }; });
     assert.ok(box.l >= 0 && box.r >= 0 && box.b >= 0 && box.small === 0, JSON.stringify(box));
     await page.screenshot({ path: `${out}/end-phone.png` });
+    await page.keyboard.press('Space');
+    await isPages(page);
+    await wait(600);
+    assert.equal(await page.$eval('.page-replay', (e) => getComputedStyle(e).display), 'none', 'nothing is said of what can’t be known');
     await page.close();
     page = await v.visit('/');
     await isDoor(page);

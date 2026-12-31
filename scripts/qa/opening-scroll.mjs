@@ -25,7 +25,7 @@ const newDistance = introScrollAt(T.shaft) - introScrollAt(T.prologue);
 const reduction = 1 - newDistance / oldDistance;
 // (First by a fifth; then, "slightly faster", to about a third.)
 assert.ok(reduction >= 0.28 && reduction <= 0.33, `opening reduction outside 28–33%: ${reduction}`);
-close(introScrollAt(T.prologue), previous(T.prologue), 'unchanged cyclic mist / initial frame');
+close(introScrollAt(T.prologue), previous(T.prologue), 'unchanged margin before the film / initial frame');
 let sampledBeats = 0;
 for (let t = INTRO_START; t <= INTRO_END; t += 0.025) {
   sampledBeats++;
@@ -44,9 +44,10 @@ close((introScrollAt(T.shaft) - introScrollAt(T.shaft - h)) / h,
   INTRO_VH_PER_BEAT - h * INTRO_VH_PER_BEAT * 0.32 / (2 * (T.shaft - T.wellOpen)), 'smooth return to tunnel cadence');
 close(introBeatAt(-1), INTRO_START, 'lower clamp');
 close(introBeatAt(introScrollAt(INTRO_END) + 1), INTRO_END, 'upper clamp');
-for (const [id, vh] of [['events', Object.values(EVENTS_VH).reduce((a, b) => a + b, 0)], ['portal', 210 * 0.94], ['teams', 610], ['return', 255]]) {
+for (const [id, vh] of [['events', Object.values(EVENTS_VH).reduce((a, b) => a + b, 0)], ['portal', 210 * 0.94], ['teams', 656]]) {
   close((SEGMENTS[id].end - SEGMENTS[id].start) * SCROLL_LENGTH_VH, vh, `${id} scroll distance`);
 }
+close(SEGMENTS.teams.end, 1, 'the track ends with the Crew');
 const oldTotal = previous(INTRO_END) + 1430 + 210 * 0.94 + 720 + 300;
 console.log(JSON.stringify({
   passed: true, sampledBeats, openingBeats: [T.prologue, T.shaft],

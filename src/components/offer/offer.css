@@ -54,12 +54,13 @@ html:has(.offer:not([data-state='gone'])) body {
   opacity: 0;
   transition: opacity 0.45s ease;
 }
-/* (The hand lit by a pill is the plain one everywhere but round it: only that much of it is drawn over.) */
+/* (The hand lit by a pill is the plain one everywhere but round it. Only that much is in these two pictures, and only that
+   much of them is drawn over it.) */
 .offer[data-view='wide'] .offer-still:not([data-still='rest']) {
-  clip-path: inset(0 18% 0 31%);
+  clip-path: inset(45% 35% 9% 36%);
 }
 .offer[data-view='tall'] .offer-still:not([data-still='rest']) {
-  clip-path: inset(11% 0 25% 13%);
+  clip-path: inset(38% 17% 35% 20%);
 }
 /* As the figure stops, the picture comes to rest at the size that leaves the words their room. */
 .offer[data-near] .offer-film {
@@ -103,6 +104,32 @@ html:has(.offer:not([data-state='gone'])) body {
   background: url('/offer/grain.png') 0 0 / 96px 96px;
   pointer-events: none;
 }
+/* Behind a phone's clock. That strip is the browser's own, all of one colour, and the film can't be shown there: so start.ts
+   gives it the film's colour, as it is along the top edge just then, and under it the film comes out of that same colour, with
+   no line between them. (An iPhone takes it from a bar along the top, over everything else there, and looks for it again only
+   when it finds another bar than the last time: there are two, and they take turns.) */
+.offer-sky,
+.offer-bar {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+  .offer-sky,
+  .offer-bar[data-now] {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 8px;
+    background: #000;
+    pointer-events: none;
+  }
+  .offer-sky {
+    height: 124px;
+    -webkit-mask: linear-gradient(#000 7px, rgba(0, 0, 0, 0.66) 32%, rgba(0, 0, 0, 0.22) 68%, transparent);
+    mask: linear-gradient(#000 7px, rgba(0, 0, 0, 0.66) 32%, rgba(0, 0, 0, 0.22) 68%, transparent);
+  }
+}
 /* Only if the film is slow to come: its doorway, where the film has it, as dim as the film begins, the
    light behind it rising and falling until it does. */
 .offer-film::before {
@@ -141,7 +168,8 @@ html:has(.offer:not([data-state='gone'])) body {
   visibility: hidden;
 }
 .offer[data-state='choice'] .offer-ink,
-.offer[data-taken] .offer-ink {
+.offer[data-taken] .offer-ink,
+.offer[data-again] .offer-ink {
   visibility: visible;
 }
 /* The handwriting: every stroke is one dash as long as itself, pushed out of sight and drawn by letting it back.
@@ -215,7 +243,8 @@ html:has(.offer:not([data-state='gone'])) body {
   85.5% { opacity: 0.74; }
 }
 /* As the strike that stands changes, the old one goes out and the new one catches. (Out, it is not only clear but gone, or
-   the graphics chip would put all three together for every dip of the light.) */
+   the graphics chip would put all three together for every dip of the light. Standing, it is `inherit` and never `visible`:
+   that would show it even while the drawing it is part of is hidden, over the film.) */
 .offer-charge .arc {
   opacity: var(--others);
   visibility: hidden;
@@ -234,7 +263,7 @@ html:has(.offer:not([data-state='gone'])) body {
 .offer-charge[data-strike='2'] .arc[data-n='2'],
 .offer[data-lit='red'] .offer-charge[data-pill='red'] .arc,
 .offer[data-lit='blue'] .offer-charge[data-pill='blue'] .arc {
-  visibility: visible;
+  visibility: inherit;
   transition: opacity 0.12s linear;
   will-change: opacity;
 }
@@ -294,7 +323,7 @@ html:has(.offer:not([data-state='gone'])) body {
 .offer-charge[data-hit='0'] .pulse[data-n='0'],
 .offer-charge[data-hit='1'] .pulse[data-n='1'],
 .offer-charge[data-hit='2'] .pulse[data-n='2'] {
-  visibility: visible;
+  visibility: inherit;
 }
 .offer-charge .pulse path {
   stroke-dasharray: var(--long) 20;
@@ -488,23 +517,32 @@ html:has(.offer:not([data-state='gone'])) body {
 .offer[data-state='choice'] .offer-logo {
   opacity: 0.92;
 }
-.offer-skip {
+.offer-tools {
   position: absolute;
   right: calc(10px + env(safe-area-inset-right, 0px));
   top: calc(12px + env(safe-area-inset-top, 0px));
+  display: flex;
+  /* (Skip is the first of them for a keyboard, and stands in the corner.) */
+  flex-direction: row-reverse;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.offer[data-state='film'] .offer-tools,
+.offer[data-state='choice'] .offer-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+.offer-skip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
   font: var(--w-sub) 14px/1 var(--sans);
   color: #c9c7c1;
-  opacity: 0;
-  transition:
-    opacity 0.6s ease,
-    color 0.2s ease;
-}
-.offer[data-state='film'] .offer-skip,
-.offer[data-state='choice'] .offer-skip {
-  opacity: 1;
+  transition: color 0.2s ease;
 }
 .offer-skip:hover {
   color: #fff;
@@ -512,11 +550,29 @@ html:has(.offer:not([data-state='gone'])) body {
 .offer-skip:focus-visible {
   outline: 2px solid var(--chalk);
   outline-offset: -4px;
-  border-radius: 4px;
+  border-radius: 999px;
+}
+
+/* ── Asked for again: the words, the charge and the hand go out where they are, and the film begins in that dark ─── */
+.offer[data-again] .offer-ink,
+.offer[data-again] .offer-film {
+  opacity: 0;
+  transition:
+    opacity 0.28s ease,
+    transform 1.9s cubic-bezier(0.45, 0, 0.2, 1);
+}
+.offer[data-again] .offer-still,
+.offer[data-again] .offer-logo {
+  transition: opacity 0.28s ease;
+}
+/* (An arc takes a moment to go, which here would show it once more, over the film.) */
+.offer[data-state='film']:not([data-again]) .offer-charge .arc {
+  transition: none;
 }
 
 /* ── Taken: the words go, and the charge flares and goes out ──────────────────────────────────────── */
-.offer[data-taken] .offer-word g:not(.offer-underline) > g > path {
+.offer[data-taken] .offer-word g:not(.offer-underline) > g > path,
+.offer[data-again] .offer-word g:not(.offer-underline) > g > path {
   stroke-dashoffset: 0;
 }
 .offer[data-taken] .offer-word,
@@ -539,7 +595,7 @@ html:has(.offer:not([data-state='gone'])) body {
   100% { opacity: 0; }
 }
 .offer[data-taken] .offer-logo,
-.offer[data-taken] .offer-skip {
+.offer[data-taken] .offer-tools {
   opacity: 0;
   transition: opacity 0.25s ease;
 }

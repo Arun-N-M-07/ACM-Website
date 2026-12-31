@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { letGoOfWhatIsPressed } from '@/components/page/letGo';
 import { useExperience } from '@/store/experience';
 
 /** Close control for the in-experience text version (hidden in WebGL-fallback mode). */
@@ -36,7 +37,11 @@ export function ArchiveLayerControls() {
       target.scrollIntoView({ behavior: useExperience.getState().reducedMotion ? 'auto' : 'smooth', block: 'start' });
     };
     layer.addEventListener('click', onClick);
-    return () => layer.removeEventListener('click', onClick);
+    const off = letGoOfWhatIsPressed(layer);
+    return () => {
+      layer.removeEventListener('click', onClick);
+      off();
+    };
   }, []);
 
   const close = () => {

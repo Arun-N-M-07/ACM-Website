@@ -12,19 +12,15 @@ export const fx = {
   fade: 0,
   /** White camera flash 0..1 (the VDM studio). */
   flash: 0,
+  /** At the end of the journey, how much of the world the mosaic has closed over 0..1 (components/experience/passage; components/mosaic). */
+  wall: 0,
+  /** The world isn't drawn: the mosaic is over all of it; or, on a phone, the whole of the GPU is wanted for that. What there is to be seen of it is the last picture there was. */
+  still: false,
   /**
-   * The opening's mist over everything 0..1 (not the interface): the world swallowed by it at the
-   * end of the journey, and the opening emerging from it again (JourneyLoop). Drawn the same over
-   * every world, so the loop has no seam.
+   * The dark between somewhere in the journey and the chapter's pages 0..1, over everything (components/experience/passage): it is the
+   * page's own, so where one ends and the other begins there is nothing to see. (From its end it is the mosaic.)
    */
-  mist: 0,
-  /**
-   * Where the journey comes round, the world taken apart into tiles and put back together 0..1
-   * (JourneyLoop; drawn over the finished frame by experience/mosaic), and on which side of the
-   * seam (0 the Crew's end, 1 the opening's start: the tiles fall differently on each).
-   */
-  mosaic: 0,
-  mosaicSide: 0,
+  dusk: 0,
   /** An event's record covers all of the world for now: it isn't drawn, and the grain over it rests. */
   under: false,
 };

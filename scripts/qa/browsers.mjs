@@ -1,7 +1,7 @@
 /**
  * The site in the browsers that aren't Chrome: the pages, the journey's controls, the way in and the way back.
  *
- *   node scripts/qa/browsers.mjs [http://localhost:3000] [out-dir] [firefox|webkit]
+ *   node scripts/qa/browsers.mjs [http://localhost:3000] [out-dir] [firefox|webkit]   (ONLY='the end': only what is named so)
  *
  * Firefox is the one installed, without a window, with a profile and a home of its own that are thrown away. Safari's engine
  * (WebKit) needs Playwright, which this project doesn't: where there is one on the computer, name it —
@@ -121,6 +121,22 @@ const CHECKS = {
       const answer = await page.goto(base + url, { waitUntil: 'load' });
       assert.ok([200, 304].includes(answer.status()), `${url} answers ${answer.status()}`);
       const p = await page.evaluate(() => ({ title: document.querySelector('h1')?.textContent, here: document.querySelector('.site-tabs [aria-current]')?.textContent, sideways: document.documentElement.scrollWidth - innerWidth, world: document.querySelectorAll('canvas').length, bar: Math.round(document.querySelector('.site-bar').getBoundingClientRect().top) }));
+      // (The home listens to the wheel at its top, for there is a way over into the journey there: it scrolls down from there all the same.)
+      if (url === '/archive') {
+        await page.mouse.move(300, 400);
+        for (let i = 0; i < 8; i++) { await page.mouse.wheel(...(visitor.name === 'webkit' ? [0, 60] : [{ deltaY: 60 }])); await wait(20); }
+        await wait(500);
+        assert.ok((await page.evaluate(() => scrollY)) > 250, 'the home scrolls down from its top');
+        await page.evaluate(() => scrollTo(0, 0));
+      }
+      // One column: the title begins where the chapter's mark does, and nothing on the page is outside what the bar holds.
+      const column = await page.evaluate(() => {
+        const left = document.querySelector('.site-mark').getBoundingClientRect().left, right = document.querySelector('.site-journey').getBoundingClientRect().right, at = document.createRange();
+        at.selectNodeContents(document.querySelector('h1'));
+        const out = [...document.querySelectorAll('main :is(h1, h2, h3, p, img, dl, li, a), footer :is(a, p)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && !e.closest('.sr-only') && (r.left < left - 1 || r.right > right + 1); });
+        return { title: Math.round(at.getBoundingClientRect().left - left), out: out.map((e) => e.textContent.trim().slice(0, 30) || e.alt) };
+      });
+      assert.deepEqual(column, { title: 0, out: [] }, `${url}: one column`);
       assert.ok(p.title, `${url} has its heading`);
       assert.ok(p.here?.includes(tab), `${url}: the tab for ${tab} is marked, not “${p.here}”`);
       assert.ok(p.sideways <= 1, `${url} is no wider than the screen (${p.sideways})`);
@@ -213,6 +229,133 @@ const CHECKS = {
     await page.screenshot({ path: path.join(out, `${visitor.name}-events.png`) });
     return `ready in ${(ready / 1000).toFixed(1)} s${line ? `, ${line}` : ''}`;
   },
+  'the end of the journey': async (visitor, errors) => {
+    const page = await visitor.page();
+    listen(page, errors);
+    // Opened directly, the journey asks for what it is made of: not the soundtrack before anybody wants sound, nor the photographs of a text version nobody has opened.
+    const asked = [];
+    page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    await (page.addInitScript ?? page.evaluateOnNewDocument).call(page, () => {
+      const note = (what) => { try { localStorage.setItem('seen', JSON.stringify({ ...JSON.parse(localStorage.getItem('seen') ?? '{}'), ...what })); } catch { /* storage is off */ } };
+      /** The mosaic, tile for tile: where each lies, its shade, and whether what is on it is there. */
+      const tiles = () => [...document.querySelectorAll('.mosaic b')].map((b) => { const r = b.getBoundingClientRect(), s = getComputedStyle(b), i = b.querySelector('img'); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(' ') + ` ${s.backgroundColor} ${s.transform === 'none' || new DOMMatrix(s.transform).isIdentity ? 'flat' : 'turned'} ${!i ? 'plain' : i.complete && i.naturalWidth > 20 ? `printed ${i.src.length}` : 'NOTHING ON IT'}`; });
+      const mosaic = () => { const m = document.querySelector('.mosaic'), r = m.getBoundingClientRect(); return { is: m.dataset.is, seen: getComputedStyle(m).visibility, all: r.left <= 0 && r.top <= 0 && r.right >= document.documentElement.clientWidth && r.bottom >= innerHeight, tiles: tiles() }; };
+      let was = '';
+      const look = () => {
+        const d = document.documentElement?.dataset ?? {}, P = window.__acm?.passage, page = location.pathname.startsWith('/archive');
+        const is = page ? (['arriving', 'held'].some((m) => m in d) ? 'arriving' : 'leaving' in d ? '' : 'there') : (P?.is ?? '');
+        // (Not before there is as much of it as that.)
+        if (is !== was && (is !== 'arriving' || document.querySelector('.mosaic b'))) {
+          was = is;
+          if (is === 'out') note({ went: Date.now() });
+          if (is === 'there') note({ came: Date.now() });
+          if (is === 'arriving' || is === 'gone') note({ [page ? 'page' : 'journey']: mosaic() });
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.loader[data-state="ready"]', { timeout: 120000 });
+    await wait(500);
+    assert.deepEqual(asked.filter((a) => a.startsWith('/photos/')), [], 'no photograph that isn’t shown');
+    if (visitor.name === 'webkit') assert.deepEqual(asked.filter((a) => a.startsWith('/audio/')), [], 'Safari takes all of a file it is asked to look at');
+    await page.click('[aria-label="Enter silently"]');
+    await page.until(() => window.__acm.store.getState().phase === 'cinematic');
+    await wait(700);
+    // On from the last card, by the wheel: the next of it goes over by itself: the mosaic closes, stands, the very same in both, and opens on the page. Up past
+    // the top of that, and Back: the journey, at its last card.
+    await page.evaluate(() => { window.__acm.teams.domain(6); window.__kept = 1; });
+    await page.until(() => Math.abs(window.__acm.teams.snapshot().c - 6) < 0.01 && document.querySelector('.mosaic').dataset.for !== undefined);
+    await wait(1500);
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.mosaic .passage-surface').length, document.querySelectorAll('.mosaic img,.mosaic .print,.mosaic [data-says]').length]), [1, 0]);
+    await page.mouse.move(60, 300);
+    const turn = (by) => page.mouse.wheel(...(visitor.name === 'webkit' ? [0, by] : [{ deltaY: by }])).catch(() => {});
+    const isHome = () => /^\/journey\/?$/.test(location.pathname) && window.__acm?.passage.is === 'here' && !['home', 'still'].some((m) => m in document.documentElement.dataset) && window.__acm.teams.snapshot().state === 'teamsActive';
+    const isThere = () => /^\/archive\/?$/.test(location.pathname) && !!document.querySelector('.site-foot') && !['arriving', 'held', 'leaving'].some((m) => m in document.documentElement.dataset);
+    const ways = [];
+    for (const [n, [name, back]] of [['up', async () => { await wait(500); for (let i = 0; i < 8; i++) { await turn(-30); await wait(16); } }], ['Back', () => page.goBack().catch(() => {})]].entries()) {
+      await page.evaluate(() => localStorage.removeItem('seen'));
+      for (let i = 0; i < 3; i++) { await turn(20); await wait(16); }
+      await wait(1500);
+      if (!n) await page.screenshot({ path: path.join(out, `${visitor.name}-mosaic.png`) }).catch(() => {});
+      await page.until(isThere, null, 12000);
+      await wait(500);
+      // (Noted from inside, in either of them: all of it, as it stood there; and when it went, and was there.)
+      const { journey, page: there, went, came } = await page.evaluate(() => JSON.parse(localStorage.getItem('seen')));
+      const said = JSON.stringify([journey, there].map((m) => m && { ...m, tiles: m.tiles.length }).concat(came - went));
+      assert.ok(journey?.tiles.length === 1 && there && journey.all && there.all && journey.seen === 'visible' && there.seen === 'visible' && there.is === 'waits', `it stands in both of them, over all of the window: ${said}`);
+      assert.deepEqual(there.tiles, journey.tiles, `the very same, tile for tile: ${said}`);
+      assert.deepEqual(there.tiles.filter((t) => !/ flat (plain|printed)/.test(t)), [], `whole in the first picture of the page: ${said}`);
+      assert.ok(came - went > 1650 && came - went < 4200, `a short continuous crossing: ${said}`);
+      assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('.mosaic')).visibility, scrollY, ...['.site-bar', 'main', '.site-foot', '.page-replay'].map((n) => { const s = getComputedStyle(document.querySelector(n)); return [+s.opacity, s.transform]; })]), ['hidden', 0, ...Array(4).fill([1, 'none'])], 'and there is the page, from its top');
+      ways.push(`${came - went} ms`);
+      // The browser scrolls it, like any page.
+      for (let i = 0; i < 12; i++) { await turn(60); await wait(20); }
+      await wait(900);
+      assert.ok((await page.evaluate(() => scrollY)) > 400, `down with the hand: ${await page.evaluate(() => scrollY)}`);
+      if (!n) await page.screenshot({ path: path.join(out, `${visitor.name}-end.png`) });
+      await page.evaluate(() => scrollTo(0, 0));
+      await wait(300);
+      await back();
+      // (Kept, it is there as it was left; opened anew, as soon as it is built.)
+      await page.until(isHome, null, 45000);
+      await wait(600);
+      ways.push(`${name}: ${(await page.evaluate(() => window.__kept === 1)) ? 'kept as it was' : 'opened anew'}`);
+      await page.evaluate(() => (window.__kept = 1));
+      assert.deepEqual(await page.evaluate(() => [location.hash, getComputedStyle(document.querySelector('.mosaic')).visibility, window.__acm.fx.dusk, window.__acm.fx.wall, Math.abs(window.__acm.teams.snapshot().c - 6) < 0.03]), ['', 'hidden', 0, 0, true], `${name}: at its last card`);
+      await page.until(() => document.querySelector('.mosaic').dataset.for !== undefined);
+      await wait(1200);
+    }
+    return `out by the wheel; ${ways.join('; ')}, at the last card`;
+  },
+  'the Crew’s cards answer the cursor: the ice of the glass ones lights up, the people’s come apart, and all are whole again': async (visitor, errors) => {
+    const page = await visitor.page();
+    listen(page, errors);
+    await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.loader[data-state="ready"]', { timeout: 120000 });
+    await page.click('[aria-label="Enter silently"]');
+    await page.until(() => window.__acm.store.getState().phase === 'cinematic');
+    await wait(700);
+    const stand = async (n) => {
+      await page.evaluate((n) => window.__acm.teams.domain(n), n);
+      await page.until((n) => Math.abs(window.__acm.teams.snapshot().c - n) < 0.01, n);
+    };
+    const { width, height } = LAPTOP;
+    const away = () => page.mouse.move(width * 0.96, height * 0.93);
+    const stroke = async (x0, y0, x1, y1) => {
+      await page.mouse.move(x0, y0);
+      for (let i = 1; i <= 26; i++) {
+        await page.mouse.move(x0 + ((x1 - x0) * i) / 26, y0 + ((y1 - y0) * i) / 26);
+        await wait(9);
+      }
+    };
+    // The ice of the glass cards: Core's, and a domain's…
+    for (const n of [0, 1]) {
+      await stand(n);
+      await away();
+      await page.until(() => window.__acm.teams.ice().cards.every((k) => !k?.awake), null, 6000);
+      const c = await page.evaluate((n) => window.__acm.teams.cardScreen(n), n);
+      await stroke(c.x + 330, c.y - 130, c.x - 280, c.y + 110);
+      const lit = await page.evaluate((n) => window.__acm.teams.ice().cards[n], n);
+      assert.ok(lit?.awake && lit.light > 0.5 && lit.bare > 0.9, `card ${n} is lit: ${JSON.stringify(lit)}`);
+      await page.screenshot({ path: path.join(out, `${visitor.name}-ice-${n}.png`) });
+    }
+    await away();
+    await page.until(() => window.__acm.teams.ice().cards.every((k) => !k?.awake), null, 6000);
+    // …and the people's own cards.
+    await page.evaluate(() => window.__acm.teams.select(1));
+    await page.waitForSelector('.domain-detail[data-open="true"]', { timeout: 9000 });
+    await page.until(() => window.__acm.teams.beadsReady(), null, 12000);
+    await wait(700);
+    const r = await page.evaluate(() => { const b = document.querySelector('.domain-detail .hand-card').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+    await stroke(r[0] - 60, r[1] + r[3] * 0.35, r[0] + r[2] * 1.7, r[1] + r[3] * 0.6);
+    assert.equal(await page.evaluate(() => !!document.querySelector('[data-beads]')), true, 'the cards are in pieces');
+    await page.screenshot({ path: path.join(out, `${visitor.name}-beads-people.png`) });
+    await away();
+    await page.until(() => !document.querySelector('[data-beads]'), null, 6000);
+    return 'the ice, and the people’s';
+  },
   'the way in, and the way back': async (visitor, errors) => {
     const page = await visitor.page();
     listen(page, errors);
@@ -236,6 +379,30 @@ const CHECKS = {
     await wait(600);
     assert.equal(await where(again), '/', 'the front door, asked for, is shown');
     return 'new, and returning';
+  },
+  'what is heard: the opening and blue-pill pages remain completely silent': async (visitor, errors) => {
+    const page = await visitor.page();
+    listen(page, errors);
+    const ear = () => {
+      const E = window.__ear = { contexts: 0, begun: 0 };
+      const C = window.AudioContext;
+      window.AudioContext = class extends C { constructor(...a) { super(...a); E.contexts++; } };
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...a) { E.begun++; return start.apply(this, a); };
+      // Firefox also runs init scripts in its initial opaque about:blank document.
+      if (location.protocol === 'http:' || location.protocol === 'https:') sessionStorage.setItem('acm-ceg-sound', 'on');
+    };
+    await (page.evaluateOnNewDocument ?? page.addInitScript).call(page, ear);
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.until(() => document.querySelector('.offer')?.dataset.state === 'choice', null, 20000);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('acm-ceg-sound')), 'on');
+    await wait(2200);
+    assert.deepEqual(await page.evaluate(() => [__ear.contexts, __ear.begun, !!document.querySelector('.offer-sound')]), [0, 0, false]);
+    await page.click('.offer-way[data-pill="blue"] .offer-pill');
+    await page.until(() => ['/archive', '/archive/'].includes(location.pathname) && document.readyState === 'complete', null, 15000);
+    await page.mouse.click(300, 500);
+    assert.deepEqual(await page.evaluate(() => [__ear.contexts, __ear.begun]), [0, 0]);
+    return 'zero contexts and sources before/after the blue pill';
   },
   'the red pill': async (visitor, errors) => {
     const page = await visitor.page();
@@ -265,6 +432,7 @@ for (const [name, start] of Object.entries(BROWSERS)) {
   const browser = await start();
   console.log(`— ${browser.version}`);
   for (const [what, check] of Object.entries(CHECKS)) {
+    if (process.env.ONLY && !new RegExp(process.env.ONLY).test(what)) continue;
     const errors = [];
     const visitor = Object.assign(await browser.visitor(what.includes('phone') ? PHONE : LAPTOP), { name });
     try {

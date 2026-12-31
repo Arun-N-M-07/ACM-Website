@@ -6,6 +6,7 @@
  * missing or the context dies, the printed edition takes over.
  */
 import { fx } from '@/systems/camera/effects';
+import { passage } from './passage';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { EVENTS_TRACK, SEGMENTS } from '@/config/timeline';
@@ -16,11 +17,12 @@ import { music } from '@/systems/audio/music';
 import { progress } from '@/systems/scroll/progress';
 import { jumpToProgress, ScrollTimeline, scrollToProgress } from '@/systems/scroll/ScrollTimeline';
 import { fontsReady } from '@/systems/textures/typeset';
+import { ClockStrip } from './ClockStrip';
 import { MusicDirector } from './MusicDirector';
+import { PlaceSounds } from './PlaceSounds';
 import { SoundDirector } from './SoundDirector';
-import { JourneyEnd } from './JourneyEnd';
-import { JourneyLoop } from './JourneyLoop';
-import { ChapterRail, JourneyLine } from './ChapterRail';
+import { JourneyEnds } from './JourneyEnds';
+import { JourneyLine } from './JourneyProgress';
 import { Dossier } from './Dossier';
 import { IndexMenu } from './IndexMenu';
 import { KeyboardNav } from './KeyboardNav';
@@ -38,6 +40,7 @@ import { TravelCue } from './TravelCue';
 // (In this order: where two of them speak of the same thing, the later is meant.)
 import './journey.css';
 import '@/teams/ui/teams.css';
+import '@/teams/ui/cards.css';
 import '@/intro/ui/intro.css';
 import '@/scenes/events/events.css';
 import '@/components/editorial/editorial.css';
@@ -69,6 +72,7 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
     const ok = detectWebGL();
     st.set({
       quality: device.tier,
+      pace: device.pace,
       isTouch: device.isTouch,
       guided: device.guided,
       reducedMotion: prefersReducedMotion(),
@@ -92,7 +96,7 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
         if (!(p >= EVENTS_TRACK.branch.start && p <= EVENTS_TRACK.branch.end)) resetEvents();
         jumpToProgress(p, lead, opts);
       };
-      (window as unknown as { __acm: unknown }).__acm = { jump, scroll: scrollToProgress, store: useExperience, progress, segments: SEGMENTS, music, roomProgress, events: eventsDebug, teams: teamsDebug, intro: introDebug, fx };
+      (window as unknown as { __acm: unknown }).__acm = { jump, scroll: scrollToProgress, store: useExperience, progress, segments: SEGMENTS, music, roomProgress, events: eventsDebug, teams: teamsDebug, intro: introDebug, fx, passage };
     }
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onChange = () => useExperience.getState().set({ reducedMotion: mq.matches });
@@ -102,6 +106,12 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
       mq.removeEventListener('change', onChange);
     };
   }, []);
+
+  // A phone, and a computer that can't keep up, are spared the blur behind the controls (journey.css: data-plain).
+  const plain = useExperience((s) => s.quality === 'low' || s.quality === 'phone' || s.degrade > 0);
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-plain', plain);
+  }, [plain]);
 
   // The printed edition lives in the server-rendered #archive layer; show it
   // when asked for, or when there is no WebGL.
@@ -151,14 +161,13 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
         )}
       </div>
       <ScreenFx />
+      <ClockStrip />
       <ScrollTimeline />
       <IntroExperience />
       <EventsUI />
       <TeamsExperience />
       <JourneyLine />
-      <ChapterRail />
       <TopBar />
-      <JourneyEnd />
       <TravelCue />
       <IndexMenu />
       <Dossier />
@@ -166,7 +175,8 @@ export function Experience({ threshold = true }: { threshold?: boolean }) {
       <KeyboardNav />
       <MusicDirector />
       <SoundDirector />
-      <JourneyLoop />
+      <PlaceSounds />
+      <JourneyEnds />
     </>
   );
 }

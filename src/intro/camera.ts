@@ -36,6 +36,7 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { CAMERA_STATES } from '@/config/camera';
 import { CAMPUS, EYE_Y, FLOOR_Y, type Vec3 } from '@/config/world';
 import { aim, type CameraPose } from '@/systems/camera/pose';
+import { isShort, isTall, lensOf, portraitOpen, tanHalf } from '@/systems/camera/screen';
 import { CameraPath, makeSample, type PathKey } from './path';
 import { introFrame } from './state';
 import { ease, T, window4 } from './timeline';
@@ -207,6 +208,27 @@ export const INTRO_KEYS: PathKey[] = [
 
 export const INTRO_PATH = new CameraPath(INTRO_KEYS);
 
+/**
+ * A phone's own way across the lobby. The word over the door is half as wide again as the door: an upright screen holds it whole
+ * only from well back, and one on its side is so low that it goes under the bar, and off the top, as soon as the camera comes
+ * near. So the camera stays back until the door has begun to open under it — the word whole, clear of the bar and of the sides —
+ * and only then goes, a little quicker than on a laptop: the word passes overhead at once, never left standing half off the
+ * screen.
+ */
+const PHONE_LOBBY: PathKey[] = [
+  { t: T.lobby, pos: [0, EYE_Y + 0.3, 45], look: [0, FLOOR_Y + 4.5, 27], fov: 55 },
+  { t: 186, pos: [0, EYE_Y + 0.26, 42.6], look: [0, FLOOR_Y + 4.5, 27], fov: 54.5 },
+  { t: T.door, pos: [0, EYE_Y + 0.22, 41.3], look: [0, FLOOR_Y + 4.5, 27], fov: 54 },
+  { t: 191.2, pos: [0, EYE_Y + 0.18, 40.2], look: [0, FLOOR_Y + 4.3, 26.4], fov: 54 },
+  { t: 193.4, pos: [0, EYE_Y + 0.1, 35.6], look: [0, FLOOR_Y + 2.9, 22], fov: 54 },
+  { t: 195.4, pos: [0, EYE_Y + 0.04, 31.2], look: [0, EYE_Y + 0.4, 15], fov: 54 },
+  { t: T.doorway, pos: [0, EYE_Y, 28], look: [0, EYE_Y, 10], fov: 54 },
+  { t: T.end, pos: HANDOFF, look: [HANDOFF[0], HANDOFF[1], HANDOFF[2] - 20], fov: END.fov },
+];
+let phonePath: CameraPath | null = null;
+/** The film's path for this shape of screen (a phone's is made when one first asks for it). */
+const pathFor = (aspect: number) => (isTall(aspect) || isShort(aspect) ? (phonePath ??= new CameraPath([...INTRO_KEYS.filter((k) => k.t < T.lobby), ...PHONE_LOBBY])) : INTRO_PATH);
+
 const S = makeSample();
 const _pos = new Vector3();
 const _dir = new Vector3();
@@ -217,13 +239,13 @@ export function introCameraAt(t: number) {
   return S;
 }
 
-/** Shared portrait opening for the camera and the cloud wordmark's frame fit. */
-export const portraitOpen = (aspect: number) => (aspect < 0.9 ? Math.min(1.9, 1 + (0.9 / aspect - 1) * 0.72) : 1);
+// (The cloud's wordmark is fitted to the frame by the same measure.)
+export { portraitOpen };
 
 /** Evaluate the opening's camera at the current beat into `out`. */
 export function evaluateIntroShot(time: number, aspect: number, out: CameraPose, reduced: boolean) {
   const t = introFrame.t;
-  INTRO_PATH.sample(t, S);
+  pathFor(aspect).sample(t, S);
   _pos.copy(S.pos);
   const look = S.look;
   let fov = S.fov;
@@ -231,24 +253,25 @@ export function evaluateIntroShot(time: number, aspect: number, out: CameraPose,
   // Portrait screens are tall and the building is wide. Through the reveal and
   // the hero the camera comes in closer and a little higher, on a tighter lens,
   // so the tower carries the height of the frame; elsewhere the lens opens to
-  // keep the composition's coverage. Through the doorway it converges exactly
-  // on the journey's own portrait lens (CameraRig: widen, and a step back), so
-  // the handoff doesn't jump on a phone either.
+  // keep the composition's coverage — in the lobby and through the door, to the
+  // very lens the Events is seen through (config/camera: tallLens). It lets go of
+  // both while the glide itself is still bringing the tower nearer, and on into
+  // the rise: the building grows until the camera leaves the ground, and never
+  // draws back on the way.
   let lookY = look.y;
-  if (aspect < 0.9) {
+  if (isTall(aspect)) {
     const p = Math.min(1, (0.9 - aspect) / 0.45);
-    const close = window4(t, T.clearing, T.reveal - 2, T.hover - 4, T.hover) * p;
+    const nearer = window4(t, T.clearing, T.reveal - 2, T.approach - 3, T.rise + 2) * p;
+    const tighter = window4(t, T.clearing, T.reveal - 2, T.approach + 3, T.rise + 10) * p;
     _dir.subVectors(look, _pos).normalize();
-    _pos.addScaledVector(_dir, 16 * close);
-    lookY += 2.6 * close;
-    const open = portraitOpen(aspect);
-    let wide = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * open) * 180) / Math.PI;
-    wide += (44 - wide) * close;
-    const rigWiden = Math.min(2.1, 1 + (1 / aspect - 1) * 0.9);
-    const rigFov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * rigWiden) * 180) / Math.PI;
-    const h = ease(t, T.doorway - 1, T.end);
-    fov = Math.min(110, wide + (rigFov - wide) * h);
-    _pos.z += Math.min(2, (1 / aspect - 1) * 1.6) * h;
+    _pos.addScaledVector(_dir, 16 * nearer);
+    lookY += 2.6 * nearer;
+    // (And two things to be read: the words in the smog, stacked on so narrow a frame, are brought up to three quarters of
+    // it while they stand; the stone, whose name is read a step from it, is given room for its two ends.)
+    const inWords = window4(t, T.form - 5, T.legible - 3, T.dissolve - 3, T.dissolve + 2) * p;
+    const atStone = window4(t, T.acm, T.acmHold, T.acmOut - 2, T.acmGone) * p;
+    const wide = lensOf(tanHalf(fov) * portraitOpen(aspect) * (1 - 0.24 * inWords) * (1 + 0.2 * atStone));
+    fov = Math.min(110, wide + (44 - wide) * tighter);
   }
 
   const { yaw, pitch } = aim([_pos.x, _pos.y, _pos.z], [look.x, lookY, look.z]);
@@ -259,6 +282,7 @@ export function evaluateIntroShot(time: number, aspect: number, out: CameraPose,
   out.pitch = pitch;
   out.roll = S.roll;
   out.fov = fov;
+  out.shift = 0;
 
   if (reduced) return out;
 

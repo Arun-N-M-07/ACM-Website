@@ -14,8 +14,19 @@
       "port": 3100
     },
     {
+      "name": "acm-ceg-world-finished",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "start",
+        "--",
+        "--port",
+        "4100"
+      ],
+      "port": 4100
+    },
+    {
       "name": "acm-ceg-world-running",
-      "url": "http://localhost:3100"
+      "url": "http://localhost:4100"
     }
   ]
 }

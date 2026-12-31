@@ -23,9 +23,9 @@ export const photoFile = (src: string, width: number) => {
   return cut && { url: `/photos/${cut.id}-${cut.widths.find((w) => w >= width) ?? cut.widths[cut.widths.length - 1]}.webp`, cut };
 };
 
-/** How wide it is shown, in vw, on screens up to so many pixels wide (0: any wider). */
-export type Shown = readonly (readonly [upTo: number, vw: number])[];
-const sizes = (shown: Shown, of = 1) => shown.map(([upTo, vw]) => `${upTo ? `(max-width: ${upTo}px) ` : ''}${+(vw * of).toFixed(1)}vw`).join(', ');
+/** How wide it is shown, on screens up to so many pixels wide (0: any wider): in vw, or in pixels where the page has stopped growing with the screen. */
+export type Shown = readonly (readonly [upTo: number, wide: number | `${number}px`])[];
+const sizes = (shown: Shown, of = 1) => shown.map(([upTo, wide]) => `${upTo ? `(max-width: ${upTo}px) ` : ''}${typeof wide === 'number' ? `${+(wide * of).toFixed(1)}vw` : `${Math.round(parseInt(wide) * of)}px`}`).join(', ');
 const files = (cut: Cut, type: 'avif' | 'webp') => cut.widths.map((w) => `/photos/${cut.id}-${w}.${type} ${w}w`).join(', ');
 /** A phone's three pixels to one are finer than the eye asks of a photograph: two to one is sent. */
 const DENSE = '(min-resolution: 2.5dppx), (-webkit-min-device-pixel-ratio: 2.5)';

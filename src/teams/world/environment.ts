@@ -32,16 +32,17 @@ import {
  * in development left one behind unowned), so a looping journey built them up.
  */
 const environments = new WeakMap<WebGLRenderer, Texture>();
-export function teamsEnvironment(gl: WebGLRenderer): Texture {
+/** `size`: of the reflected room (px a face). */
+export function teamsEnvironment(gl: WebGLRenderer, size: number): Texture {
   let env = environments.get(gl);
   if (!env) {
-    env = buildTeamsEnvironment(gl);
+    env = buildTeamsEnvironment(gl, size);
     environments.set(gl, env);
   }
   return env;
 }
 
-function buildTeamsEnvironment(gl: WebGLRenderer): Texture {
+function buildTeamsEnvironment(gl: WebGLRenderer, size: number): Texture {
   const scene = new Scene();
   const disposables: { dispose: () => void }[] = [];
   const add = (geo: PlaneGeometry | SphereGeometry | TorusGeometry, color: Color, pos: [number, number, number], rot: [number, number, number] = [0, 0, 0]) => {
@@ -88,7 +89,7 @@ function buildTeamsEnvironment(gl: WebGLRenderer): Texture {
   ] as const) add(new PlaneGeometry(0.7, 0.7), new Color(c).multiplyScalar(4), [x, y, z]);
 
   const pmrem = new PMREMGenerator(gl);
-  const env = pmrem.fromScene(scene, 0.035).texture;
+  const env = pmrem.fromScene(scene, 0.035, 0.1, 100, { size }).texture;
   pmrem.dispose();
   disposables.forEach((d) => d.dispose());
   return env;

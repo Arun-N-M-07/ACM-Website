@@ -38,9 +38,7 @@ import {
   Shape,
   Vector3,
 } from 'three';
-import { QUALITY } from '@/config/quality';
 import { EVENT_ROOMS, EVENTS_HALL, EVENTS_PASSAGE, FLOOR_Y, MATRIX, UNDERGROUND, columnOf, type RoomLayout } from '@/config/world';
-import { useExperience } from '@/store/experience';
 import { trackAnchor } from '@/systems/anchors/anchors';
 import { merge, metricBox, place } from '@/systems/geometry/build';
 import { useGainedLightAnchors } from '@/systems/lighting/lightPool';
@@ -49,6 +47,7 @@ import { text } from '@/systems/textures/typeset';
 import { Portal } from '@/teams/portal/Portal';
 import { LOBBY, PASSAGE as LOBBY_PASSAGE } from '@/intro/world/lobbyLayout';
 import { CanvasPanel } from '../shared/CanvasPanel';
+import { Crowd } from '../shared/crowd';
 import { useKit } from '../underground/kit';
 import { EventRoom } from './EventRoom';
 import { eventsFrame } from './state';
@@ -462,17 +461,12 @@ function Inscription() {
 }
 
 function Matrix() {
-  // (Metal reads by what it reflects: without an environment to reflect — the lowest quality — the
-  // bronze and steel are given more of their own colour, so the matrix keeps its form under a phone's
-  // two lights.)
-  const quality = useExperience((st) => st.quality);
-  const reflects = QUALITY[quality].environmentMap;
   const mats = useDisposable<Materials>(
     () => ({
-      bronze: new MeshStandardMaterial({ color: reflects ? '#3b3129' : '#5a4a3c', roughness: reflects ? 0.42 : 0.55, metalness: reflects ? 0.72 : 0.3 }),
-      stone: new MeshStandardMaterial({ color: reflects ? '#1f1d1b' : '#2a2724', roughness: 0.86, metalness: 0.05 }),
-      liner: new MeshStandardMaterial({ color: '#0f0f11', roughness: 0.38, metalness: reflects ? 0.6 : 0.25 }),
-      edge: new MeshStandardMaterial({ color: '#b39a7c', roughness: 0.3, metalness: reflects ? 0.85 : 0.35, emissive: new Color('#ffcf9a'), emissiveIntensity: reflects ? 0.06 : 0.16 }),
+      bronze: new MeshStandardMaterial({ color: '#3b3129', roughness: 0.42, metalness: 0.72 }),
+      stone: new MeshStandardMaterial({ color: '#1f1d1b', roughness: 0.86, metalness: 0.05 }),
+      liner: new MeshStandardMaterial({ color: '#0f0f11', roughness: 0.38, metalness: 0.6 }),
+      edge: new MeshStandardMaterial({ color: '#b39a7c', roughness: 0.3, metalness: 0.85, emissive: new Color('#ffcf9a'), emissiveIntensity: 0.06 }),
       strips: EVENT_ROOMS.map(() => new MeshBasicMaterial({ color: new Color('#ffd9a8'), toneMapped: false })),
       veils: EVENT_ROOMS.map(() => new MeshBasicMaterial({ color: '#050506', transparent: true, opacity: 1, depthWrite: false })),
       traces: EVENT_ROOMS.map(
@@ -494,7 +488,7 @@ function Matrix() {
           }),
       ),
     }),
-    [reflects],
+    [],
   );
 
   useFrame(() => {
@@ -512,7 +506,7 @@ function Matrix() {
       const worlds = sstep(0.45, 0.85, v.reveal);
       // The one under the pointer: its room clear, the others quieter (never gone).
       const quiet = 0.24 * Math.max(0, litMax - lit);
-      const entering = v.index === i ? v.enter : 0;
+      const entering = v.index === i ? Math.max(v.enter, F.been[i]) : F.been[i];
       mats.veils[i].opacity = Math.max(0, Math.min(1, (1 - worlds) * 0.94 + quiet) * (1 - entering));
       mats.veils[i].visible = mats.veils[i].opacity > 0.003;
       mats.strips[i].color.setRGB(1, 0.85, 0.66).multiplyScalar((0.35 + 1.25 * arrive) * (1 + 0.9 * lit - 0.35 * Math.max(0, litMax - lit)));
@@ -636,6 +630,7 @@ export function EventsHall() {
     <group name="events">
       <Hall />
       <Matrix />
+      <Crowd />
       <Passage />
       <HallLights />
       <MatrixAnchors />

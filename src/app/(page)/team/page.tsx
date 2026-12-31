@@ -9,14 +9,14 @@ export const metadata = pageMetadata('/team', 'Team', `The people behind the ACM
 
 export default function TeamPage() {
   return (
-    <PageFrame at="/team" label="The chapter's people" title="Team">
+    <PageFrame at="/team" title="Team">
       <nav className="page-kinds" aria-label="On this page">
         <a href="#faculty">Founder &amp; faculty</a>
         <a href="#crew">The Crew</a>
       </nav>
       <h2 id="faculty" className="page-subhead">Founder &amp; faculty</h2>
       <Faculty first />
-      <div id="crew"><Crew prefix="crew" /></div>
+      <Crew id="crew" />
     </PageFrame>
   );
 }

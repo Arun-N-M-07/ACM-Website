@@ -85,20 +85,90 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
   if (saver || (device.deviceMemory || 8) <= 2) root.setAttribute('data-world', 'none');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /** Each film's shape, and when its figure comes to a stop (s). */
+  /** Each film's shape, when its figure comes to a stop (s), and how wide its smaller version is. */
   const FILMS = {
-    wide: { ratio: 1280 / 720, stops: 3.85 },
-    tall: { ratio: 720 / 1536, stops: 3.85 },
+    wide: { ratio: 2560 / 1440, stops: 3.85, small: 1920 },
+    tall: { ratio: 1080 / 2304, stops: 3.85, small: 720 },
   };
   /** (The files are cached for a week: a new cut of the film or its stills takes a new number.) */
-  const CUT = '?2';
+  const CUT = '?3';
   let view: View | '' = '';
+  /** How many of the screen's own pixels the picture is across, as the film begins. */
+  let across = 0;
   let reel = '';
   let offered = false;
   let played = false;
 
   const state = () => root.getAttribute('data-state');
-  const go = (next: 'wait' | 'film' | 'choice' | 'holding' | 'leaving' | 'gone') => root.setAttribute('data-state', next);
+  const go = (next: 'wait' | 'film' | 'choice' | 'holding' | 'leaving' | 'gone') => {
+    root.setAttribute('data-state', next);
+    if (!skyAt) skyAt = requestAnimationFrame(dawn);
+  };
+
+  // ── Behind a phone's clock ───────────────────────────────────────────────
+
+  /**
+   * The strip there is the browser's own, all of one colour: the one it finds in a bar along the top of the page (iPhones from
+   * iOS 26), or the page's theme-color (before that, and Android). It is given the film's, as it is along its top edge at
+   * each moment, and the film comes out of that under it (offer.css, .offer-sky).
+   */
+  const sky = root.querySelector<HTMLElement>('.offer-sky');
+  const bars = Array.from(root.querySelectorAll<HTMLElement>('.offer-bar'));
+  /** How light the film is there (0 to 255) at each second of it, 0.114 of the way down; and what is kept over the open hand, where the figure is dark and the haze about it isn't. (Measured from the film: a new cut of it has its own.) */
+  const LIGHT = [[0.4, 0], [1, 9], [1.4, 17], [2.1, 24], [4, 23], [5.2, 12]];
+  const HAND = 12;
+  /** How much lighter or darker than that the film is at the top of this screen; and whether it ends in the dark before it, at rest. */
+  let lighter = 1;
+  let ends = false;
+  let skyAt = 0;
+  let bright = 0;
+  let painted = -1;
+  let paintedAt = 0;
+  let turn = 0;
+  let theme: HTMLMetaElement | null = null;
+  const lightAt = (t: number) => {
+    let i = 0;
+    while (i < LIGHT.length - 1 && LIGHT[i + 1][0] < t) i++;
+    if (i === LIGHT.length - 1) return LIGHT[i][1];
+    const from = LIGHT[i];
+    const to = LIGHT[i + 1];
+    return from[1] + (to[1] - from[1]) * Math.max(0, Math.min(1, (t - from[0]) / (to[0] - from[0])));
+  };
+  const paint = (to: number) => {
+    const c = 'rgb(' + Math.round(to * 0.93) + ',' + to + ',' + Math.round(to * 0.985) + ')';
+    if (sky && bars.length > 1) {
+      turn = 1 - turn;
+      sky.style.backgroundColor = bars[turn].style.backgroundColor = c;
+      bars[turn].setAttribute('data-now', '');
+      bars[1 - turn].removeAttribute('data-now');
+    }
+    // (Its own, before the page's: that one is React's.)
+    if (!theme) {
+      theme = document.createElement('meta');
+      theme.name = 'theme-color';
+      document.head.insertBefore(theme, document.head.firstChild);
+    }
+    theme.content = c;
+  };
+  const dawn = (now: number) => {
+    const s = state();
+    let want = ends ? 0 : HAND;
+    if (s === 'film') want = Math.min(70, lightAt(video.currentTime) * lighter);
+    // (Into the dark of what comes next: .offer-next.)
+    else if (s === 'leaving' || s === 'gone') want = root.getAttribute('data-lit') === 'blue' ? 8 : 5;
+    else if (s === 'wait') want = 0;
+    bright += Math.max(-1.5, Math.min(1.5, want - bright));
+    if (Math.round(bright) !== painted && now - paintedAt > 40) {
+      paintedAt = now;
+      paint((painted = Math.round(bright)));
+    }
+    skyAt = s === 'film' || bright !== want || painted !== Math.round(want) ? requestAnimationFrame(dawn) : 0;
+    if (skyAt || s !== 'gone') return;
+    // (The journey has a colour of its own for it: components/experience/ClockStrip.)
+    bars.forEach((bar) => bar.removeAttribute('data-now'));
+    if (theme) theme.remove();
+    theme = null;
+  };
 
   // ── The picture ──────────────────────────────────────────────────────────
 
@@ -147,6 +217,9 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
     // It starts as large as it takes to fill the screen (upright, around the doorway: 0.477 of the way down).
     const door = y + h * 0.477;
     const cover = side ? Math.max(W / w, H / h) : Math.max(W / w, door / (h * 0.477), (H - door) / (h * 0.523));
+    across = w * cover * (window.devicePixelRatio || 1);
+    lighter = Math.exp((Math.max(0, h * 0.477 * cover - door) / (h * cover) - 0.114) * 7.5);
+    ends = y > 1;
     const place = (left: number, top: number, k: number) => 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px) scale(' + k.toFixed(4) + ')';
     const put = (key: string, value: string) => root.style.setProperty(key, value);
     put('--w', w.toFixed(2) + 'px');
@@ -190,10 +263,17 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
     { pill: 'red', strike: -1, timer: 0 },
     { pill: 'blue', strike: -1, timer: 0 },
   ];
-  const arcs = (c: Charge) => root.querySelector('.offer-charge[data-pill=' + c.pill + ']') as HTMLElement;
+  const arcs = (c: Charge) => root.querySelector('.offer-charge[data-pill=' + c.pill + ']');
+  /** Sets one of a drawing's marks, or clears it. (There may be none to mark: see surge.) */
+  const mark = (c: Charge, name: string, value: string | null) => {
+    const own = arcs(c);
+    if (!own) return;
+    if (value === null) own.removeAttribute(name);
+    else own.setAttribute(name, value);
+  };
   const strike = (c: Charge, n: number) => {
     c.strike = n;
-    arcs(c).setAttribute('data-strike', String(n));
+    mark(c, 'data-strike', String(n));
   };
   let grown: View | '' = '';
   /** (Some milliseconds of work: done while the film runs, one pill at a time; at the latest when it is wanted.) */
@@ -218,26 +298,31 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
     if (state() !== 'choice') return;
     const lit = root.getAttribute('data-lit');
     if (document.hidden || (lit && lit !== c.pill)) return rest(c);
-    arcs(c).setAttribute('data-run', String(Math.max(c.strike, 0)));
+    // (The drawing, if it has gone: React empties what it is kept in when it draws this page again, as it does after every
+    // change to the code while the site is being worked on.)
+    grow(true);
+    mark(c, 'data-run', String(Math.max(c.strike, 0)));
     c.timer = window.setTimeout(() => {
       strike(c, (c.strike + 1) % 3);
-      arcs(c).setAttribute('data-hit', String(c.strike));
+      mark(c, 'data-hit', String(c.strike));
       root.setAttribute('data-flash', c.pill);
       c.timer = window.setTimeout(() => {
-        arcs(c).removeAttribute('data-hit');
+        mark(c, 'data-hit', null);
         c.timer = window.setTimeout(() => {
-          arcs(c).removeAttribute('data-run');
+          mark(c, 'data-run', null);
           root.removeAttribute('data-flash');
           rest(c);
         }, 460);
       }, 240);
     }, 430);
   };
-  /** The first strike: a moment before its words are written (art.ts). */
-  const wake = (c: Charge) => {
+  const quiet = (c: Charge) => {
     window.clearTimeout(c.timer);
     c.strike = -1;
-    ['data-run', 'data-hit', 'data-strike'].forEach((name) => arcs(c).removeAttribute(name));
+    ['data-run', 'data-hit', 'data-strike'].forEach((name) => mark(c, name, null));
+  };
+  /** The first strike: a moment before its words are written (art.ts). */
+  const wake = (c: Charge) => {
     if (calm) strike(c, 0);
     else c.timer = window.setTimeout(() => surge(c), c.pill === 'red' ? 420 : 1300);
   };
@@ -250,8 +335,18 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
 
   // ── The film ─────────────────────────────────────────────────────────────
 
+  let fading = 0;
+  /** The charge is out, and its light on the hand. */
+  const dark = () => {
+    window.clearTimeout(fading);
+    root.removeAttribute('data-again');
+    root.removeAttribute('data-flash');
+    charges.forEach(quiet);
+  };
+
   const choice = () => {
     if (state() !== 'film' && state() !== 'wait') return;
+    dark();
     video.pause();
     // (A film that never got going stops arriving too, and leaves a slow line to the pictures.)
     if (!played && reel) {
@@ -268,11 +363,15 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
     button.textContent = played ? 'Replay' : 'Play intro';
   };
 
-  /** The smallest file this browser says it plays: AV1, then HEVC (Apple), then H.264 (everything). */
+  /**
+   * The smallest file this browser says it plays: AV1, or H.264 (everything). AV1 is there in two sizes, of much the same
+   * weight: the larger for a screen with the pixels to show it, on a device with the strength to play it while the
+   * journey is being built.
+   */
   const best = () => {
+    const large = !!view && across > FILMS[view].small * 1.1 && (device.hardwareConcurrency || 8) >= 4 && (device.deviceMemory || 8) >= 4;
     const kinds = [
-      ['.webm', 'video/webm; codecs="av01.0.08M.08"'],
-      ['.hevc.mp4', 'video/mp4; codecs="hvc1.1.6.L120.B0"'],
+      large ? ['.webm', 'video/webm; codecs="av01.0.12M.08"'] : ['-small.webm', 'video/webm; codecs="av01.0.08M.08"'],
       ['.mp4', 'video/mp4; codecs="avc1.640028"'],
     ];
     for (let i = 0; i < kinds.length; i++) if (video.canPlayType(kinds[i][1])) return kinds[i][0];
@@ -291,12 +390,26 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
   };
 
   const film = () => {
-    root.removeAttribute('data-near');
     root.removeAttribute('data-lit');
     root.removeAttribute('data-rolling');
     const kind = best();
     if (!kind) return choice();
     button.textContent = 'Skip intro';
+    // Asked for over the open hand, the words, the charge and the hand first go out together, where they are, while the film
+    // goes back to its start (its first moments are dark); only then is the picture as large as the film begins.
+    const begin = () => {
+      if (video.seeking) {
+        fading = window.setTimeout(begin, 40);
+        return;
+      }
+      dark();
+      root.removeAttribute('data-near');
+    };
+    window.clearTimeout(fading);
+    if (state() === 'choice' && !calm) {
+      root.setAttribute('data-again', '');
+      fading = window.setTimeout(begin, 320);
+    } else begin();
     go('film');
     const src = '/offer/film-' + view + kind + CUT;
     if (reel !== src) {
@@ -345,7 +458,7 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
     if (pill) root.setAttribute('data-lit', pill);
     else root.removeAttribute('data-lit');
     // (Reached for, its charge answers at once.)
-    if (!calm) charges.forEach((c) => c.pill === pill && c.strike >= 0 && !arcs(c).hasAttribute('data-run') && surge(c));
+    if (!calm) charges.forEach((c) => c.pill === pill && c.strike >= 0 && !root.querySelector('.offer-charge[data-pill=' + c.pill + '][data-run]') && surge(c));
   };
   // The page a pill leads to is fetched as soon as someone reaches for it.
   const fetched: Record<string, boolean> = {};
@@ -428,7 +541,9 @@ export function startOffer(setup: OfferSetup, draw: (view: View, pill: Pill) => 
 
   // ── Skip, and coming back ────────────────────────────────────────────────
 
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (e) => {
+    // (Pressed by hand it keeps no focus, or its ring would stand over the film at the next key.)
+    if (e.detail) button.blur();
     if (state() === 'film') {
       keep('localStorage', SKIP, 'skip');
       choice();

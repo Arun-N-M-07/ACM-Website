@@ -4,34 +4,29 @@
  */
 import type { ReactNode } from 'react';
 import { OutArrow } from '@/components/OutArrow';
-import { pad2 } from '@/components/archive/sections';
+import { inRow } from '@/components/archive/sections';
 import { PagePhoto } from '@/components/editorial/PagePhoto';
 import { DOSSIERS, restatesFacts } from '@/content/dossiers';
 import { EVENTS, eventBySlug, type EventRecord } from '@/content/events';
 import { photographsOf } from '@/content/gallery';
 import { reportOf } from '@/content/reports';
 import { PageLink } from './PageLink';
-import { ShareButton } from './ShareButton';
 
-/** A part: what it is on the left, itself on the right. */
+/** A part: what it is, and itself. */
 export function EventSection({ label, children }: { label: string; children: ReactNode }) {
-  return <section className="chapter-reading event-part"><h2 className="publication-label">{label}</h2><div>{children}</div></section>;
+  return <section className="event-part"><h2 className="page-subhead">{label}</h2>{children}</section>;
 }
 
-/** What can be done about it: read its report, sign up, pass it on. */
+/** What can be done about it: read its report, sign up. */
 export function EventActions({ event }: { event: EventRecord }) {
   const report = reportOf(event.slug);
+  if (!report && !event.links.length) return null;
   return (
     <ul className="event-acts" aria-label={`About ${event.title}`}>
       {report && <li><a className="page-act" data-first="true" data-report href={report} target="_blank" rel="noopener noreferrer">View the event report<OutArrow /></a></li>}
       {event.links.map((l) => <li key={l.href}><a className="page-act" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<OutArrow /></a></li>)}
-      <li><ShareButton title={`${event.title} · ACM-CEG`} /></li>
     </ul>
   );
-}
-
-export function EventFacts({ event }: { event: EventRecord }) {
-  return <dl className="publication-facts">{event.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>;
 }
 
 export function EventPhotographs({ event }: { event: EventRecord }) {
@@ -41,7 +36,7 @@ export function EventPhotographs({ event }: { event: EventRecord }) {
     <div className="event-photographs" data-count={Math.min(all.length, 3)}>
       {all.map((photo) => (
         <figure key={photo.id}>
-          <PagePhoto src={photo.src} alt={photo.alt} shown={[[640, 94], [0, all.length === 1 ? 66 : 48]]} />
+          <PagePhoto src={photo.src} alt={photo.alt} shown={[[599, 90], [1000, all.length === 1 ? 66 : 48], [0, 48]]} />
           {photo.caption && <figcaption>{photo.caption}</figcaption>}
         </figure>
       ))}
@@ -56,12 +51,11 @@ export function EventFlows({ event }: { event: EventRecord }) {
     const List = flow.kind === 'sequence' ? 'ol' : 'ul';
     return (
       <EventSection key={flow.label} label={flow.label}>
-        <List className="event-steps">
-          {flow.steps.map((step, i) => (
+        <List className="event-steps" data-kind={flow.kind}>
+          {flow.steps.map((step) => (
             <li key={step.title}>
-              {flow.kind === 'sequence' && <span className="event-step-number" aria-hidden="true">{pad2(i + 1)}</span>}
               <span className="event-step-title">{step.title}</span>
-              {step.note && <span className="publication-copy">{step.note}</span>}
+              {step.note && <span className="publication-copy">{inRow(step.note)}</span>}
             </li>
           ))}
         </List>
@@ -77,14 +71,13 @@ export function EventProgramme({ event }: { event: EventRecord }) {
   const tracks = [...new Set(all.map((p) => p.track))];
   return (
     <section className="event-programme">
-      <h2>At {event.title}</h2>
+      <h2 className="publication-title">At {event.title}</h2>
       {tracks.map((track) => (
-        <div key={track ?? 'all'} className="chapter-reading">
-          <h3 className="publication-label">{track ?? 'Programme'}</h3>
+        <div key={track ?? 'all'}>
+          <h3 className="page-subhead">{track ?? 'Programme'}</h3>
           <ol className="event-steps">
             {all.filter((p) => p.track === track).map((p) => (
               <li key={p.title}>
-                <span className="event-step-number" aria-hidden="true">{pad2(all.indexOf(p) + 1)}</span>
                 <span className="event-step-title">{p.title}</span>
                 <span className="publication-copy">{p.text}</span>
               </li>
@@ -117,8 +110,8 @@ export function EventPager({ event }: { event: EventRecord }) {
   const after = EVENTS[(i + 1) % EVENTS.length];
   return (
     <nav className="event-pager" aria-label="Other events">
-      <PageLink href={`/events/${before.slug}`}><span className="publication-label">Before</span>←{'\u00a0'}{before.title}</PageLink>
-      <PageLink href={`/events/${after.slug}`}><span className="publication-label">Next</span>{after.title}{'\u00a0'}→</PageLink>
+      <PageLink href={`/events/${before.slug}`}><span className="publication-label">Before</span>{before.title}</PageLink>
+      <PageLink href={`/events/${after.slug}`}><span className="publication-label">Next</span>{after.title}</PageLink>
     </nav>
   );
 }

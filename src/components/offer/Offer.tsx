@@ -78,6 +78,7 @@ export function Offer({ sections }: { sections: string[] }) {
         <div className="offer-edge" />
       </div>
       <div className="offer-grain" />
+      <div className="offer-sky" aria-hidden="true" suppressHydrationWarning />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="offer-logo" src="/offer/logo.webp" width={243} height={132} alt={CHAPTER.name} fetchPriority="low" />
 
@@ -85,7 +86,7 @@ export function Offer({ sections }: { sections: string[] }) {
         {/* (Electricity, grown by start.ts for the shape of the screen: charge.ts.) */}
         <div className="offer-charges" aria-hidden="true" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />
         {PILLS.map((pill) => (
-          <a key={pill} className="offer-way" data-pill={pill} href={WAYS[pill].href} aria-label={`${WAYS[pill].title}: ${WAYS[pill].about}`}>
+          <a key={pill} className="offer-way" data-pill={pill} data-heard="" href={WAYS[pill].href} aria-label={`${WAYS[pill].title}: ${WAYS[pill].about}`}>
             <span className="offer-pill" />
             <span className="offer-word">
               <Handwriting pill={pill} />
@@ -93,13 +94,18 @@ export function Offer({ sections }: { sections: string[] }) {
           </a>
         ))}
       </div>
-      <button className="offer-skip" type="button" suppressHydrationWarning>
-        Skip intro
-      </button>
+      <div className="offer-tools">
+        <button className="offer-skip" type="button" suppressHydrationWarning>
+          Skip intro
+        </button>
+      </div>
 
       {/* The dark it leaves into; and a word, seen only if what comes next is slow to. */}
       <div className="offer-next" aria-hidden="true" />
       <p className="offer-wait" role="status" suppressHydrationWarning />
+      {/* (The film's colour along its top, for the strip behind a phone's clock: start.ts.) */}
+      <i className="offer-bar" aria-hidden="true" suppressHydrationWarning />
+      <i className="offer-bar" aria-hidden="true" suppressHydrationWarning />
       {/* The same two ways as plain words, for a browser that can't run the script. */}
       <p className="offer-plain">
         {PILLS.map((pill) => (

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 
-const [, , base = 'http://localhost:3350', paths = '/archive'] = process.argv;
+const [, , base = 'http://localhost:3350', paths = '/archive,/about,/gallery,/team,/events/codher'] = process.argv;
 const passed = [];
 const table = JSON.parse(readFileSync('src/content/generated/photos.json', 'utf8'));
 const tiny = JSON.parse(readFileSync('src/content/generated/photos-tiny.json', 'utf8'));
@@ -54,7 +54,9 @@ try {
       await page.goto(`${base}${path}`, { waitUntil: 'load' });
       await wait(700);
       const opening = asked.filter((u) => u.pathname.startsWith('/photos/')).length;
-      const every = await page.evaluate(() => [...document.images].map((i) => ({ photo: i.dataset.photo, away: i.getBoundingClientRect().top - innerHeight, came: !!i.currentSrc, w: i.getAttribute('width'), h: i.getAttribute('height'), loading: i.loading, held: getComputedStyle(i).backgroundImage.startsWith('url("data:'), box: i.getBoundingClientRect().height })).filter((i) => i.photo));
+      // (The crew is set twice, for a small screen and for a wide one: what is another screen's is not on this one, nor asked for.)
+      assert.equal(await page.evaluate(() => [...document.images].filter((i) => !i.getClientRects().length && i.complete && i.naturalWidth).length), 0, `${kind} ${path}: nothing comes that isn’t shown`);
+      const every = await page.evaluate(() => [...document.images].filter((i) => i.getClientRects().length).map((i) => ({ photo: i.dataset.photo, away: i.getBoundingClientRect().top - innerHeight, came: !!i.currentSrc, w: i.getAttribute('width'), h: i.getAttribute('height'), loading: i.loading, held: getComputedStyle(i).backgroundImage.startsWith('url("data:'), box: i.getBoundingClientRect().height })).filter((i) => i.photo));
       for (const i of every) {
         assert.ok(+i.w > 0 && +i.h > 0 && i.box > 0, `${kind} ${path}: ${i.photo} has its place before it comes`);
         assert.ok(i.held, `${kind} ${path}: ${i.photo} is held by its preview`);
@@ -68,7 +70,7 @@ try {
         if (end) break;
       }
       await page.waitForFunction(() => [...document.images].every((i) => (i.complete && i.naturalWidth > 0) || i.getBoundingClientRect().width === 0), { timeout: 20000 });
-      const sent = await page.evaluate((dpr) => [...document.images].filter((i) => i.dataset.photo).map((i) => { const r = i.getBoundingClientRect(), fit = getComputedStyle(i).objectFit, w = +i.getAttribute('width'), h = +i.getAttribute('height'); const scale = fit === 'contain' ? Math.min(r.width / w, r.height / h) : Math.max(r.width / w, r.height / h); return { photo: i.dataset.photo, file: new URL(i.currentSrc).pathname, need: scale * w * Math.min(dpr, 2), full: w }; }), viewport.deviceScaleFactor);
+      const sent = await page.evaluate((dpr) => [...document.images].filter((i) => i.dataset.photo && i.getClientRects().length).map((i) => { const r = i.getBoundingClientRect(), fit = getComputedStyle(i).objectFit, w = +i.getAttribute('width'), h = +i.getAttribute('height'); const scale = fit === 'contain' ? Math.min(r.width / w, r.height / h) : Math.max(r.width / w, r.height / h); return { photo: i.dataset.photo, file: new URL(i.currentSrc).pathname, need: scale * w * Math.min(dpr, 2), full: w }; }), viewport.deviceScaleFactor);
       for (const s of sent) {
         const cut = table[s.photo];
         const [, id, width, type] = s.file.match(/^\/photos\/(.+)-(\d+)\.(\w+)$/) ?? [];
