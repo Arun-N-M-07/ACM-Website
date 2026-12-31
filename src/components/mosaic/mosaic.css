@@ -1,0 +1,51 @@
+/* Four stationary, complementary-density layers; only opacity is animated. */
+.mosaic {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  contain: strict;
+  visibility: hidden;
+  pointer-events: none;
+}
+.mosaic[data-is] { visibility: visible; }
+.mosaic .passage-surface,
+.passage-surface > i {
+  --density: .42;
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: #101114;
+}
+.passage-surface > i {
+  visibility: hidden;
+  will-change: opacity;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 96px 96px;
+  mask-size: 96px 96px;
+}
+.passage-surface > i:nth-child(1) { -webkit-mask-image: var(--grain-0, none); mask-image: var(--grain-0, none); }
+.passage-surface > i:nth-child(2) { -webkit-mask-image: var(--grain-1, none); mask-image: var(--grain-1, none); }
+.passage-surface > i:nth-child(3) { -webkit-mask-image: var(--grain-2, none); mask-image: var(--grain-2, none); }
+.passage-surface > i:last-child { --density: 1; }
+/* The final unmasked layer guarantees an identical, opaque frame across the document handoff. */
+.mosaic[data-is='closes'] .passage-surface,
+.mosaic[data-is='opens'] .passage-surface { background: transparent; }
+.mosaic[data-is='closes'] .passage-surface > i {
+  visibility: visible;
+  animation: dissolve-in calc(960ms - var(--start)) cubic-bezier(.25,0,.25,1) var(--start) both;
+}
+.mosaic[data-is='opens'] .passage-surface > i {
+  visibility: visible;
+  animation: dissolve-in calc(1000ms - var(--leave)) cubic-bezier(.25,0,.25,1) var(--leave) reverse both;
+}
+@keyframes dissolve-in { from { opacity: 0; } to { opacity: var(--density, 1); } }
+@media (prefers-reduced-motion: reduce) {
+  .mosaic .passage-surface > i { animation: none !important; visibility: hidden !important; }
+  .mosaic[data-is='closes'] .passage-surface { background: #101114; animation: dissolve-in 180ms ease both; }
+  .mosaic[data-is='opens'] .passage-surface { background: #101114; animation: dissolve-in 180ms ease reverse both; }
+  .mosaic .passage-surface { animation-duration: 180ms !important; }
+}
