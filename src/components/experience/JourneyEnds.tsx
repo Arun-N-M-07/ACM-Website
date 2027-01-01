@@ -23,7 +23,7 @@ import { endsAt } from '@/systems/scroll/ScrollTimeline';
 import { LAST } from '@/teams/layout';
 import { teams, teamsFrame } from '@/teams/state';
 import { JOURNEY_END, JOURNEY_START } from './journey';
-import { bringMosaic, comeAgain, comeBack, fetchAhead, handMoves, isFree, movePassage, passage } from './passage';
+import { bringMosaic, comeAgain, comeBack, fetchAhead, handMoves, isFree, isThere, movePassage, passage } from './passage';
 import { carried } from './travel';
 import { smooth, useProgressFrame } from './useProgressFrame';
 
@@ -31,13 +31,16 @@ import { smooth, useProgressFrame } from './useProgressFrame';
 const LIES = 0.68;
 /** How near a card's centre is at it (cards). */
 const AT = 0.3;
+const endSwipe = (e: Event) => handMoves(e, true);
 
 export function JourneyEnds() {
   const seen = useRef({ events: false, portal: false, domains: new Set<number>(), whole: false });
   const away = useRef(false);
+  const takesSwipe = useRef(false);
 
   useEffect(() => {
     endsAt(JOURNEY_END);
+    takesSwipe.current = false;
     const key = (e: KeyboardEvent) => {
       handMoves(e);
       if (e.key === 'Escape') comeBack();
@@ -51,6 +54,7 @@ export function JourneyEnds() {
     window.addEventListener('pageshow', show);
     return () => {
       for (const t of ['wheel', 'touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) window.removeEventListener(t, handMoves);
+      window.removeEventListener('touchmove', endSwipe);
       window.removeEventListener('keydown', key);
       window.removeEventListener('pageshow', show);
       document.documentElement.removeAttribute('data-going');
@@ -61,6 +65,13 @@ export function JourneyEnds() {
     const { phase, chapter } = useExperience.getState();
     const inside = teamsFrame.inside;
     const free = isFree();
+    // Only the final boundary needs to claim a swipe; ordinary touch scrolling stays passive everywhere else.
+    const take = free && isThere();
+    if (take !== takesSwipe.current) {
+      window.removeEventListener('touchmove', takesSwipe.current ? endSwipe : handMoves);
+      takesSwipe.current = take;
+      window.addEventListener('touchmove', take ? endSwipe : handMoves, { passive: !take });
+    }
 
     // ── all of it, once ──
     const s = seen.current;

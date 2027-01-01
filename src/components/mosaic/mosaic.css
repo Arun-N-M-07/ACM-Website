@@ -110,6 +110,12 @@
   .mosaic .sign svg + svg { top: 1.13em; left: 0; }
   .mosaic .sign-role { top: calc(50vh + var(--pen) * 1.06 + var(--credit-gap)); top: calc(50lvh + var(--pen) * 1.06 + var(--credit-gap)); }
 }
+@media (hover: none) and (pointer: coarse) and (max-width: 600px) {
+  .mosaic { --pen: min(9vw, 60px); }
+}
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .mosaic { --pen: min(2.8vw, 60px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .mosaic .passage-surface > i { animation: none !important; visibility: hidden !important; }
   .mosaic[data-is='closes'] .passage-surface { background: #080808; animation: dissolve-in 180ms ease both; }

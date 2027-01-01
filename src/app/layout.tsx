@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Geist } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { PICTURE_BRIDGE } from '@/lib/picture';
 import { KEYWORDS, SITE_DESCRIPTION, SITE_TITLE, SITE_URL, organizationJsonLd } from '@/lib/seo';
 import './globals.css';
 
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={geist.variable} suppressHydrationWarning>
       {/* (And some browser extensions write on the body before React does.) */}
       <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: PICTURE_BRIDGE }} />
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }} />
       </body>

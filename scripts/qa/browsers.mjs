@@ -356,6 +356,75 @@ const CHECKS = {
     await page.until(() => !document.querySelector('[data-beads]'), null, 6000);
     return 'the ice, and the people’s';
   },
+  'phone touch events: Marketing to the page and back, cancelled gestures, rotation and reduced motion': async (visitor, errors) => {
+    const page = await visitor.page();
+    listen(page, errors);
+    await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.loader[data-state="ready"]', { timeout: 120000 });
+    await page.click('[aria-label="Enter silently"]');
+    await page.until(() => window.__acm?.store.getState().phase === 'cinematic');
+    await page.evaluate(() => window.__acm.teams.domain(6));
+    await page.until(() => Math.abs(window.__acm.teams.snapshot().c - 6) < .01 && !!document.querySelector('.mosaic')?.dataset.for);
+    await wait(700);
+    // Browser-engine touch events exercise the actual gesture handlers; native iPhone compositor gestures still need hardware testing.
+    const send = (type, y) => page.evaluate(({ type, y }) => {
+      const target = document.querySelector('canvas') ?? document.querySelector('main');
+      const t = { identifier: 1, target, clientX: 180, clientY: y };
+      // Safari exposes Touch but does not allow constructing it; only the event payload is needed by these handlers.
+      const points = /end|cancel/.test(type) ? [] : [t];
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: points });
+      target.dispatchEvent(e);
+      return e.defaultPrevented;
+    }, { type, y });
+    const swipe = async (down) => {
+      await send('touchstart', 180);
+      for (let i = 1; i <= 10; i++) {
+        const claimed = await send('touchmove', 180 + down * i / 10);
+        if (i === 1 && down < 0) assert.equal(claimed, true, 'the Marketing exit claims its forward swipe before native overscroll');
+        await wait(18);
+      }
+      await send('touchend', 180 + down);
+    };
+    for (let n = 0; n < 3; n++) {
+      await send('touchstart', 180);
+      assert.equal(await send('touchmove', 190), false, 'reverse touch remains native scrolling');
+      await send('touchcancel', 190);
+      assert.equal(await page.evaluate(() => window.__acm.passage.is), 'here', 'a cancelled gesture does not navigate');
+      await swipe(-70);
+      await page.until(() => location.pathname === '/archive' && !!document.querySelector('.site-foot') && !['arriving', 'held', 'leaving'].some((m) => m in document.documentElement.dataset), null, 12000);
+      assert.equal(await page.evaluate(() => scrollY), 0, 'the page starts at its top');
+      if (n === 0) {
+        await page.screenshot({ path: path.join(out, `${visitor.name}-touch-page.png`) });
+        await page.evaluate(() => {
+          const original = Object.getOwnPropertyDescriptor(Animation.prototype, 'finished');
+          Object.defineProperty(Animation.prototype, 'finished', { ...original, get() {
+            if (['credit-in', 'credit-veil-in'].includes(this.animationName)) return new Promise(() => {});
+            return original.get.call(this);
+          } });
+        });
+      }
+      await wait(500);
+      await swipe(150);
+      await page.until(() => location.pathname === '/journey' && window.__acm?.passage.is === 'here' && !['home', 'still'].some((m) => m in document.documentElement.dataset), null, 45000);
+      assert.ok(await page.evaluate(() => Math.abs(window.__acm.teams.snapshot().c - 6) < .02), 'back to the same Marketing composition');
+      if (n === 0) {
+        await page.screenshot({ path: path.join(out, `${visitor.name}-touch-marketing.png`) });
+        const resize = page.setViewportSize ?? page.setViewport;
+        for (const size of [{ width: 780, height: 390 }, { width: 390, height: 780 }]) {
+          await resize.call(page, size);
+          await wait(600);
+          assert.ok(await page.evaluate(() => Math.abs(window.__acm.teams.snapshot().c - 6) < .02 && document.documentElement.scrollWidth <= innerWidth), 'rotation preserves the endpoint without overflow');
+        }
+      }
+      if (n === 1) {
+        if (page.emulateMedia) await page.emulateMedia({ reducedMotion: 'reduce' });
+        else await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+        await wait(700);
+      }
+    }
+    return 'three touch round trips, lost CSS completion, cancellation, portrait/landscape, reduced motion; hardware gestures not simulated';
+  },
   'the way in, and the way back': async (visitor, errors) => {
     const page = await visitor.page();
     listen(page, errors);

@@ -34,7 +34,18 @@ function prepare(el: HTMLElement) {
 }
 
 async function done(el: HTMLElement) {
-  await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)));
+  const animations = el.getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
+  const remaining = Math.max(0, ...animations.map((a) => {
+    const end = Number(a.effect?.getComputedTiming().endTime ?? 0);
+    const at = typeof a.currentTime === 'number' ? a.currentTime : 0;
+    return (a.playbackRate < 0 ? at : end - at) / Math.abs(a.playbackRate || 1);
+  }));
+  // A lost animation completion signal must not hold navigation; its finite CSS presentation time still ends.
+  await new Promise<void>((resolve) => {
+    const finish = () => { window.clearTimeout(timer); resolve(); };
+    const timer = window.setTimeout(finish, Math.ceil(remaining));
+    void Promise.all(animations.map((a) => a.finished.catch(() => undefined))).then(finish);
+  });
 }
 
 export const mosaic = {
@@ -57,6 +68,7 @@ export const mosaic = {
     await mosaic.want(true);
     const el = host();
     if (!el) return;
+    window.passagePicture?.arm();
     prepare(el);
     const mine = ++act;
     world(el);
@@ -82,12 +94,13 @@ export const mosaic = {
     const mine = ++act;
     const animations = el.getAnimations({ subtree: true });
     for (const a of animations) a.reverse();
-    await Promise.all(animations.map((a) => a.finished.catch(() => undefined)));
+    await done(el);
     if (mine === act) mosaic.away();
   },
   stand(way: Way) {
     const el = host();
     if (!el) return;
+    window.passagePicture?.arm();
     act++;
     if (!el.firstChild) el.innerHTML = SURFACE;
     el.dataset.for = nameOf(el);
@@ -96,6 +109,7 @@ export const mosaic = {
   },
   away() {
     act++;
+    window.passagePicture?.clear();
     const el = host();
     if (el) delete el.dataset.is;
   },

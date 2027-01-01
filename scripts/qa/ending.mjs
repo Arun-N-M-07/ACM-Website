@@ -142,7 +142,7 @@ const turned = async (page, total, by = 10) => {
   for (let i = 0; i < Math.round(Math.abs(total) / by); i++) { await page.mouse.wheel({ deltaY: Math.sign(total) * by }).catch(() => {}); await wait(12); }
 };
 const swipe = async (page, dy, ms = 200, x = 120) => {
-  const y = dy > 0 ? 600 : 160, n = Math.round(ms / 14);
+  const y = dy > 0 ? Math.min(600, page.viewport().height - 30) : Math.min(160, page.viewport().height * .3), n = Math.round(ms / 14);
   // (A page that has given way to another answers no more: it isn't waited for.)
   const send = (type, touchPoints) => Promise.race([page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints }).catch(() => {}), wait(300)]);
   await send('touchStart', [{ x, y, id: 1 }]);
@@ -287,6 +287,169 @@ const downBy = (page) => page.evaluate(() => new DOMMatrix(getComputedStyle(docu
 // ─── what is held to ─────────────────────────────────────────────────────────
 
 const CHECKS = {};
+CHECKS['a phone: a lost CSS completion signal cannot strand the return on the archive credit'] = [PHONE, async (page) => {
+  await enter(page);
+  await lastCard(page);
+  await over(page);
+  await page.evaluate(() => {
+    const original = Object.getOwnPropertyDescriptor(Animation.prototype, 'finished');
+    Object.defineProperty(Animation.prototype, 'finished', { ...original, get() {
+      if (['credit-in', 'credit-veil-in'].includes(this.animationName)) return new Promise(() => {});
+      return original.get.call(this);
+    } });
+  });
+  await home(page);
+  await isOnTheLastCard(page, 'CSS completion cannot own navigation');
+  await over(page, { saver: true });
+  await home(page);
+  await isOnTheLastCard(page, 'the same failure cannot strand the next return either');
+}];
+for (const direction of ['forward', 'back']) {
+  CHECKS[`a phone: an unfinished browser snapshot cannot hold the ${direction} passage`] = [PHONE, async (page) => {
+    await page.evaluateOnNewDocument((direction) => addEventListener('pagereveal', (e) => {
+      if (!e.viewTransition || location.pathname !== (direction === 'forward' ? '/archive' : '/journey')) return;
+      Object.defineProperty(e.viewTransition, 'finished', { value: new Promise(() => {}) });
+    }, { capture: true }), direction);
+    await enter(page);
+    await lastCard(page);
+    await over(page);
+    await home(page);
+    await isOnTheLastCard(page, 'snapshot completion is not an input lock');
+  }];
+}
+CHECKS['a phone: the next gesture releases a touch left behind by the previous document'] = [PHONE, async (page) => {
+  await page.evaluateOnNewDocument(() => {
+    if (location.pathname !== '/archive') return;
+    addEventListener('DOMContentLoaded', () => {
+      const t = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: 300 });
+      window.dispatchEvent(new TouchEvent('touchmove', { touches: [t], changedTouches: [t] }));
+    }, { once: true });
+  });
+  await enter(page);
+  await lastCard(page);
+  await on(page);
+  await page.waitForFunction(() => location.pathname === '/archive' && !!document.querySelector('.site-foot') && !('arriving' in document.documentElement.dataset), { timeout: 7000 });
+  // The old document never sends touchend. A fresh swipe must work the first time, rather than merely unlock the page.
+  await swipe(page, 180, 300);
+  await wait(400);
+  assert.ok(await page.evaluate(() => scrollY > 100 && !('held' in document.documentElement.dataset)), 'the first fresh swipe scrolls the page');
+  await home(page);
+  await isOnTheLastCard(page, 'home after a missing touchend');
+  // A cancellation carrying an obsolete touch list must not leave the journey held either.
+  await on(page);
+  await arrives(page);
+  await up(page);
+  await page.waitForFunction(() => location.pathname === '/journey' && window.__acm?.passage.is === 'back', { timeout: 6000 });
+  await page.evaluate(() => {
+    const t = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: 300 });
+    window.dispatchEvent(new TouchEvent('touchcancel', { touches: [t], changedTouches: [t] }));
+  });
+  await comesHome(page);
+  await isOnTheLastCard(page, 'a cancelled touch cannot keep Marketing locked');
+  await over(page, { saver: true });
+}];
+CHECKS['a phone: held swipes across the handoff, then rotation, leave both ways ready for the next gesture'] = [PHONE, async (page) => {
+  await enter(page);
+  await lastCard(page);
+  let f = await fingerAt(page, 650);
+  await f.drag(22, 250);
+  await page.waitForFunction(() => location.pathname === '/archive' && !!document.querySelector('.site-foot'), { timeout: 7000 });
+  await f.drag(100, 350);
+  await wait(1000);
+  await f.lift();
+  await arrives(page);
+  assert.equal(await page.evaluate(() => scrollY), 0, 'a swipe carried over from the journey does not scroll the page');
+  await swipe(page, 180, 300);
+  await wait(400);
+  assert.ok(await page.evaluate(() => scrollY > 100), 'the next swipe belongs to the page');
+  await page.evaluate(() => scrollTo(0, 0));
+  await wait(500);
+  f = await fingerAt(page, 180);
+  await f.drag(-150, 300);
+  await page.waitForFunction(() => location.pathname === '/journey' && window.__acm?.passage.is === 'back', { timeout: 6000 });
+  await f.drag(-80, 200);
+  await f.lift();
+  await comesHome(page);
+  await isOnTheLastCard(page, 'a swipe carried over from the page');
+  for (const viewport of [{ ...PHONE, width: 740, height: 360 }, PHONE]) {
+    await page.setViewport(viewport);
+    await wait(700);
+    await isOnTheLastCard(page, 'the same Marketing pose after rotation');
+    await over(page, { saver: true });
+    await home(page);
+    await isOnTheLastCard(page, 'the first swipe works in either orientation');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no horizontal overflow');
+  }
+}];
+for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
+  CHECKS[`${device}: the browser hands the covered picture to the live document before either reveal`] = [size, async (page) => {
+    await page.evaluateOnNewDocument(() => {
+      const note = (what) => { try { sessionStorage.setItem('picture-bridge', JSON.stringify([...JSON.parse(sessionStorage.getItem('picture-bridge') ?? '[]'), { at: Date.now(), path: location.pathname, ...what }])); } catch { /* storage is off */ } };
+      addEventListener('pageswap', (e) => note({ kind: 'swap', native: !!e.viewTransition }));
+      addEventListener('pagereveal', (e) => {
+        note({ kind: 'reveal', native: !!e.viewTransition });
+        if (!e.viewTransition) return;
+        const skip = e.viewTransition.skipTransition.bind(e.viewTransition);
+        e.viewTransition.skipTransition = () => {
+          const m = document.querySelector('.mosaic');
+          note({ kind: 'released', covered: m?.dataset.is === 'waits', opacity: +getComputedStyle(m.querySelector('.passage-surface')).opacity, credit: +getComputedStyle(m.querySelector('.passage-credit')).opacity });
+          return skip();
+        };
+        e.viewTransition.ready.catch(() => {});
+        e.viewTransition.finished.then(() => note({ kind: 'finished' }));
+      });
+      addEventListener('DOMContentLoaded', () => {
+        const m = document.querySelector('.mosaic');
+        if (m) new MutationObserver(() => { if (m.dataset.is === 'opens') note({ kind: 'opens' }); }).observe(m, { attributes: true, attributeFilter: ['data-is'] });
+      });
+    });
+    await enter(page);
+    await lastCard(page);
+    assert.equal(await page.evaluate(() => !!document.getElementById('passage-picture')), false, 'ordinary journey navigation is not opted in');
+    await over(page);
+    const check = async (path) => {
+      const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('picture-bridge')));
+      const reveal = events.filter((e) => e.kind === 'reveal' && e.path === path).at(-1);
+      const released = events.find((e) => e.kind === 'released' && e.path === path && e.at >= reveal.at);
+      const finished = events.find((e) => e.kind === 'finished' && e.path === path && e.at >= reveal.at);
+      const opens = events.find((e) => e.kind === 'opens' && e.path === path && e.at >= reveal.at);
+      assert.ok(reveal.native && released?.covered && released.opacity === 1 && released.credit === 1 && finished && opens?.at >= released.at, JSON.stringify(events));
+      assert.equal(await page.evaluate(() => !!document.getElementById('passage-picture')), false, 'the bridge is removed after the reveal');
+    };
+    await check('/archive');
+    await home(page);
+    await check('/journey');
+    await isOnTheLastCard(page, 'bridged return');
+  }];
+}
+CHECKS['skipped browser snapshots keep the original covered-frame fallback working'] = [DESK, async (page) => {
+  await page.evaluateOnNewDocument(() => addEventListener('pageswap', (e) => e.viewTransition?.skipTransition()));
+  await enter(page);
+  await lastCard(page);
+  await over(page);
+  await home(page);
+  await isOnTheLastCard(page, 'fallback return');
+}];
+CHECKS['Read as Page midway through the journey bridges the dark frame before starting its existing fade'] = [DESK, async (page) => {
+  await page.evaluateOnNewDocument(() => addEventListener('pagereveal', (e) => {
+    if (!e.viewTransition || location.pathname !== '/archive') return;
+    const skip = e.viewTransition.skipTransition.bind(e.viewTransition);
+    e.viewTransition.skipTransition = () => {
+      sessionStorage.setItem('plain-picture', JSON.stringify({ native: true, page: +getComputedStyle(document.querySelector('main')).opacity, credit: getComputedStyle(document.querySelector('.mosaic')).visibility }));
+      return skip();
+    };
+  }));
+  await enter(page);
+  await card(page, 3);
+  await page.evaluate(() => (window.__sameJourney = true));
+  await page.click('.ctl-page');
+  await isThePage(page, 'journey');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('plain-picture'))), { native: true, page: 0, credit: 'hidden' });
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-picture') || !!document.getElementById('passage-picture')), false);
+  await page.goBack();
+  await page.waitForFunction(() => location.pathname === '/journey' && window.__acm?.passage.is === 'here' && !('still' in document.documentElement.dataset), { timeout: 6000 });
+  assert.deepEqual(await page.evaluate(() => [window.__sameJourney, Math.abs(window.__acm.teams.snapshot().c - 3) < .02, !!document.getElementById('passage-picture')]), [true, true, false]);
+}];
 for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
   CHECKS[`${device}: smaller handwriting and team credit use the saved two-stage page fade`] = [size, async (page) => {
     await enter(page);
@@ -303,7 +466,8 @@ for (const [device, size] of [['a laptop', DESK], ['a phone', PHONE]]) {
     assert.ok(type.centered && type.gap >= 5.9 && type.gap <= 10.1, JSON.stringify(type));
     const oldPen = Math.min(size.width * (size.isMobile ? .14 : .0425), size.isMobile ? 92 : 100);
     const oldRole = Math.min(20, Math.max(14, oldPen * .27));
-    assert.ok(type.pen < oldPen * .85 && type.pen > oldPen * .75 && type.pen > type.roleSize * 2, JSON.stringify(type));
+    const expectedPen = Math.min(size.width * (size.isMobile ? .09 : .034), size.isMobile ? 60 : 80);
+    assert.ok(Math.abs(type.pen - expectedPen) < .1, JSON.stringify(type));
     assert.ok(type.roleSize >= 18 && type.roleSize > oldRole * 1.1, JSON.stringify(type));
     await on(page);
     await page.waitForFunction(() => location.pathname === '/archive' && document.querySelector('.mosaic')?.dataset.is === 'opens', { timeout: 10000 });

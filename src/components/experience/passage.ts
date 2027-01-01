@@ -57,8 +57,8 @@ let standsUntil = 0;
 /** This near to the last card it is there (px of the scroll; and cards, as it is seen: the camera comes a little after). */
 const NEAR = 40;
 const SEEN_BY = 0.4;
-/** A finger laid down there goes over when it has gone up by this much (px); the one that has brought it there, by this much more. */
-const SWIPED = 10;
+/** A fresh swipe clears the cards' 12 px tap slop; a finger that has brought the journey there must keep going a little further. */
+const SWIPED = 16;
 const DRAGGED = 90;
 /** After this long (ms) with no page to show for it — no connection — the journey comes back. */
 const NO_PAGE = 12000;
@@ -90,7 +90,7 @@ export const isFree = () => {
 /** At the last card. */
 export const atTheEnd = () => teamsFrame.inside && progress.target >= JOURNEY_END - 0.0002;
 /** …or as good as there, and it has been seen. */
-const isThere = () => teamsFrame.inside && (JOURNEY_END - progress.target) * scrollSpan() < NEAR && teamsFrame.c > LAST - SEEN_BY;
+export const isThere = () => teamsFrame.inside && (JOURNEY_END - progress.target) * scrollSpan() < NEAR && teamsFrame.c > LAST - SEEN_BY;
 
 /** At the last card there is nothing left to scroll meanwhile: a finger may be on it. */
 const hold = () => {
@@ -103,7 +103,7 @@ const release = () => {
 };
 
 /** Told of every movement of a hand (JourneyEnds). */
-export function handMoves(e: Event) {
+export function handMoves(e: Event, claimSwipe = false) {
   // (A page the browser had kept is told, as it wakes, of what was still on its way to it as it was left: that is over.)
   if (e.timeStamp < homeAt) return;
   if (e.type === 'wheel') {
@@ -116,18 +116,31 @@ export function handMoves(e: Event) {
   } else if (e.type === 'keydown') {
     const { key, target } = e as KeyboardEvent;
     if ((key === 'ArrowDown' || key === 'PageDown' || key === 'End') && !(target as Element | null)?.closest?.('input, textarea, select')) goOver();
-  } else touched(e as TouchEvent);
+  } else touched(e as TouchEvent, claimSwipe);
 }
-function touched({ type, touches }: TouchEvent) {
+function touched(e: TouchEvent, claimSwipe: boolean) {
+  const { type, touches } = e;
   const [t] = touches;
+  if (type === 'touchend' || type === 'touchcancel') {
+    touching = type === 'touchend' && touches.length > 0;
+    finger = null;
+    return;
+  }
   touching = touches.length > 0;
   if (touches.length !== 1) finger = null;
-  else if (type === 'touchstart') finger = { x: t.clientX, y: t.clientY, there: isThere(), from: null };
-  else if (finger && !isThere()) finger.from = null;
+  else if (type === 'touchstart') {
+    // A fresh gesture belongs to this document, even if the preceding one lost its touchend during navigation.
+    if (held && passage.is === 'here') release();
+    finger = { x: t.clientX, y: t.clientY, there: isThere(), from: null };
+  } else if (finger && !isThere()) finger.from = null;
   else if (finger) {
     finger.from ??= finger.there ? finger.y : t.clientY;
     const up = finger.from - t.clientY;
-    if (up > (finger.there ? SWIPED : DRAGGED) && up > 1.2 * Math.abs(t.clientX - finger.x)) goOver();
+    if (up > 0 && up > 1.2 * Math.abs(t.clientX - finger.x) && isFree()) {
+      // At the physical end there is no native scroll left: keep this swipe out of WebKit's overscroll gesture.
+      if (claimSwipe && e.cancelable) e.preventDefault();
+      if (up > (finger.there ? SWIPED : DRAGGED)) goOver();
+    }
   }
 }
 /** Scrolled on from the last card. */
@@ -214,6 +227,7 @@ export function movePassage(dt: number) {
     a.k = Math.max(0, from - (performance.now() - since) / takes);
     if (a.k > 0) return;
     Object.assign(a, { is: 'here', plain: false });
+    window.passagePicture?.clear();
     // (What is said to a visitor who has done nothing for a while isn't said at once.)
     progress.lastInputAt = performance.now();
   } else if (held && a.is === 'here' && !touching && performance.now() - push.at > PAUSE) release();
@@ -260,6 +274,7 @@ const mark = (name: string) => History.prototype.replaceState.call(history, hist
 /** Over it goes: the page. */
 function openThePages() {
   const end = !passage.plain;
+  window.passagePicture?.arm();
   document.documentElement.dataset.gone = end ? 'end' : '';
   sayWhereFrom(end ? 'end' : 'journey', began);
   // (Back from the page finds the journey where it was left, if the browser has kept it; if not, the journey opened at its end: entry.)

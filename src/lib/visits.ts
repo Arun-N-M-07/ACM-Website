@@ -95,7 +95,8 @@ export const MARK_RETURNING = `try{if(localStorage.getItem('${KEY}')==='${DONE}'
  * the browser had been at before, further down. From the journey's end the mosaic stands over it in its very first picture (components/mosaic: SHOW), and opens
  * once it has stood there long enough (lib/crossing) and there is something to open on: the page's words in their own letters, and the photographs it begins with
  * (or, with a slow connection, PATIENCE ms after that). From anywhere else it comes up out of the dark. Before it comes there is nothing of
- * it to be scrolled (data-held), nor for as long as a finger that was on the glass before it still is.
+ * it to be scrolled (data-held), nor for as long as a finger that was on the glass before it still is. A fresh touchstart releases any inherited
+ * contact before that new gesture runs: the old document may never have delivered its final touchend.
  *
  * (`comeUp` is there for a page that the browser has kept, too, and that is come to again: TwoWays.)
  */
@@ -103,7 +104,7 @@ const PATIENCE = 1600;
 export const COME_UP = `(function(){var root=document.documentElement,page=root.dataset,finger,comes,timer,turn=0;
 function mosaic(){return document.querySelector('.mosaic')}
 function free(){if(comes&&!finger&&page.held!==undefined){delete page.held;scrollTo(0,0)}}
-function there(){comes=1;free();clearTimeout(timer);delete page.arriving;history.scrollRestoration='auto'}
+function there(){comes=1;free();clearTimeout(timer);delete page.arriving;history.scrollRestoration='auto';if(window.passagePicture)window.passagePicture.clear()}
 function whole(then){var once=function(){if(then){var go=then;then=0;go()}};setTimeout(once,${PATIENCE});
 function read(){var all=[].filter.call(document.querySelectorAll('main img'),function(i){var at=i.getBoundingClientRect();return at.width&&at.top<innerHeight});
 Promise.all([document.fonts&&document.fonts.ready].concat(all.map(function(i){return i.decode&&i.decode().catch(function(){})}))).then(once,once)}
@@ -112,10 +113,11 @@ window.comeUp=function(where,began){var mine=++turn,from=performance.now();finge
 var stands=Math.min(${UNTIL},Math.max(${SEEN},${UNTIL}-(Date.now()-began)));clearTimeout(timer);
 if(where!=='end')return void(timer=setTimeout(there,stands+4000));page.held='';
 var kept=mosaic();if(kept&&kept.dataset.is){kept.dataset.way='up';kept.dataset.is='waits'}
-whole(function(){timer=setTimeout(function(){var over=mosaic();if(mine!==turn)return;if(!over||!over.dataset.is)return there();comes=1;free();
-over.dataset.way='up';over.removeAttribute('data-coloured');over.dataset.is='opens';timer=setTimeout(function(){delete over.dataset.is;there()},${OPENS}+40)},Math.max(0,stands-performance.now()+from))})};
+whole(function(){timer=setTimeout(function(){requestAnimationFrame(function(){var over=mosaic();if(mine!==turn)return;if(!over||!over.dataset.is)return there();comes=1;free();
+over.dataset.way='up';over.removeAttribute('data-coloured');over.dataset.is='opens';timer=setTimeout(function(){delete over.dataset.is;there()},${OPENS}+40)})},Math.max(0,stands-performance.now()+from))})};
+addEventListener('touchstart',function(e){finger=0;free();finger=e.touches.length},{passive:true});
 addEventListener('touchmove',function(){finger=1},{passive:true});
-['touchend','touchcancel'].forEach(function(t){addEventListener(t,function(e){finger=e.touches.length;free()},{passive:true})});
+['touchend','touchcancel'].forEach(function(t){addEventListener(t,function(e){finger=t==='touchcancel'?0:e.touches.length;free()},{passive:true})});
 ['animationstart','animationend'].forEach(function(t){addEventListener(t,function(e){if(page.arriving!=='journey'||e.animationName!=='dark-comes')return;comes=1;if(t==='animationend')there();else free()})});
 try{${HEARD}
 var from=(heard('${FROM}')||'').split(' ');if(from[0])comeUp(from[0],from[1])}catch(e){}})()`;
