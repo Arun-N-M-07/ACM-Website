@@ -1,0 +1,127 @@
+/* Original handwriting over the world's light-to-dust exit; the lightweight page needs only the covered surface. */
+@property --written { syntax: '<number>'; inherits: true; initial-value: 1; }
+.mosaic {
+  --pen: min(3.4vw, 80px);
+  --credit-gap: clamp(6px, .6vw, 10px);
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  contain: strict;
+  visibility: hidden;
+  pointer-events: none;
+}
+.mosaic[data-is] { visibility: visible; }
+.mosaic .passage-surface,
+.passage-surface > i {
+  --density: .42;
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: #080808;
+}
+.passage-surface > i {
+  visibility: hidden;
+  will-change: opacity;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 96px 96px;
+  mask-size: 96px 96px;
+}
+.passage-surface > i:nth-child(1) { -webkit-mask-image: var(--grain-0, none); mask-image: var(--grain-0, none); }
+.passage-surface > i:nth-child(2) { -webkit-mask-image: var(--grain-1, none); mask-image: var(--grain-1, none); }
+.passage-surface > i:nth-child(3) { -webkit-mask-image: var(--grain-2, none); mask-image: var(--grain-2, none); }
+.passage-surface > i:nth-child(4) { --density: 1; }
+/* The final unmasked layer guarantees an identical, opaque frame across the document handoff. */
+.mosaic[data-is='closes'] .passage-surface,
+.mosaic[data-is='opens'] .passage-surface { background: transparent; }
+.mosaic[data-is='closes'] .passage-surface > i {
+  visibility: visible;
+  animation: dissolve-in calc(2600ms - var(--start)) cubic-bezier(.25,0,.25,1) var(--start) both;
+}
+.mosaic[data-is='opens'] .passage-surface > i {
+  visibility: visible;
+  animation: dissolve-in calc(1000ms - var(--leave)) cubic-bezier(.25,0,.25,1) var(--leave) reverse both;
+}
+@keyframes dissolve-in { from { opacity: 0; } to { opacity: var(--density, 1); } }
+/* Keep the original pen placement and nib; the subtitle shares its covered frame in both documents. */
+.mosaic .passage-credit { position: absolute; inset: 0; display: block; }
+.mosaic .sign {
+  position: absolute;
+  left: 50%;
+  top: 50vh;
+  top: 50lvh;
+  width: 8.71em;
+  height: 1.58em;
+  margin: -.79em 0 0 -4.355em;
+  font-size: var(--pen);
+  line-height: 1;
+  color: #f1f0eb;
+}
+.mosaic .sign svg { position: absolute; top: .14em; left: 0; width: 3.95em; height: 1.44em; overflow: visible; }
+.mosaic .sign svg + svg { top: 0; left: 4.2em; width: 4.51em; height: .99em; }
+.mosaic .sign path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: calc(1.03px * (1 - clamp(0, (var(--written) - var(--at)) / var(--takes), 1)));
+}
+.mosaic .sign-role {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(50vh + var(--pen) * .79 + var(--credit-gap));
+  top: calc(50lvh + var(--pen) * .79 + var(--credit-gap));
+  text-align: center;
+  font: 500 clamp(18px, 1.45vw, 24px) / 1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: -.006em;
+  color: rgba(241, 240, 235, .82);
+  opacity: clamp(0, (var(--written) - .84) / .16, 1);
+}
+.mosaic[data-is='closes']:not([data-world]) .passage-credit { animation: dissolve-in 2600ms linear both; }
+/* Returning from the page: cover its words before bringing the credit back, without the old grain overlay. */
+.two-ways .mosaic[data-is='closes'] .passage-surface { background: #080808; animation: credit-veil-in .38s cubic-bezier(.33, 0, .3, 1) both; }
+.two-ways .mosaic[data-is='closes'] .passage-credit { animation: credit-in .4s cubic-bezier(.33, 0, .3, 1) .32s both; }
+.two-ways .mosaic[data-is='closes'] .passage-surface > i { visibility: hidden; animation: none; }
+@keyframes credit-veil-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes credit-in { from { opacity: 0; transform: scale(1.035); } to { opacity: 1; transform: none; } }
+/* Saved pre-mosaic page reveal: the credit leaves first, then the dark clears, without granular masking. */
+.mosaic[data-is='opens']:not([data-world]) .passage-surface { background: #080808; animation: credit-veil-out .43s cubic-bezier(.33, 0, .3, 1) .28s both; }
+.mosaic[data-is='opens']:not([data-world]) .passage-credit { animation: credit-out .34s cubic-bezier(.4, 0, .6, 1) both; }
+.mosaic[data-is='opens']:not([data-world]) .passage-surface > i { visibility: hidden; animation: none; }
+@keyframes credit-out { to { opacity: 0; transform: scale(1.035); } }
+@keyframes credit-veil-out { to { opacity: 0; } }
+.mosaic[data-world][data-is='closes'] .passage-surface,
+.mosaic[data-world][data-is='opens'] .passage-surface { background: transparent; }
+.mosaic[data-world][data-is='closes'] .passage-surface { animation: writing 2600ms linear both; }
+.mosaic[data-world][data-is='opens'] .passage-surface { animation: writing 1000ms linear reverse both; }
+.mosaic[data-world]:is([data-is='closes'], [data-is='opens']) .passage-surface > i { animation: none; visibility: hidden; }
+/* Same writing interval as the saved shader (WRITES), seven percent after the card, a fraction behind its arriving light. */
+@keyframes writing { 0%, 42.712% { --written: 0; } 94.792%, 100% { --written: 1; } }
+@media (max-aspect-ratio: 4/5) {
+  .mosaic { --pen: min(11.2vw, 74px); }
+  .mosaic .sign { width: 4.51em; height: 2.12em; margin: -1.06em 0 0 -2.255em; }
+  .mosaic .sign svg { top: 0; left: .375em; }
+  .mosaic .sign svg + svg { top: 1.13em; left: 0; }
+  .mosaic .sign-role { top: calc(50vh + var(--pen) * 1.06 + var(--credit-gap)); top: calc(50lvh + var(--pen) * 1.06 + var(--credit-gap)); }
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 600px) {
+  .mosaic { --pen: min(9vw, 60px); }
+}
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .mosaic { --pen: min(2.8vw, 60px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mosaic .passage-surface > i { animation: none !important; visibility: hidden !important; }
+  .mosaic[data-is='closes'] .passage-surface { background: #080808; animation: dissolve-in 180ms ease both; }
+  .mosaic[data-is='opens'] .passage-surface { background: #080808; animation: dissolve-in 180ms ease reverse both; }
+  .mosaic[data-is='opens']:not([data-world]) .passage-surface { animation: dissolve-in 180ms ease reverse both; }
+  .two-ways .mosaic[data-is='closes'] .passage-surface { animation: dissolve-in 180ms ease both; }
+  .mosaic .passage-surface { animation-duration: 180ms !important; }
+  .mosaic .passage-credit { animation: none !important; }
+}

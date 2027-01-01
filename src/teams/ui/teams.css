@@ -1,21 +1,8 @@
 /* The portal and the Teams world — interface.
-   Restrained on purpose: mono labels, one display face, hairlines. The world
-   is the interface; these are its captions. */
+   Restrained on purpose: the world is the interface; these are its captions. */
 
-.sr-only {
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
 
-/* Inside the world, the domain index replaces the chapter rail (and the Events' interface is out of the way). */
-html[data-teams='inside'] .rail,
+/* Inside the world, the Events' interface is out of the way. */
 html[data-teams='inside'] .evx {
   display: none;
 }
@@ -53,39 +40,39 @@ html[data-teams='inside'] .evx {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 12px;
-  letter-spacing: var(--t-mark);
-  color: var(--bone);
-  text-shadow: 0 0 18px rgba(11, 11, 12, 0.9);
+  gap: 9px;
+  padding: 14px 26px 15px;
+  border-radius: 28px;
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--label);
   white-space: nowrap;
   pointer-events: none;
   will-change: transform, opacity;
 }
-.portal-label-main {
-  padding-left: 0.32em;
-}
 .portal-label-bar {
   position: relative;
   width: 132px;
-  height: 1px;
-  background: rgba(239, 233, 223, 0.18);
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
   overflow: hidden;
 }
 .portal-label-bar span {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background: linear-gradient(90deg, #9fb8ff, #ffd9e2);
   transform-origin: left center;
   transform: scaleX(0);
 }
 .portal-label-sub {
-  font-size: 9px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--bone-dim);
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  color: var(--label-2);
 }
 .portal-label[data-stage='idle'] .portal-label-main {
   animation: portal-breathe 3.2s ease-in-out infinite;
@@ -126,63 +113,57 @@ html[data-teams-hover='true'] body {
   cursor: pointer;
 }
 
-/* The six domains — bottom-left, in the reference's interface voice. */
+/* The six domains — bottom-left: a plain list, the one in view lit. */
 .teams-nav {
   position: fixed;
   left: var(--gutter);
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
+  bottom: var(--foot);
   /* Wrap inside the strip left of the card rather than run across its glass:
      the card is fitted to 56 % of the width or 58 % of the height (its width
      then being 85 % of the height), whichever is smaller (layout.ts), so its
      left edge sits at max(22vw, 50vw − 42.5vh). */
-  max-width: min(46ch, calc(max(22vw, 50vw - 42.5vh) - var(--gutter) - 16px));
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 11px;
-  line-height: 1.5;
-  letter-spacing: var(--t-meta);
-  text-transform: uppercase;
+  max-width: min(34ch, calc(max(22vw, 50vw - 42.5vh) - var(--gutter) - 16px));
+  font-family: var(--ui);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: -0.006em;
   transition: opacity 0.45s var(--ease);
 }
 .teams-nav-title {
-  margin: 0 0 10px;
-  color: var(--bone);
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--label);
 }
 .teams-nav ol {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 2px;
 }
 .teams-nav button {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 3px 0;
+  display: block;
+  padding: 5px 0;
   text-align: left;
-  color: #a99cf0;
+  color: var(--label-2);
   font: inherit;
   letter-spacing: inherit;
-  text-transform: inherit;
   transition: color 0.3s var(--ease);
-}
-.teams-nav .arrow {
-  flex: none;
-  opacity: 0.8;
 }
 .teams-nav .num {
   display: none;
 }
 .teams-nav li[data-current='true'] button {
-  color: var(--bone);
+  color: var(--label);
 }
-.teams-nav li[data-current='true'] .arrow {
-  color: #cbbfff;
+.teams-nav li[data-current='true'] .name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 .teams-nav button:hover,
 .teams-nav button:focus-visible {
-  color: var(--bone);
+  color: var(--label);
 }
 .teams-hud[data-state='domainDetail'] .teams-nav,
 .teams-hud[data-state='cardFocused'] .teams-nav {
@@ -212,12 +193,11 @@ html[data-teams-hover='true'] body {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone-2);
+  font-family: var(--ui);
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  color: var(--label-2);
   opacity: 0;
   pointer-events: none;
 }
@@ -227,8 +207,9 @@ html[data-teams-hover='true'] body {
 .teams-pull-bar {
   position: relative;
   width: 160px;
-  height: 1px;
-  background: rgba(239, 233, 223, 0.2);
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
   overflow: hidden;
 }
 .teams-pull-bar span {
@@ -239,423 +220,159 @@ html[data-teams-hover='true'] body {
   transform: scaleX(0);
 }
 
-/* ── The member hand (MemberHand.tsx) ───────────────────────────────────────
-   Physical cards in CSS 3D: a dark, faintly tinted coated surface, a thin
-   body behind it (a turned card shows its edge), a shadow it casts on the
-   cards beneath, light sliding across the coat from the pointer. Transforms,
-   opacity and the light's custom properties are written per frame. */
-.hand-stage {
-  position: absolute;
-  inset: 0;
-  text-transform: none;
-  pointer-events: none;
-}
-/* The only light in the scene: a soft pool where the hand is held. */
-.hand-stage::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: var(--deal, 0);
-  background: radial-gradient(
-    ellipse calc(var(--u, 300px) * 2.2) calc(var(--ch, 420px) * 0.95) at var(--cx, 55%) var(--cy, 58%),
-    color-mix(in srgb, var(--tone) 12%, rgba(239, 233, 223, 0.05)),
-    transparent 72%
-  );
-}
-.hand-ident {
-  position: absolute;
-  left: calc(var(--gutter) + 1.5vw);
-  top: calc(84px + 5vh);
-  max-width: min(500px, 34vw);
-  will-change: transform, opacity;
-}
-.hand-index,
-.hand-count {
-  margin: 0;
-  font: var(--w-label) 11px/1 var(--mono);
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone-dim);
-}
-.hand-title {
-  margin: 14px 0 0;
-  font: var(--w-heading) clamp(22px, 2.4vw, 38px)/1.02 var(--sans);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  color: var(--bone);
-  outline: none;
-}
-.hand-count {
-  position: relative;
-  margin-top: 18px;
-  padding-top: 16px;
-}
-.hand-count::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 28px;
-  height: 1px;
-  background: currentColor;
-}
-.hand {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  perspective: 1600px;
-  perspective-origin: var(--cx) var(--cy);
-  transform-style: preserve-3d;
-}
-.hand-slot {
-  position: absolute;
-  left: calc(var(--cx) - var(--u) / 2);
-  top: calc(var(--cy) - var(--ch) / 2);
-  width: var(--u);
-  height: var(--ch);
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
-}
-.hand-card {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: calc(var(--u) * 0.045);
-  color: var(--bone);
-  font: inherit;
-  text-align: left;
-  text-transform: none;
-  cursor: pointer;
-  /* (A card, not text: a long press on a phone neither selects its name nor calls up a menu.) */
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  transform-style: preserve-3d;
-  background:
-    radial-gradient(120% 70% at 12% 0%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 62%),
-    linear-gradient(168deg, rgba(46, 45, 52, 0.9) 0%, rgba(24, 24, 29, 0.93) 52%, rgba(13, 13, 16, 0.95) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 242, 0.08),
-    inset 0 0 0 1px rgba(239, 233, 223, 0.07);
-}
-.domain-detail[data-open='true'] .hand-card { pointer-events: auto; }
-.hand-card:disabled { cursor: default; }
-.hand-card:focus-visible { outline: 1px solid var(--bone-2); outline-offset: 6px; }
-/* The card's body: a thin dark plate just behind the face. */
-.hand-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: #060608;
-  box-shadow: 0 0 0 1px rgba(239, 233, 223, 0.04);
-  transform: translateZ(-5px);
-}
-/* The shadow it throws on the cards beneath: deeper as it is pulled out. */
-.hand-card__shade {
-  position: absolute;
-  inset: 3% 3% 0;
-  border-radius: inherit;
-  box-shadow: 0 calc(var(--u) * 0.14) calc(var(--u) * 0.26) calc(var(--u) * -0.05) rgba(0, 0, 0, 0.82);
-  opacity: calc(0.5 + 0.5 * var(--lift, 0));
-  transform: translateZ(-6px);
-}
-.hand-card__face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  padding: calc(var(--u) * 0.1);
-}
-/* The member's portrait, printed into the coat (MemberHand Print; the print itself is made by
-   scripts/crew-portraits.mjs): its black ground is the card's own shade, so it has no edge — the
-   person comes up out of the card under the name and goes back into it above the foot. It lies under
-   the sheen and the edge, as a print under the card's lacquer, and the type stands over it. */
-.hand-card__print {
-  --yield: calc(var(--u) * (var(--foot-top, 1.28) - var(--print-top, 0.4)));
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--u) * var(--print-top, 0.4));
-  height: calc(var(--u) * var(--print-h, 0.92));
-  pointer-events: none;
-  /* It yields to the foot (--foot-top, measured per card by MemberHand): gone just above it, however
-     many lines the domain's name takes there. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--yield) - var(--u) * 0.17), transparent calc(var(--yield) - var(--u) * 0.02));
-  mask-image: linear-gradient(to bottom, #000 calc(var(--yield) - var(--u) * 0.17), transparent calc(var(--yield) - var(--u) * 0.02));
-}
-.hand-card__print img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transition: opacity 0.7s var(--ease);
-  -webkit-user-drag: none;
-}
-.hand-card__print[data-ready='true'] img {
-  opacity: 1;
-}
-.hand-card__rule,
-.hand-card__role,
-.hand-card__name,
-.hand-card__foot {
-  position: relative;
-}
-.hand-card__rule {
-  width: calc(var(--u) * 0.09);
-  height: 1px;
-  margin-bottom: calc(var(--u) * 0.065);
-  background: rgba(239, 233, 223, 0.42);
-}
-.hand-card__role {
-  /* (Never below legible: a phone's resting hand is small.) */
-  font: var(--w-label) max(6.5px, calc(var(--u) * 0.036)) / 1.2 var(--mono);
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: rgba(239, 233, 223, calc(0.56 + 0.2 * var(--lift, 0)));
-}
-.hand-card__name {
-  /* (Its measure: 0.66 of the card, or its whole face for a word too long for that — MemberHand.) */
-  max-width: calc(var(--u) * var(--name-w, 0.66));
-  margin-top: calc(var(--u) * 0.05);
-  font: var(--w-sub) var(--name, calc(var(--u) * 0.125)) / 1.02 var(--serif);
-  letter-spacing: var(--t-sub);
-  color: rgba(239, 233, 223, calc(0.86 + 0.14 * var(--lift, 0)));
-}
-.hand-card__foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: auto;
-  font: var(--w-label) max(6px, calc(var(--u) * 0.03)) / 1.3 var(--mono);
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: rgba(239, 233, 223, 0.38);
-}
-/* (The card's number keeps to one line, however small the card.) */
-.hand-card__foot > span:first-child:not(.hand-card__domain) {
-  flex: none;
-  white-space: nowrap;
-}
-/* The domain's name, only on the card drawn from the hand. */
-.hand-card__domain {
-  max-width: 62%;
-  margin-left: auto;
-  text-align: right;
-  opacity: var(--drawn, 0);
-}
-/* Where a long domain name would reach up into the portrait's face (a small card, whose foot is set
-   larger than its share: MemberHand measures it), it is set at its legibility floor as drawn — it only
-   shows on a drawn card, which is shown larger — or, if even that reaches, left to the domain's heading. */
-.hand-slot[data-foot='fit'] .hand-card__domain {
-  font-size: max(calc(6px / var(--drawn-k, 1)), calc(var(--u) * 0.03));
-}
-.hand-slot[data-foot='bare'] .hand-card__domain {
-  display: none;
-}
-/* Light sliding across a coated card. */
-.hand-card__sheen {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(
-    circle at var(--lx, 30%) var(--ly, 18%),
-    rgba(255, 250, 242, 0.14),
-    rgba(255, 250, 242, 0.035) 36%,
-    transparent 64%
-  );
-  opacity: var(--lit, 0.18);
-}
-/* A thin edge, brightest along the top, lifting with the card. */
-.hand-card__edge {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  border: 1px solid rgba(239, 233, 223, 0.22);
-  -webkit-mask: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.18) 60%);
-  mask: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.18) 60%);
-  opacity: calc(0.4 + 0.6 * var(--lift, 0));
-}
-@media (max-aspect-ratio: 9 / 10) {
-  .hand-ident {
-    left: var(--gutter);
-    right: var(--gutter);
-    top: calc(96px + env(safe-area-inset-top));
-    max-width: none;
-  }
-}
-
 /* ── The open domain ────────────────────────────────────────────────────── */
 .domain-detail {
   position: fixed;
   inset: 0;
   z-index: 27;
   pointer-events: none;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  text-transform: uppercase;
+  font-family: var(--ui);
 }
+/* (Its look is the journey's controls': .bar, .hud-btn, journey.css.) */
 .domain-controls {
   opacity: var(--controls, 0);
   position: absolute;
-  bottom: calc(28px + env(safe-area-inset-bottom));
+  bottom: var(--foot);
   left: 50%;
+  height: 50px;
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: clamp(12px, 4vw, 64px);
-  white-space: nowrap;
-  font: var(--w-meta) 11px var(--mono);
-  letter-spacing: var(--t-meta);
+  pointer-events: none;
 }
-.domain-controls button { color: var(--bone); padding: 14px 4px; min-height: 44px; font: inherit; }
+.domain-controls .hud-btn {
+  padding: 0 18px;
+}
 .domain-detail[data-open='true'] .domain-controls { pointer-events: auto; }
-.domain-controls button:disabled { opacity: 0.3; }
-.domain-controls button:focus-visible { outline: 1px solid var(--bone); outline-offset: 4px; }
+.domain-controls button:disabled { color: rgba(255, 255, 255, 0.32); cursor: default; }
+.domain-controls button:disabled::before { background: none !important; }
 .domain-scroll {
   opacity: var(--controls, 0);
   position: fixed;
-  top: calc(64px + env(safe-area-inset-top));
+  top: calc(90px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  color: var(--bone-2);
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  color: var(--label-2);
   white-space: nowrap;
-}
-.domain-panel {
-  position: fixed;
-  left: var(--gutter);
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
-  width: min(780px, 76vw);
-  max-height: calc(100svh - 160px);
-  overflow-y: auto;
-  font-size: 11px;
-  line-height: 1.55;
-  letter-spacing: 0.06em;
-  color: var(--bone);
-  pointer-events: none;
-}
-.domain-detail[data-open='true'] .domain-panel {
-  pointer-events: auto;
-}
-.domain-title {
-  margin: 0 0 12px;
-  font: var(--w-title) clamp(28px, 4.3vw, 68px)/1.05 var(--sans);
-  letter-spacing: var(--t-title);
-  outline: none;
-}
-.domain-meta {
-  margin: 0 0 12px;
-  color: #8fb3e8;
-}
-.domain-members,
-.domain-placeholders {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-}
-.domain-members li {
-  color: var(--bone);
-  font-size: clamp(15px, 1.5vw, 22px);
 }
 
 html[data-teams='inside'] .fx-grain { opacity: 0; }
-.domain-placeholders li {
-  color: var(--bone-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-}
-.domain-step {
-  margin: 0 0 6px;
-  color: var(--bone-dim);
-}
-.domain-step button,
-.domain-close {
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: var(--bone);
-  padding: 4px 0;
-}
-.domain-step button:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-.domain-step button:not(:disabled):hover,
-.domain-close:hover {
-  color: #cbbfff;
-}
 
 /* ── Archive: names without portraits ───────────────────────────────────── */
 .archive .people.names {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 6px 28px;
 }
-.archive .domain-no {
-  font-family: var(--mono);
-  font-weight: var(--w-meta);
-  font-size: 0.7em;
-  color: var(--paper-dim);
-  margin-right: 6px;
-}
 
-/* ── Small screens ──────────────────────────────────────────────────────── */
-@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+/* ── Small screens (the same as small.ts's: change one, change the other) ── */
+@media (max-width: 760px), (max-aspect-ratio: 9/10), (orientation: landscape) and (max-height: 520px) {
+  .portal-label {
+    left: 0;
+    letter-spacing: -0.012em;
+  }
+  /* (It goes with the rest of the prompt, not before it: a line gone from the middle of the glass looks like a fault.) */
+  .portal-label[data-stage] .portal-label-sub {
+    opacity: 1;
+  }
+  .teams-pull {
+    width: calc(100vw - 40px);
+    text-align: center;
+    text-wrap: balance;
+  }
+  /* The seven by their numbers, on one piece of glass with the words for them: whatever goes by behind it, both are read. */
   .teams-nav {
     left: 50%;
-    right: auto;
     transform: translateX(-50%);
+    width: max-content;
     max-width: calc(100vw - 2 * var(--gutter));
+    padding: 3px;
+    border-radius: 25px;
+    background: var(--glass);
+    box-shadow: var(--glass-rim), 0 4px 22px rgba(0, 0, 0, 0.2);
     text-align: center;
   }
   .teams-nav-title {
-    margin-bottom: 6px;
-    font-size: 10px;
+    margin: 8px 0 1px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--label-2);
   }
   .teams-nav ol {
     display: flex;
     justify-content: center;
-    gap: 2px;
   }
-  .teams-nav .arrow,
   .teams-nav .name {
     display: none;
   }
+  .teams-nav button {
+    padding: 0;
+  }
   .teams-nav .num {
-    display: inline;
-    padding: 8px 8px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    font-size: 15px;
+    transition: background-color 0.3s var(--ease);
   }
   .teams-nav li[data-current='true'] .num {
-    border-bottom: 1px solid var(--bone);
-  }
-  .domain-panel {
-    left: var(--gutter);
-    right: var(--gutter);
-    width: auto;
-    font-size: 11px;
+    background: rgba(255, 255, 255, 0.2);
   }
   .domain-scroll {
-    /* (Below the bar's controls, not against them.) */
-    top: calc(68px + env(safe-area-inset-top));
+    /* On one line with the domain's place among the seven, at the other end of it. */
+    left: auto;
+    right: max(20px, var(--gutter));
+    top: calc(82px + env(safe-area-inset-top));
+    line-height: 1.2;
+    transform: none;
+    transition: opacity 0.3s var(--ease);
+  }
+  .deal[data-drawn='true'] ~ .domain-scroll {
+    opacity: 0;
+  }
+  .domain-controls .hud-btn {
+    padding: 0 15px;
   }
 }
-
-/* (A finger on the numbers: each a full-size target.) */
-@media (pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-aspect-ratio: 9/10) {
+/* (On the smallest there is no room for their title between the card and them, nor for all of a thumb across.) */
+@media (max-width: 760px) and (max-height: 620px) {
+  .teams-nav-title {
+    display: none;
+  }
+}
+@media (max-width: 345px) {
   .teams-nav .num {
-    display: inline-block;
-    min-width: 40px;
-    padding: 13px 6px;
-    text-align: center;
+    width: calc((100vw - 2 * var(--gutter) - 6px) / 7);
+  }
+  .domain-controls .hud-btn {
+    padding: 0 12px;
+  }
+}
+/* A phone on its side: nothing under the card, nor beside it. They go up into the bar, between its two halves. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .teams-nav {
+    top: calc(14px + env(safe-area-inset-top));
+    bottom: auto;
+    padding: 0;
+    border-radius: 22px;
+  }
+  .teams-nav-title {
+    display: none;
+  }
+  .domain-scroll {
+    top: auto;
+    bottom: calc(var(--foot) + 17px);
+  }
+}
+/* (The two halves are 97 and 202 px wide: on a narrower one the room between them is off the middle, and less.) */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 799px) {
+  .teams-nav {
+    left: calc(50% - 52px);
+  }
+  .teams-nav .num {
+    width: min(44px, calc((100vw - 2 * var(--gutter) - 323px) / 7));
   }
 }

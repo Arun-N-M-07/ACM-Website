@@ -4,7 +4,8 @@
  *
  * The target is a real <button> laid exactly over the ring's projected disc
  * (so the whole portal is the thing you press), with the prompt beneath it:
- * TOUCH & HOLD. It accepts mouse, touch and pen through pointer events (with
+ * touch and hold (beside it, on a phone lying on its side: there is no room under it there). It accepts
+ * mouse, touch and pen through pointer events (with
  * pointer capture, so a pointer that drifts off the ring doesn't cancel; a
  * finger that sets off on a swipe scrolls instead, and lets go), and the
  * keyboard: hold Space or Enter.
@@ -15,6 +16,7 @@
 import { useEffect, useRef } from 'react';
 import { anchorAt, onProjected } from '@/systems/anchors/anchors';
 import { teamsFrame, useTeams } from '../state';
+import { SIDEWAYS, SMALL } from './small';
 
 export function PortalHold() {
   const state = useTeams((s) => s.state);
@@ -26,7 +28,21 @@ export function PortalHold() {
   // Follow the ring on screen; stage the prompt from the hold.
   useEffect(() => {
     if (!visible) return;
-    return onProjected(() => {
+    // (The screen, and the prompt's own size on it, read when they change and not on every frame.)
+    const on = { small: false, aside: false, w: 0, h: 0 };
+    let ring = '';
+    const look = () => {
+      on.small = window.matchMedia(SMALL).matches;
+      on.aside = window.matchMedia(SIDEWAYS).matches;
+      const l = label.current;
+      if (!l) return;
+      if (on.small) l.style.left = l.style.letterSpacing = '';
+      on.w = l.offsetWidth;
+      on.h = l.offsetHeight;
+    };
+    look();
+    window.addEventListener('resize', look);
+    const off = onProjected(() => {
       const c = anchorAt('portal');
       const top = anchorAt('portalTop');
       const base = anchorAt('portalBase');
@@ -35,16 +51,29 @@ export function PortalHold() {
       if (!c || !top || !b || !l) return;
       const r = Math.max(60, Math.hypot(top.x - c.x, top.y - c.y));
       b.style.transform = `translate3d(${(c.x - r).toFixed(1)}px, ${(c.y - r).toFixed(1)}px, 0)`;
-      b.style.width = b.style.height = `${(2 * r).toFixed(1)}px`;
+      const across = `${(2 * r).toFixed(1)}px`;
+      if (across !== ring) b.style.width = b.style.height = ring = across;
       const ly = Math.min(window.innerHeight - 96, base?.visible ? base.y : c.y + r + 24);
-      l.style.transform = `translate3d(-50%, ${ly.toFixed(1)}px, 0)`;
-      l.style.left = `${c.x.toFixed(1)}px`;
       const h = teamsFrame.hold;
+      if (on.small) {
+        // On whole pixels of the screen, and in one setting: type that lies between two pixels, or is set again
+        // on every frame of the hold, is soft on a phone (and the setting takes the frame's time).
+        const px = (v: number) => Math.round(v * window.devicePixelRatio) / window.devicePixelRatio;
+        const x = on.aside ? Math.min(c.x + r + 26, window.innerWidth - on.w - 16) : c.x - on.w / 2;
+        l.style.transform = `translate3d(${px(x)}px, ${px(on.aside ? c.y - on.h / 2 : ly)}px, 0)`;
+      } else {
+        l.style.transform = `translate3d(-50%, ${ly.toFixed(1)}px, 0)`;
+        l.style.left = `${c.x.toFixed(1)}px`;
+        l.style.letterSpacing = `${(h * 0.09 - 0.012).toFixed(3)}em`;
+      }
       l.dataset.stage = h <= 0.001 ? (teamsFrame.pressure > 0.2 ? 'nudge' : 'idle') : h < 0.85 ? 'holding' : 'going';
       l.style.opacity = String(Math.max(0, 1 - Math.max(0, h - 0.7) / 0.25));
-      l.style.letterSpacing = `${(0.32 + h * 0.5).toFixed(3)}em`;
       if (bar.current) bar.current.style.transform = `scaleX(${h.toFixed(3)})`;
     });
+    return () => {
+      off();
+      window.removeEventListener('resize', look);
+    };
   }, [visible]);
 
   // Never leave a hold stuck on.
@@ -101,12 +130,17 @@ export function PortalHold() {
           Press and hold Space or Enter, or touch and hold, for two seconds.
         </span>
       </button>
-      <div ref={label} className="portal-label" aria-hidden="true" data-stage="idle">
-        <span className="portal-label-main">TOUCH &amp; HOLD</span>
+      <div ref={label} className="portal-label glass" aria-hidden="true" data-stage="idle">
+        <span className="portal-label-main">Touch and hold</span>
         <span className="portal-label-bar">
           <span ref={bar} />
         </span>
-        <span className="portal-label-sub">to enter the Crew</span>
+        <span className="portal-label-sub">
+          <span className="only-keys">
+            or press <kbd>Space</kbd>{' '}
+          </span>
+          to enter the Crew
+        </span>
       </div>
     </div>
   );

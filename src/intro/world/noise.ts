@@ -2,7 +2,8 @@
  * Procedural textures for the film's air (no image files are downloaded):
  * a tileable value-noise FBM, and a soft round glow.
  */
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping } from 'three';
+import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping } from 'three';
+import { softTexture } from '@/systems/textures/soft';
 
 /** Deterministic hash → 0..1. */
 export const hash = (x: number, y: number, s = 0) => {
@@ -10,29 +11,14 @@ export const hash = (x: number, y: number, s = 0) => {
   return v - Math.floor(v);
 };
 
-/** Tileable value noise on an integer lattice of `period` cells. */
-function valueNoise(x: number, y: number, period: number, seed: number) {
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(y);
-  const fx = x - x0;
-  const fy = y - y0;
-  const sx = fx * fx * (3 - 2 * fx);
-  const sy = fy * fy * (3 - 2 * fy);
-  const w = (a: number) => ((a % period) + period) % period;
-  const a = hash(w(x0), w(y0), seed);
-  const b = hash(w(x0 + 1), w(y0), seed);
-  const c = hash(w(x0), w(y0 + 1), seed);
-  const d = hash(w(x0 + 1), w(y0 + 1), seed);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-}
-
 /**
  * Tileable FBM, packed as RGBA: each channel an independent field at a
  * different base frequency (R coarse … A fine), so a shader can build soft,
  * non-repeating billows from one texture.
  */
 export function noiseTexture(size = 256) {
-  const tex = new CanvasTexture(noiseCanvas(size));
+  const { canvas, data } = noiseCanvas(size);
+  const tex = softTexture(canvas, data);
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.colorSpace = NoColorSpace;
   tex.minFilter = LinearMipmapLinearFilter;
@@ -44,9 +30,9 @@ export function noiseTexture(size = 256) {
 /**
  * The noise itself, drawn once per size and shared: the mist, the cloud and the story all ask for
  * the same field (each gets its own texture over it, to own and dispose), and drawing it is a
- * quarter of a million pixels of octaves on the main thread.
+ * quarter of a million pixels of octaves on the main thread. (With its numbers as they were made: textures/soft.)
  */
-const drawn = new Map<number, HTMLCanvasElement>();
+const drawn = new Map<number, { canvas: HTMLCanvasElement; data: Uint8ClampedArray }>();
 function noiseCanvas(size: number) {
   const cached = drawn.get(size);
   if (cached) return cached;
@@ -54,27 +40,52 @@ function noiseCanvas(size: number) {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(size, size);
-  const bases = [4, 8, 16, 32];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const o = (y * size + x) * 4;
-      for (let ch = 0; ch < 4; ch++) {
-        let amp = 0.5;
-        let sum = 0;
-        let norm = 0;
-        let per = bases[ch];
-        for (let oct = 0; oct < 4; oct++) {
-          sum += amp * valueNoise((x / size) * per, (y / size) * per, per, ch * 13 + oct * 7);
-          norm += amp;
-          amp *= 0.5;
-          per *= 2;
-        }
-        img.data[o + ch] = Math.round((sum / norm) * 255);
+  // Value noise on a lattice that repeats, four octaves to a channel. Every lattice, and where each pixel falls between its
+  // points (the same across as down), is worked out once, not again for every pixel.
+  const sum = new Float64Array(size * size);
+  const from = new Uint16Array(size);
+  const to = new Uint16Array(size);
+  const ease = new Float64Array(size);
+  [4, 8, 16, 32].forEach((base, ch) => {
+    sum.fill(0);
+    let amp = 0.5;
+    let norm = 0;
+    let per = base;
+    for (let oct = 0; oct < 4; oct++) {
+      const seed = ch * 13 + oct * 7;
+      const lattice = new Float64Array(per * per);
+      for (let j = 0; j < per; j++) for (let i = 0; i < per; i++) lattice[j * per + i] = hash(i, j, seed);
+      for (let i = 0; i < size; i++) {
+        const f = (i / size) * per;
+        const at = Math.floor(f);
+        const t = f - at;
+        from[i] = at % per;
+        to[i] = (at + 1) % per;
+        ease[i] = t * t * (3 - 2 * t);
       }
+      for (let y = 0, k = 0; y < size; y++) {
+        const top = from[y] * per;
+        const bottom = to[y] * per;
+        const sy = ease[y];
+        for (let x = 0; x < size; x++, k++) {
+          const a = lattice[top + from[x]];
+          const b = lattice[top + to[x]];
+          const c = lattice[bottom + from[x]];
+          const d = lattice[bottom + to[x]];
+          const sx = ease[x];
+          sum[k] += amp * (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy);
+        }
+      }
+      norm += amp;
+      amp *= 0.5;
+      per *= 2;
     }
+    for (let k = 0; k < sum.length; k++) img.data[k * 4 + ch] = Math.round((sum[k] / norm) * 255);
+  });
   ctx.putImageData(img, 0, 0);
-  drawn.set(size, canvas);
-  return canvas;
+  const made = { canvas, data: img.data };
+  drawn.set(size, made);
+  return made;
 }
 
 /** A soft round glow (for lights seen through mist). */
@@ -90,7 +101,7 @@ export function glowTexture(size = 128) {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  const tex = new CanvasTexture(canvas);
+  const tex = softTexture(canvas);
   tex.colorSpace = NoColorSpace;
   tex.needsUpdate = true;
   return tex;

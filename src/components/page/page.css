@@ -1,0 +1,350 @@
+/* Read as Page: the small website around the chapter's parts. The type, colours and measures are the publication's
+   (components/editorial/editorial.css); this adds the bar, the pages' heads and lists, and what is under them. As there: what
+   every screen shares, then what is a small screen's own, and what is a wide one's. */
+.page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.page > main { flex: 1; outline: none; }
+
+/* ── The way over from the 3D journey, and into it (TwoWays; lib/crossing) ──
+   The mosaic (components/mosaic) stands over the page in its first picture, come to from the journey's end, and opens on it; and closes over it, the other
+   way about. */
+html:has(.two-ways) { scrollbar-gutter: stable; background: #080808; }
+/* (Under a finger it gives way itself at its top: the browser's own bounce there would be a second one, or load it again. Not where there is a wheel: Safari
+   doesn't scroll a page at all that has this and also listens to that.) */
+@media (hover: none) and (pointer: coarse) { html:has(.two-ways) { overscroll-behavior-y: none; } }
+html:is([data-pulled], [data-held], [data-leaving]) { overflow: hidden; }
+/* (There is nothing of it to be scrolled yet: a finger that is still on an iPhone's glass would take it as far down as the journey was.) */
+html[data-held] body { position: relative; height: 100vh; height: 100dvh; overflow: hidden; overflow: clip; }
+/* (Nor by one that comes down on it before it is there.) */
+html:is([data-arriving='end'], [data-leaving]) body { touch-action: none; }
+/* (In the page itself, which is at its top then: under an iPhone's bar there is more to be seen of the page, and nothing that is fixed to the screen is drawn
+   there. So there is something dark under the mosaic's last row, too, which comes and goes with that.) */
+.two-ways { position: absolute; z-index: 30; left: 0; top: 0; width: 100vw; height: calc(100vh + 240px); height: calc(100lvh + 240px); overflow: hidden; pointer-events: none; }
+.two-ways-foot { position: absolute; left: 0; right: 0; top: 100vh; top: 100lvh; bottom: 0; background: #080808; opacity: 0; }
+.mosaic[data-is] + .two-ways-foot { opacity: 1; }
+.mosaic[data-is='closes'] + .two-ways-foot { animation: dark-comes .16s linear .1s both; }
+.mosaic[data-is='opens'] + .two-ways-foot { animation: dark-comes .16s linear .1s reverse both; }
+.two-ways-says { position: fixed; z-index: 1; left: 16px; right: 16px; top: 0; margin: 0; text-align: center; font: 500 15px/1.3 -apple-system, BlinkMacSystemFont, var(--font-family); letter-spacing: -.005em; color: #b9b7b0; pointer-events: none; opacity: 0; }
+html[data-leaving] .page { pointer-events: none; }
+/* (There is no mosaic to be had: the dark alone.) */
+html[data-leaving='dark'] .two-ways { background: #080808; animation: dark-comes .38s cubic-bezier(.33, 0, .3, 1) both; }
+@keyframes dark-comes { from { opacity: 0; } }
+/* From anywhere else in the journey there was only the dark. */
+html[data-arriving='journey'] .page > :is(.site-bar, main, .site-foot) { animation: dark-comes 1.1s cubic-bezier(.25, .1, .25, 1) .08s backwards; }
+
+/* ── The bar ── */
+.site-bar {
+  --bar: 60px;
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 8px;
+  height: var(--bar);
+  padding: 0 var(--gutter);
+  background: #080808; border-bottom: 1px solid var(--rule);
+  font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: -.005em;
+}
+.site-mark { flex: none; display: flex; align-items: center; min-height: 44px; }
+.site-mark img { width: 80px; height: auto; }
+.site-journey { flex: none; margin-left: auto; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--round); background: var(--press); white-space: pre; }
+/* (For whoever has done the journey, it is there to be done again: lib/visits.) */
+.if-done { display: none; font-weight: inherit; }
+html[data-journey='done'] .if-done { display: inline; }
+.page-replay { display: none; margin: 16px var(--gutter) 0; padding: 18px 20px 20px; border-radius: var(--round); background: var(--panel); }
+html:is([data-journey='done'], [data-from='end']) .page-replay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.page-replay .if-just, html[data-from='end'] .page-replay .if-back { display: none; }
+html[data-from='end'] .page-replay .if-just { display: block; }
+.page-replay > p { font-size: 17px; line-height: 1.4; letter-spacing: -.005em; text-wrap: pretty; }
+
+/* ── A page ── */
+.page-body { padding-bottom: 0; }
+.page-head { padding: 30px 0 22px; }
+.page-head h1, .event-head h1 { font-size: clamp(31px, 9vw, 46px); line-height: 1.07; letter-spacing: -.028em; text-wrap: balance; }
+/* (What the page is, where its title is only a name.) */
+.page-head[data-says] { padding-bottom: 6px; }
+.page-head > .publication-label { margin-top: 6px; font-size: 17px; }
+.page-subhead { padding-bottom: 14px; font-size: 22px; line-height: 1.2; letter-spacing: -.015em; }
+.page-gap { margin-top: 44px; }
+.page-gap > .chapter-legacy { margin-top: 0; }
+/* Words that lead somewhere, and things to do: buttons, and rows and panels that are links altogether. (Tall enough for a
+   thumb.) */
+.page :is(.site-bar, .page-more, .page-next, .page-list, .page-event h2, .event-pager, .page-kinds) a, .page-act { text-decoration: none; }
+.page-more a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px; border-radius: var(--round); background: var(--press); font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; text-wrap: balance; }
+:is(.publication-intro, .page-intro) .page-more { padding-top: 18px; }
+.page-act { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 20px; border-radius: 25px; background: var(--press); font-size: 16px; font-weight: 600; line-height: 1.15; letter-spacing: -.005em; }
+.page-act[data-first] { background: var(--paper); color: #080808; }
+.page-next { margin-top: 56px; }
+.page-next a { display: grid; gap: 3px; padding: 17px 20px 19px; border-radius: var(--round); background: var(--panel); font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+
+/* ── Home: photographs first; then the chapter; then a list to choose from ── */
+.home-gallery, .home-events { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.home-gallery { padding-top: 26px; }
+.home-events > .publication-title { margin: 0; }
+.page-strip { display: grid; gap: 10px; }
+.page-strip .photo { aspect-ratio: 4 / 3; border-radius: var(--round); }
+.page-list a { position: relative; display: block; padding: 14px 26px 15px 0; }
+.page-list a::after { content: ''; position: absolute; right: 3px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--muted); border-width: 2px 2px 0 0; border-radius: 1px; transform: rotate(45deg); }
+.page-list-title { display: block; font-size: 18px; font-weight: 600; line-height: 1.28; letter-spacing: -.012em; text-wrap: balance; }
+.page-list-kind { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--muted); }
+.page-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.page-pair > div { padding: 19px 20px 20px; border-radius: var(--round); background: var(--panel); }
+.page-pair h2 { padding: 5px 0 14px; font-size: 20px; line-height: 1.25; letter-spacing: -.015em; }
+.page-pair h2 a { display: inline-block; margin-block: -10px; padding-block: 10px; }
+
+/* ── Programmes & events: a panel each, all of it to be pressed ── */
+.page-event { position: relative; }
+.page-event h2 { margin-top: 4px; font-size: 24px; line-height: 1.18; letter-spacing: -.02em; }
+.page-event h2 a::after { content: ''; position: absolute; inset: 0; border-radius: var(--round); }
+.page-event h2 a:focus-visible { outline: none; }
+.page-event h2 a:focus-visible::after { outline: 2px solid var(--paper); outline-offset: -2px; }
+.page-event .chapter-event-lede { margin-top: 8px; font-size: 16px; font-weight: 400; line-height: 1.5; letter-spacing: 0; color: var(--soft); }
+/* (Its report, where there is one, is the one other thing to press: it lies above the panel's own link.) */
+.page-event-report { position: relative; z-index: 1; width: fit-content; margin-top: 10px; font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.page-event-report a { display: inline-block; padding: 11px 0; margin: -11px 0; text-decoration: underline; text-underline-offset: .3em; }
+
+/* ── An event ── */
+.event-head { padding-top: 10px; }
+.event-crumb a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; color: var(--muted); }
+.event-head h1 { margin: 8px 0; }
+.event-head .publication-kicker { font-size: 16px; font-weight: 400; }
+.event-open { margin-top: 20px; }
+.event-acts { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 22px; }
+/* (The first thing to do is the one that stands out.) */
+.event-acts li:first-child .page-act { background: var(--paper); color: #0b0b0c; }
+.event-photographs { display: grid; gap: 12px; }
+.event-photographs .photo { aspect-ratio: 3 / 2; border-radius: var(--round); }
+.event-photographs figcaption { padding: 8px 4px 0; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.event-part { margin-top: 44px; }
+.event-about { font-size: 17px; line-height: 1.58; color: var(--soft); text-wrap: pretty; }
+.event-steps { padding: 4px 20px; border-radius: var(--round); background: var(--panel); }
+.event-steps li { position: relative; padding: 15px 0; }
+.event-steps li + li { border-top: 1px solid var(--rule); }
+/* (One after another, they are numbered.) */
+.event-steps[data-kind='sequence'] { counter-reset: step; }
+.event-steps[data-kind='sequence'] li { padding-left: 40px; }
+.event-steps[data-kind='sequence'] li::before { counter-increment: step; content: counter(step, decimal-leading-zero); position: absolute; left: 0; top: 14px; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, .1); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 26px; text-align: center; }
+.event-step-title { display: block; font-size: 17px; font-weight: 600; line-height: 1.32; letter-spacing: -.01em; }
+.event-steps .publication-copy { display: block; margin-top: 3px; line-height: 1.5; }
+.event-related a { display: block; margin: -11px 0; padding: 11px 0; }
+.event-programme { margin-top: 52px; }
+.event-programme .page-subhead { padding-bottom: 12px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--muted); }
+.event-pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 52px; }
+.event-pager a { display: grid; gap: 5px; align-content: start; padding: 15px 17px 18px; border-radius: 20px; background: var(--panel); font-size: 17px; font-weight: 600; line-height: 1.28; letter-spacing: -.012em; text-wrap: balance; }
+
+/* ── Gallery: one kind at a time (and, on the Team's page, where each part of it is) ── */
+.page-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 0 20px; border: 0; }
+.page-kinds input { position: absolute; opacity: 0; pointer-events: none; }
+.page-kinds :is(span, a) { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 15px; border-radius: var(--round); background: var(--press); font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: -.005em; cursor: pointer; }
+.page-kinds span { text-transform: capitalize; }
+.page-kinds a { padding: 0 16px; }
+.page-kinds small { font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.page-kinds :checked + span { background: var(--paper); color: #080808; }
+.page-kinds :checked + span small { color: #4c4b47; }
+.page-kinds :focus-visible + span { outline: 2px solid var(--paper); outline-offset: 3px; }
+.page-body:has([value='events']:checked) figure:not([data-category='events']),
+.page-body:has([value='workshops']:checked) figure:not([data-category='workshops']),
+.page-body:has([value='competitions']:checked) figure:not([data-category='competitions']),
+.page-body:has([value='social']:checked) figure:not([data-category='social']) { display: none; }
+@supports not selector(:has(a)) { fieldset.page-kinds { display: none; } }
+
+/* ── Under every page, quietly: the pages again, how to reach the chapter, and the way into the journey ── */
+.site-foot { padding: 56px var(--gutter) calc(28px + env(safe-area-inset-bottom, 0px)); font-size: 16px; font-weight: 500; line-height: 1.2; letter-spacing: -.005em; color: var(--soft); }
+:is(.site-foot-pages, .site-foot-ways) a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-foot-ways li:last-child a { justify-content: center; min-height: 50px; padding: 0 28px; border-radius: 25px; background: var(--press); font-weight: 600; color: var(--paper); text-decoration: none; }
+.site-foot .chapter-foot { margin-top: 26px; padding-top: 0; border: 0; font-weight: 400; letter-spacing: 0; }
+
+/* ── A phone, either way up, and a tablet held upright (editorial.css) ──
+   The tabs are a menu over the page, opened by the button that says which page this is. (Both buttons are the journey's:
+   round at their ends, and the menu's the light one.) */
+@media (max-width: 1000px) {
+  /* (Open, the page behind it stays where it is.) */
+  html:has(.site-tabs:popover-open) { overflow: hidden; }
+  /* (On the home page the way back to the journey is over the chapter's name.) */
+  .page > main:has(> .page-replay) { display: flex; flex-direction: column; }
+  .page > main > .page-replay { order: -1; }
+  .site-journey span { display: none; }
+  html[data-journey='done'] .site-journey { font-size: 0; }
+  html[data-journey='done'] .site-journey::after { content: 'Replay 3D'; font-size: 15px; }
+  .site-menu { flex: none; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 64px; min-height: 44px; padding: 0 16px 0 18px; border-radius: 22px; background: var(--paper); color: #0b0b0c; letter-spacing: inherit; }
+  .site-menu i { position: relative; width: 16px; height: 7px; border: solid currentColor; border-width: 2px 0; }
+  .site-menu i[data-open='true'] { height: 2px; border-bottom: 0; transform: rotate(45deg); }
+  .site-menu i[data-open='true']::after { content: ''; position: absolute; inset: -2px 0 auto; height: 2px; background: currentColor; transform: rotate(-90deg); }
+  .page .site-tabs {
+    position: fixed; inset: var(--bar) 0 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0;
+    padding: 12px max(12px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    background: #080808; color: var(--paper); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .site-tabs ul { display: grid; gap: 2px; }
+  .site-tabs a { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 18px; border-radius: 16px; font-size: 22px; font-weight: 600; letter-spacing: -.015em; }
+  .site-tabs a[aria-current] { background: var(--panel); }
+  .site-tabs a[aria-current]::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--paper); }
+
+  .page-intro .chapter-membership { margin-top: 24px; }
+  .page-list { padding: 4px 20px; border-radius: var(--round); background: var(--panel); }
+  .page-list li + li { border-top: 1px solid var(--rule); }
+  .event-acts li { flex: 1 1 auto; }
+  .event-acts .page-act { width: 100%; }
+  .event-open > .publication-facts { margin-top: 22px; }
+  .event-photographs { margin-top: 14px; }
+  .event-programme > .publication-title { margin-bottom: 18px; }
+  .event-programme div + div { margin-top: max(28px, 3vw); }
+  nav.page-kinds { padding-bottom: 34px; }
+  /* (Of one kind: the large ones first, so that there is no gap but at the end.) */
+  .page-body:has(.page-kinds :checked:not([value='all'])) .chapter-gallery figure:nth-child(3n + 1) { order: -1; }
+  .site-foot-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .site-foot-ways { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .site-foot-ways li:last-child { order: 1; margin-top: 14px; }
+}
+@media (max-width: 360px) { .site-bar { gap: 6px; padding-inline: 14px; letter-spacing: -.02em; } .site-mark img { width: 66px; } .site-journey { padding: 0 11px; } .site-menu { gap: 7px; padding: 0 12px 0 13px; } }
+@media (max-width: 1000px) and (orientation: landscape) { .site-tabs ul { grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); column-gap: 12px; } .site-tabs a { min-height: 48px; } }
+/* A browser without popovers: the tabs in a strip of their own, under the bar. */
+@supports not selector(:popover-open) {
+  @media (max-width: 1000px) {
+    .site-menu { display: none; }
+    .site-bar { height: auto; flex-wrap: wrap; row-gap: 0; padding-top: 6px; }
+    .page .site-tabs { order: 3; position: static; width: 100%; padding: 0; overflow-x: auto; }
+    .site-tabs ul { display: flex; gap: 22px; }
+    .site-tabs a { min-height: 46px; padding: 0; border-radius: 0; background: none; font-size: 15px; letter-spacing: -.01em; white-space: nowrap; }
+    .site-tabs a[aria-current] { background: none; box-shadow: inset 0 -2px var(--paper); }
+    .page .site-tabs a[aria-current]::after { display: none; }
+  }
+}
+/* Held upright: one photograph the width of the screen, and two under it. */
+@media (max-width: 599px) {
+  .page-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-strip .photo { border-radius: 18px; }
+  .page-strip picture:first-child .photo { grid-column: 1 / -1; border-radius: var(--round); }
+  .site-foot-ways li:is(:first-child, :last-child), .site-foot-ways li:last-child a { width: 100%; }
+}
+/* On its side, and on a tablet. */
+@media (min-width: 600px) and (max-width: 1000px) {
+  .page-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* (In a row they end on everybody.) */
+  .page-strip picture:first-child .photo { order: 1; }
+  .page-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+  .page-list li:nth-child(2) { border-top: 0; }
+  .page-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page .chapter-events { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .page .page-event { margin: 0; }
+  .event-photographs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-photographs[data-count='1'] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .event-acts li { flex: none; }
+  .site-foot-pages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ── A laptop, and anything wider: every size a step from --text (editorial.css) ── */
+@media not all and (max-width: 1000px) {
+  /* The bar: the mark, the tabs — which one this is, lit — and the way into the journey, on the page's own edges. */
+  .site-bar { --bar: 64px; gap: 20px; font-size: clamp(15px, 1.2vw, 19px); font-weight: 500; }
+  .site-mark img { width: 78px; }
+  .site-menu { display: none; }
+  .page .site-tabs { display: block; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
+  .site-tabs ul { display: flex; gap: 2px; }
+  .site-tabs a, .site-journey { position: relative; min-height: 42px; }
+  /* (Pressed anywhere from the top of the bar to its foot.) */
+  :is(.site-tabs a, .site-journey)::before { content: ''; position: absolute; inset: -11px 0; }
+  .site-tabs a { display: flex; align-items: center; padding: 0 clamp(8px, .95vw, 15px); border-radius: var(--round); color: var(--muted); }
+  .site-tabs a:is(:hover, [aria-current]) { color: var(--paper); }
+  .site-tabs a[aria-current] { background: var(--press); }
+  .site-bar a:focus-visible { outline-offset: 2px; }
+
+  /* (Under the chapter's name, which has the top of the page to itself.) */
+  .page-replay { margin-top: clamp(36px, 4vw, 72px); padding: calc(var(--text) * .85) var(--pad); }
+  .page-replay > p { font-size: var(--text); }
+  html:is([data-journey='done'], [data-from='end']) .home-gallery { padding-top: var(--gap); }
+
+  .page-head { padding: calc(var(--text) * 3) 0 calc(var(--text) * 1.7); }
+  .page-head h1, .event-head h1 { font-size: var(--page); line-height: 1.04; letter-spacing: -.034em; }
+  .page-head[data-says] { padding-bottom: 0; }
+  .page-head > .publication-label, .chapter-formerly { font-size: var(--lead); }
+  .page-head > .publication-label { margin-top: calc(var(--text) * .5); }
+  .page .chapter-formerly { padding: 2px 0 calc(var(--text) * 1.7); }
+  .page-subhead { padding-bottom: var(--under); font-size: var(--title); line-height: 1.12; letter-spacing: -.026em; }
+  /* (The team's page is as it was first set, its titles too: editorial.css.) */
+  .page-body:has(> .chapter-faculty) :is(h1, .page-subhead) { font-family: var(--sans); font-weight: 600; color: #d2d0c9; }
+  .page-body:has(> .chapter-faculty) h1 { font-size: clamp(56px, 6.2cqw, 120px); line-height: .92; letter-spacing: -.055em; }
+  .page-body:has(> .chapter-faculty) .page-subhead { padding-bottom: 20px; font-size: clamp(24px, 2vw, 36px); line-height: 1.06; letter-spacing: -.03em; }
+  .page-gap, .page-next, .event-part, .event-programme { margin-top: var(--above); }
+  .page-act, .page-more a { min-height: var(--button); padding: 0 calc(var(--text) * .85); border-radius: var(--round); font-size: var(--small); }
+  :is(.publication-intro, .page-intro) .page-more { padding-top: var(--text); }
+  .page-next a { padding: calc(var(--text) * .95) var(--pad) calc(var(--text) * 1.05); font-size: var(--name); }
+  /* (The way on is under the words, and beside them who may join.) */
+  .page-intro { display: grid; grid-template: auto 1fr / repeat(2, minmax(0, 1fr)); column-gap: var(--gap); align-items: start; }
+  .page-intro > div { display: contents; }
+  .page-intro .chapter-membership { grid-area: 1 / 2 / span 2; }
+  /* (All of the width to itself, it is in halves too: who may join, and how.) */
+  .page-gap > .chapter-membership { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap); }
+  .page-gap > .chapter-membership > .publication-copy { grid-area: 1 / 2 / span 2; margin: 0; }
+
+  .home-gallery { gap: var(--gap); padding-top: clamp(36px, 4vw, 72px); }
+  .home-events { gap: var(--under); }
+  .page-strip { grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: var(--gap); aspect-ratio: 1200 / 536; }
+  .page-strip .photo { height: 100%; min-height: 0; aspect-ratio: auto; border-radius: var(--round-photo); }
+  .page-strip picture:first-child .photo { grid-area: 1 / 1 / span 2 / span 2; }
+  .page-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+  .page-list a { height: 100%; padding: calc(var(--text) * .95) calc(var(--pad) + var(--text)) var(--text) var(--pad); border-radius: var(--round); background: var(--panel); }
+  .page-list a::after { right: var(--pad); width: 9px; height: 9px; }
+  .page-list-title { font-size: var(--text); }
+  .page-list-kind { margin-top: calc(var(--text) * .15); font-size: var(--small); }
+  .page-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .page-pair > div { padding: var(--pad); }
+  .page-pair h2 { padding: calc(var(--text) * .25) 0 calc(var(--text) * .8); font-size: var(--name); letter-spacing: -.024em; }
+
+  .page .chapter-events { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--gap); }
+  .page .page-event { display: block; margin: 0; }
+  .page-event h2 { margin-top: calc(var(--text) * .25); font-size: var(--name); letter-spacing: -.024em; text-wrap: balance; }
+  .page-event .chapter-event-lede { margin-top: calc(var(--text) * .45); font-size: var(--text); line-height: 1.45; letter-spacing: -.008em; text-wrap: pretty; }
+  .page-event-report { font-size: var(--small); }
+
+  /* An event: what it is, beside its photograph or its facts; then its parts, two to a row. */
+  .event-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap); }
+  .event-page > :not(.event-part), .event-part:last-of-type { grid-column: 1 / -1; }
+  .event-head { padding-top: calc(var(--text) * 1.4); }
+  .event-crumb a { font-size: var(--small); }
+  .event-head h1 { margin: calc(var(--text) * .5) 0 calc(var(--text) * .6); }
+  .event-head .publication-kicker { font-size: var(--text); }
+  .event-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--text) * 1.4) var(--gap); align-items: start; margin-top: calc(var(--text) * 1.8); }
+  .event-acts { gap: 10px; padding-top: calc(var(--text) * 1.1); }
+  .event-photographs { grid-area: 1 / 2 / span 2; gap: var(--gap); }
+  .event-photographs .photo { border-radius: var(--round-photo); }
+  .event-photographs figcaption { padding: calc(var(--text) * .45) 0 0; font-size: var(--small); }
+  /* (No line of it is longer than some eighty letters, however wide the screen.) */
+  .event-about { max-width: 32em; font-size: var(--text); line-height: 1.52; letter-spacing: -.008em; }
+  /* (The longer of the first two has two shorter ones beside it: the words, or a list of four and more. Words by themselves,
+     if there are many, are set in both columns.) */
+  .event-part:first-of-type, .event-part:has(li:nth-child(4)) { grid-row: span 2; }
+  .event-part:has(+ .event-part li:nth-child(4)) { grid-row: auto; }
+  .event-part:first-of-type:nth-last-of-type(2) { grid-column: 1 / -1; }
+  .event-part:first-of-type:nth-last-of-type(2) > .event-about { max-width: min(32em, calc(50% - var(--gap) / 2)); }
+  .event-part:first-of-type:nth-last-of-type(2) > .event-about[data-long] { max-width: calc(64em + var(--gap)); columns: 2; column-gap: var(--gap); }
+  .event-steps { padding: calc(var(--pad) / 5) var(--pad); }
+  .event-steps li { padding: calc(var(--text) * .75) 0; }
+  .event-step-title { font-size: var(--text); }
+  .event-steps[data-kind='sequence'] li { padding-left: calc(var(--text) * 1.9); }
+  .event-steps[data-kind='sequence'] li::before { content: counter(step); top: calc(var(--text) * .75); width: 1.7em; height: 1.7em; font-size: var(--fine); }
+  .event-programme { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--under) var(--gap); }
+  .event-programme > .publication-title { grid-column: 1 / -1; }
+  .event-programme .page-subhead { padding-bottom: calc(var(--text) * .7); font-size: var(--lead); letter-spacing: -.016em; color: inherit; }
+  /* (Its room in the journey, and the events before and after it, together at the end.) */
+  .event-part:last-of-type { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--text) * .85) var(--pad); border-radius: var(--round); background: var(--panel); }
+  .event-part:last-of-type > .page-subhead { padding: 0; font-size: var(--lead); font-weight: 600; letter-spacing: -.016em; }
+  .event-pager { gap: var(--gap); margin-top: var(--gap); }
+  .event-pager a { padding: calc(var(--text) * .95) var(--pad) calc(var(--text) * 1.05); border-radius: var(--round); font-size: var(--lead); }
+
+  .page-kinds { padding-bottom: calc(var(--text) * 1.4); }
+  .page-kinds :is(span, a) { min-height: var(--button); padding: 0 calc(var(--text) * .8); font-size: var(--small); }
+  .page-kinds small { font-size: var(--fine); }
+  nav.page-kinds { padding-bottom: calc(var(--text) * 2.8); }
+
+  /* In quarters: the pages in two of them, whom to write to, and the way into the journey. */
+  .site-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); padding-top: var(--above); font-size: var(--small); }
+  .site-foot::before { content: ''; grid-column: 1 / -1; border-top: 1px solid var(--rule); }
+  :is(.site-foot-pages, .site-foot-ways) { display: grid; grid-template: repeat(4, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; column-gap: var(--gap); justify-items: start; }
+  :is(.site-foot-pages, .site-foot-ways) a { min-height: var(--button); }
+  .site-foot-ways li:last-child { justify-self: end; min-width: 100%; }
+  .site-foot-ways li:last-child a { width: 100%; min-height: var(--button); padding: 0 14px; border-radius: var(--round); white-space: nowrap; }
+  .site-foot .chapter-foot { grid-column: 1 / -1; margin-top: var(--text); }
+
+  /* What can be pressed says so under the mouse. */
+  :is(.site-journey, .page-more a, .page-act, .page-kinds a, .page-kinds span, .site-foot-ways li:last-child a, .page-list a, .page-next a, .event-pager a, .page-event):hover { transition: background-color .2s ease; }
+  :is(.site-journey, .page-more a, .page-act, .page-kinds a, .site-foot-ways li:last-child a):hover, .page-kinds label:hover :not(:checked) + span { background: rgba(255, 255, 255, .18); }
+  :is(.page-list a, .page-next a, .event-pager a, .page-event):hover { background: #1f1f22; }
+  .page-act[data-first]:hover, .event-acts li:first-child .page-act:hover { background: #fff; }
+}

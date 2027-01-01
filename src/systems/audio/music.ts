@@ -38,7 +38,10 @@ class MusicPlayer {
   private away = false;
   /** A resume waiting for the visitor's next touch or key (the system took the audio; see wake). */
   private retry: (() => void) | null = null;
-  private watching = false;
+  /** So many of the page's parts have it watched. */
+  private watching = 0;
+  /** What all there is to hear goes through last (see `make`). */
+  private last: WaveShaperNode | null = null;
   state: State = 'idle';
   /** Set when the browser refuses to play (autoplay policy, missing file…). */
   message = '';
@@ -52,19 +55,44 @@ class MusicPlayer {
     if (this.el) return;
     const el = new Audio(MUSIC.src);
     el.loop = true;
-    el.preload = 'auto';
+    // (What it is, not the whole of it: the browser took five megabytes ahead, half as much again as all the rest of the
+    // journey, for visitors who then came in without sound. Played, it is fetched as it goes.)
+    el.preload = 'metadata';
     el.crossOrigin = 'anonymous';
     el.volume = 1;
     el.addEventListener('error', this.onMediaError);
     this.el = el;
   }
 
-  /** The Web Audio graph needs a user gesture to run; build it on the first one. */
+  /** The one audio context of the page. (It needs a user gesture to run: made on the first one; or `given`, if that was over before this was here.) */
+  private make(given?: AudioContext) {
+    if (this.ctx) {
+      if (given && given !== this.ctx) void given.close().catch(() => undefined);
+      return this.ctx;
+    }
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = given ?? new Ctx();
+    ctx.addEventListener('statechange', this.onContextState);
+    // Whatever comes together is never more than a speaker can do: up to four fifths of that nothing is touched, and beyond it is bent, not cut.
+    const last = ctx.createWaveShaper();
+    const curve = new Float32Array(4097);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      const over = Math.abs(x) - 0.8;
+      curve[i] = over <= 0 ? x : Math.sign(x) * (0.8 + 0.18 * Math.tanh(over / 0.18));
+    }
+    last.curve = curve;
+    last.connect(ctx.destination);
+    this.last = last;
+    this.ctx = ctx;
+    return ctx;
+  }
+
+  /** The score, brought into it. */
   private graph() {
-    if (this.ctx || !this.el) return;
+    if (this.source || !this.el) return;
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new Ctx();
+      const ctx = this.make();
       const src = ctx.createMediaElementSource(this.el);
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
@@ -73,9 +101,7 @@ class MusicPlayer {
       filter.Q.value = 0.4;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      src.connect(filter).connect(gain).connect(ctx.destination);
-      ctx.addEventListener('statechange', this.onContextState);
-      this.ctx = ctx;
+      src.connect(filter).connect(gain).connect(this.last!);
       this.source = src;
       this.filter = filter;
       this.gain = gain;
@@ -91,25 +117,20 @@ class MusicPlayer {
     }
   }
 
-  /** Start fetching the file while the world loads (no sound, no gesture needed). */
+  /**
+   * Have the file looked up while the world loads (no sound, no gesture needed), so that a press finds its place in it at once.
+   * (Not in Safari, which is every browser on an iPhone: asked only what the file is, it takes all ten megabytes of it, and on a
+   * phone's line the world then waited seven seconds behind them. There the press looks it up.)
+   */
   preload() {
+    if (/^Apple/.test(navigator.vendor)) return;
     this.build();
     this.el?.load();
   }
 
-  /** Enough of the file is buffered to start without a stall. */
+  /** The file has been found, and can be started at any point of it. */
   get ready() {
-    return !!this.el && this.el.readyState >= 3;
-  }
-
-  /**
-   * The browser is holding the file until a gesture — not enough of it buffered to play, and nothing
-   * more being fetched (iOS loads no media data before one; a data saver may stop at the metadata).
-   * It plays, from within the Enter, all the same.
-   */
-  get held() {
-    const el = this.el;
-    return !!el && el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && el.networkState !== HTMLMediaElement.NETWORK_LOADING;
+    return !!this.el && this.el.readyState >= 1;
   }
 
   /** The file can't be played (missing, or refused). */
@@ -120,6 +141,35 @@ class MusicPlayer {
   /** The Web Audio context (built in the gesture that enabled sound), for the sound effects. */
   get context() {
     return this.ctx;
+  }
+
+  /** Where whatever is played here goes. */
+  get out(): AudioNode | null {
+    return this.last;
+  }
+
+  /**
+   * Sound, but no score: for a place that has only its own (the front door, the pages). In a gesture, as `enable`; or without one, and then it is heard
+   * at once if the browser lets it (it does for whoever has just come from another page of the site), or else from the next touch or key on.
+   */
+  open(given?: AudioContext) {
+    this.wanted = true;
+    this.disarm();
+    window.clearTimeout(this.sleepTimer);
+    let ctx: AudioContext;
+    try {
+      ctx = this.make(given);
+    } catch {
+      return;
+    }
+    const go = () => {
+      if (!this.wanted || ctx.state === 'running' || ctx.state === 'closed') return;
+      void ctx.resume().catch(() => undefined);
+    };
+    go();
+    window.setTimeout(() => {
+      if (this.wanted && ctx.state === 'suspended') this.arm(go);
+    }, 300);
   }
 
   /** The visitor wants sound. */
@@ -228,7 +278,8 @@ class MusicPlayer {
   /** Scale the volume (0..1) — e.g. with the film's speed as it comes to rest. Per-frame safe. */
   setLevel(level: number) {
     const l = Math.min(1, Math.max(0, level));
-    if (Math.abs(l - this.level) < 0.01) return;
+    // (By steps that can be heard; but silence is silence, and all of it is all.)
+    if (l === this.level || (Math.abs(l - this.level) < 0.01 && l > 0 && l < 1)) return;
     this.level = l;
     if (this.el && !this.el.paused && !this.holding) this.fadeTo(MUSIC.volume * l, 0.25);
   }
@@ -242,11 +293,11 @@ class MusicPlayer {
     window.clearTimeout(this.duckTimer);
     this.fadeTo(0, 0.8);
     const el = this.el;
-    if (!el) return;
     window.clearTimeout(this.holdTimer);
-    this.holdTimer = window.setTimeout(() => {
-      if (!this.wanted) el.pause();
-    }, 900);
+    if (el)
+      this.holdTimer = window.setTimeout(() => {
+        if (!this.wanted) el.pause();
+      }, 900);
     // With the sound off, the audio graph stops too (it kept rendering silence for the rest of the
     // visit); enable() and playFrom() resume it, and the effects only play into a running context.
     window.clearTimeout(this.sleepTimer);
@@ -314,9 +365,9 @@ class MusicPlayer {
     const onVisibility = () => {
       if (!document.hidden) return this.wake();
       const el = this.el;
-      if (!quietWhenHidden || !this.wanted || !el) return;
+      if (!quietWhenHidden || !this.wanted) return;
       // The score, if it is playing (not resting: the film's own pause keeps its place)…
-      if (!el.paused && !this.holding) {
+      if (el && !el.paused && !this.holding) {
         this.away = true;
         this.silence();
         el.pause();
@@ -324,14 +375,20 @@ class MusicPlayer {
       // …and the effects' beds with it: the whole graph stops.
       if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => undefined);
     };
+    // (Gone on from to the pages, the journey may be kept by the browser, which pauses what it plays: come back to, that plays on.)
+    const onHide = () => {
+      if (this.wanted && this.el && !this.el.paused && !this.holding) this.away = true;
+    };
     const onShow = () => this.wake();
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onHide);
     window.addEventListener('pageshow', onShow);
-    this.watching = true;
+    this.watching++;
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onHide);
       window.removeEventListener('pageshow', onShow);
-      this.watching = false;
+      this.watching--;
       this.disarm();
     };
   }
@@ -345,25 +402,26 @@ class MusicPlayer {
   private wake() {
     const el = this.el;
     const ctx = this.ctx;
-    if (!this.wanted || !el) {
+    if (!this.wanted) {
       this.away = false;
       return;
     }
-    const resumeEl = this.away && el.paused;
+    if (!el || !el.paused) this.away = false;
+    const resumeEl = this.away;
     const resumeCtx = !!ctx && ctx.state !== 'running' && ctx.state !== 'closed';
     if (!resumeEl && !resumeCtx) return;
     const request = this.playbackRequest;
     const go = async () => {
       if (!this.wanted || request !== this.playbackRequest || this.el !== el) return;
       try {
-        const playing = resumeEl ? el.play() : null;
+        const playing = resumeEl && el ? el.play() : null;
         await Promise.all([playing, ctx?.resume()]);
         if (!this.wanted || request !== this.playbackRequest || this.el !== el) return;
         if (ctx && ctx.state !== 'running') throw new Error('audio context not running');
         this.away = false;
         this.disarm();
         // (A score resting — the film's own pause — stays at rest: playFrom brings it back.)
-        if (resumeEl || (this.state === 'playing' && !this.holding && !el.paused)) {
+        if (resumeEl || (this.state === 'playing' && !this.holding && el && !el.paused)) {
           this.state = 'playing';
           this.fadeTo(MUSIC.volume * this.level, 0.8);
         }
@@ -414,6 +472,8 @@ class MusicPlayer {
     this.source?.disconnect();
     this.filter?.disconnect();
     this.gain?.disconnect();
+    this.last?.disconnect();
+    this.last = null;
     this.ctx?.removeEventListener('statechange', this.onContextState);
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close().catch(() => undefined);
     this.ctx = null;

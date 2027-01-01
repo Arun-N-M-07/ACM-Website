@@ -2,7 +2,7 @@
 /**
  * TeamsExperience — the portal and the Teams world, DOM side.
  *
- *   PortalHold      the portal's TOUCH & HOLD prompt and hit target
+ *   PortalHold      the portal's prompt, touch and hold, and hit target
  *   TeamsHud        the domain index, caption, hints, cursor, the pull back,
  *                   and the closing plate
  *   DomainDetail    an open domain, set on its card's glass

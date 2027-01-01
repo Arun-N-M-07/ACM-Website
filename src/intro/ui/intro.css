@@ -10,142 +10,36 @@
   pointer-events: none;
 }
 
-/* Skip: quiet, bottom right; arrives a moment after the threshold. */
+/* Skip, bottom right. (Its look is the journey's controls': .hud-btn, journey.css.) */
 .intro-skip {
   position: fixed;
   right: var(--gutter);
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
+  bottom: var(--foot);
+  gap: 10px;
   pointer-events: auto;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone);
-  opacity: 0;
-  padding: 10px 0 10px 14px;
-  animation: intro-arrive 1.6s var(--ease) 3.2s forwards;
-  transition: color 0.3s var(--ease);
-}
-.intro-skip::before {
-  content: '';
-  display: inline-block;
-  width: 18px;
-  height: 1px;
-  margin: 0 10px 3px 0;
-  background: currentColor;
-  opacity: 0.5;
-  vertical-align: middle;
-}
-.intro-skip:hover,
-.intro-skip:focus-visible {
-  color: #fff;
-}
-/* The sound, opposite: the same quiet voice. */
-.intro-sound {
-  position: fixed;
-  left: var(--gutter);
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
-  pointer-events: auto;
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 10px;
-  letter-spacing: var(--t-label);
-  text-transform: uppercase;
-  color: var(--bone);
-  opacity: 0;
-  padding: 10px 14px 10px 0;
-  animation: intro-arrive 1.6s var(--ease) 3.2s forwards;
-  transition: color 0.3s var(--ease);
-}
-.intro-sound::before {
-  content: '';
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin: 0 10px 1px 0;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  vertical-align: middle;
-  opacity: 0.7;
-}
-.intro-sound[aria-pressed='true']::before {
-  background: currentColor;
-}
-.intro-sound:hover,
-.intro-sound:focus-visible {
-  color: #fff;
+  animation: intro-arrive 0.7s var(--ease) 0.7s both;
 }
 @keyframes intro-arrive {
-  to {
-    opacity: 0.42;
-  }
-}
-
-/* The rest cue: a breathing rule and a word, bottom centre. */
-.intro-cue {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--gutter-y) + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  opacity: 0;
-  transition: opacity 1.2s var(--ease);
-  color: var(--bone);
-}
-.intro-cue[data-on='true'] {
-  opacity: 0.55;
-}
-.intro-cue-line {
-  width: 1px;
-  height: 34px;
-  background: linear-gradient(to bottom, transparent, currentColor);
-  transform-origin: top;
-  animation: intro-cue 2.4s ease-in-out infinite;
-}
-.intro-cue-word {
-  font-family: var(--mono);
-  font-weight: var(--w-label);
-  font-size: 9px;
-  letter-spacing: var(--t-mark);
-  text-transform: uppercase;
-}
-@keyframes intro-cue {
-  0% {
-    transform: scaleY(0.2);
-    opacity: 0;
-  }
-  45% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleY(1) translateY(12px);
+  from {
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro-cue-line {
+  .intro-skip {
     animation: none;
-  }
-  .intro-skip,
-  .intro-sound {
-    animation-duration: 0.01s;
   }
 }
 
 /* ── The threshold (the loader) ────────────────────────────────────────────
-   A mark, a count, then one word. Crossing it lifts the dark off a world that
-   is already there. (Keeps .loader / data-state for the QA harness.) */
+   A mark, how far along it is, then the way in. Crossing it lifts the dark off
+   a world that is already there. (Keeps .loader / data-state for the QA harness.) */
 .loader.threshold {
-  background: radial-gradient(ellipse at 50% 58%, #0e1113 0, #08090a 58%, #050606 100%);
+  background: radial-gradient(ellipse at 50% 58%, #17171b 0, #0c0c0e 58%, #070708 100%);
   display: grid;
   place-items: center;
   padding: var(--gutter);
+  font-family: var(--ui);
   transition:
     opacity 2.1s cubic-bezier(0.45, 0, 0.2, 1) 0.35s,
     visibility 0s linear 2.5s;
@@ -161,22 +55,12 @@
 }
 .threshold-mark {
   position: absolute;
-  top: calc(30px + env(safe-area-inset-top));
+  top: calc(26px + env(safe-area-inset-top));
   left: 50%;
+  width: 118px;
+  height: auto;
   transform: translateX(-50%);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font: var(--w-meta) 11px/1 var(--mono);
-  letter-spacing: var(--t-mark);
-  color: var(--bone-dim);
   transition: opacity 0.5s ease;
-}
-.threshold-mark i {
-  width: 5px;
-  height: 5px;
-  background: var(--ceg);
 }
 .threshold-center {
   display: grid;
@@ -194,22 +78,25 @@
   transition: opacity 0.9s var(--ease);
 }
 .threshold-count {
-  font: var(--w-meta) 11px/1 var(--mono);
-  letter-spacing: var(--t-mark);
-  color: var(--bone-dim);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--label-2);
   font-variant-numeric: tabular-nums;
 }
 .threshold-line {
   display: block;
-  width: 132px;
-  height: 1px;
-  background: var(--line);
+  width: 168px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
 .threshold-line span {
   display: block;
   height: 100%;
-  background: var(--bone);
+  border-radius: inherit;
+  background: #fff;
   transform-origin: left;
   transition: transform 0.6s var(--ease);
 }
@@ -219,8 +106,8 @@
 .loader.threshold .loader-enter {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
+  align-items: stretch;
+  gap: 12px;
   opacity: 0;
   transform: translateY(6px);
   transition:
@@ -231,51 +118,34 @@
   opacity: 1;
   transform: none;
 }
+.threshold-enter,
+.threshold-quiet {
+  min-width: 232px;
+  min-height: 54px;
+  border-radius: 27px;
+  font-size: 17px;
+}
 .threshold-enter {
-  position: relative;
-  font-family: var(--serif);
-  font-weight: var(--w-quote);
-  font-style: italic;
-  font-size: clamp(34px, 3.4vw, 46px);
-  line-height: 1;
-  letter-spacing: var(--t-sub);
-  color: var(--bone);
-  padding: 8px 18px 14px;
+  background: #fff;
+  color: #111113;
+  font-weight: 600;
 }
-.threshold-enter::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 26px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.5;
-  transform: translateX(-50%);
-  transition:
-    width 0.6s var(--ease),
-    opacity 0.6s var(--ease);
-}
-.threshold-enter:hover::after,
-.threshold-enter:focus-visible::after {
-  width: calc(100% - 36px);
-  opacity: 0.9;
-}
-.threshold-enter:focus-visible,
-.threshold-quiet:focus-visible {
-  outline: 1px solid rgba(239, 233, 223, 0.5);
-  outline-offset: 4px;
+@media (hover: hover) {
+  .threshold-enter:hover {
+    background: rgba(255, 255, 255, 0.88);
+  }
+  .threshold-quiet:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
 }
 .threshold-quiet {
-  font: var(--w-label) 10px/1 var(--mono);
-  letter-spacing: var(--t-mark);
-  text-transform: uppercase;
-  color: var(--bone-dim);
-  padding: 6px 4px;
-  transition: color 0.3s var(--ease);
+  background: rgba(255, 255, 255, 0.13);
 }
-.threshold-quiet:hover {
-  color: var(--bone);
+/* (It has the keyboard as soon as it is there: a quiet ring.) */
+.threshold-enter:focus-visible,
+.threshold-quiet:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.42);
+  outline-offset: 4px;
 }
 .threshold-foot {
   position: absolute;
@@ -285,17 +155,11 @@
   margin: 0;
   display: flex;
   justify-content: center;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px 22px;
-  font: var(--w-meta) 10px/1.6 var(--mono);
-  letter-spacing: var(--t-ui);
-  color: var(--bone-dim);
+  gap: 10px 22px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--label-3);
   transition: opacity 0.5s ease;
-}
-.threshold-foot .text-link {
-  font-size: 10px;
-  color: var(--bone-2);
-}
-.threshold-credit {
-  opacity: 0.7;
 }

@@ -18,7 +18,7 @@ async function boot(w, h, touch = false) {
   await p.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await p.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+  await p.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
   await p.click('[aria-label="Enter silently"]');
   await wait(1000);
@@ -36,16 +36,23 @@ async function snapshot(p) {
       }),
       frames: scene.getObjectByName('events-matrix').children.map((g) => g.children[0].visible),
       lights: scene.children.filter((o) => o.isPointLight).map((l) => ({ pos: l.position.toArray(), intensity: l.intensity, distance: l.distance, color: l.color.toArray() })),
-      pageTop: document.querySelector('.evx-page')?.getBoundingClientRect().top,
+      // (Under a finger the record has a round top edge of its own, above its first line.)
+      pageTop: document.querySelector('.evx-own .evx-record, .evx:not(.evx-own) .evx-page')?.getBoundingClientRect().top,
       overflow: document.documentElement.scrollWidth > innerWidth,
     };
   });
 }
+/**
+ * To `t` of the way in (enter), or into the room (room), of the event chosen — or of event i, chosen now, as by a link. Under a
+ * finger there is one way in, whichever way the room was come to: from the whole matrix to where the next swipe brings the
+ * record, and no stretch of scroll on it where nothing happens (controller.roomProgress).
+ */
 async function jump(p, part, t, i) {
   await p.evaluate(({ part, t, i }) => {
     const a = window.__acm;
     if (i !== undefined) a.events.room(i, 0);
-    a.jump(a.events.at(part, t));
+    const way = a.events.snapshot().entry;
+    a.jump(!way ? a.events.at(part, t) : part === 'enter' ? way.from + (way.to - way.from) * t : way.to);
   }, { part, t, i });
   await wait(550);
 }
@@ -158,7 +165,7 @@ async function suite(w, h, touch) {
   // Internal performance remains at 1/4 per second whether the visitor scrolls slowly or quickly.
   const rates = [];
   for (const delta of [10, 350]) {
-    await p.evaluate(() => { const a = window.__acm; a.jump(a.events.hubRest); a.events.room(6); a.jump(a.events.at('room', 0.15)); });
+    await p.evaluate(() => { const a = window.__acm; a.jump(a.events.hubRest); a.events.room(6); a.jump(a.events.snapshot().entry?.to ?? a.events.at('room', 0.15)); });
     await wait(100);
     const a = await p.evaluate(() => ({ t: performance.now(), play: window.__acm.events.snapshot().view.play }));
     for (let k = 0; k < 8; k++) { await p.mouse.wheel({ deltaY: delta }); await wait(40); }
@@ -205,3 +212,5 @@ for (const f of failures) console.log('FAIL', f);
 for (const e of errors) console.log('ERROR', e);
 if (mode === 'baseline') for (const o of observations) console.log(o.label, JSON.stringify({ a: o.a?.view, b: o.b?.view, distance: o.a ? distance(o.a.camera, o.b.camera) : undefined, state: o.state?.view, frames: o.state?.frames }));
 process.exitCode = failures.length || errors.length ? 1 : 0;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

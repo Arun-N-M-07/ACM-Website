@@ -13,12 +13,18 @@ export interface CameraPose {
   pitch: number;
   roll: number;
   fov: number;
+  /**
+   * The lens slid up or down on its camera, as an architect's is (a share of the picture's height; above 0 the picture moves
+   * up): what is composed off the middle of a phone — clear of its bar, or of the browser's — without the camera tipping and
+   * the uprights leaning. A laptop's pictures have none.
+   */
+  shift: number;
 }
 
 export const DEG = Math.PI / 180;
 
 export function makePose(pos: Vec3, yaw: number, pitch: number, fov: number, roll = 0): CameraPose {
-  return { x: pos[0], y: pos[1], z: pos[2], yaw, pitch, roll, fov };
+  return { x: pos[0], y: pos[1], z: pos[2], yaw, pitch, roll, fov, shift: 0 };
 }
 
 /** yaw/pitch that aim from `from` at `to`. */
@@ -42,11 +48,7 @@ export const smoothstep = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 export const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
-export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-export const easeInCubic = (t: number) => t * t * t;
-export const easeInOutQuint = (t: number) => (t < 0.5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2);
-
 /** Shortest signed angular difference b − a. */
 export function angleDelta(a: number, b: number) {
   let d = (b - a) % (Math.PI * 2);
@@ -67,6 +69,7 @@ export function lerpPose(a: CameraPose, b: CameraPose, t: number, out: CameraPos
   out.pitch = lerp(a.pitch, b.pitch, t);
   out.roll = lerp(a.roll, b.roll, t);
   out.fov = lerp(a.fov, b.fov, t);
+  out.shift = lerp(a.shift, b.shift, t);
   return out;
 }
 
@@ -78,24 +81,11 @@ export function copyPose(src: CameraPose, out: CameraPose): CameraPose {
   out.pitch = src.pitch;
   out.roll = src.roll;
   out.fov = src.fov;
+  out.shift = src.shift;
   return out;
 }
 
-export const emptyPose = (): CameraPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 45 });
-
-/** Quadratic Bézier on Vec3. */
-export function bezier3(a: Vec3, c: Vec3, b: Vec3, t: number): Vec3 {
-  const u = 1 - t;
-  return [
-    u * u * a[0] + 2 * u * t * c[0] + t * t * b[0],
-    u * u * a[1] + 2 * u * t * c[1] + t * t * b[1],
-    u * u * a[2] + 2 * u * t * c[2] + t * t * b[2],
-  ];
-}
-
-export function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
+export const emptyPose = (): CameraPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 45, shift: 0 });
 
 /** Keyframed pose track with per-span easing. Keys must be sorted by t. */
 export interface PoseKey {

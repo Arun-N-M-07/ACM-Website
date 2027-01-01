@@ -17,6 +17,7 @@
  */
 import { MEDIA, type MediaAsset } from './media';
 import { PRODIGY_PROGRAMME } from './prodigy';
+import { reportOf } from './reports';
 
 export type RoomArtifact = 'blocks' | 'leaderboard' | 'interview' | 'lectern' | 'puzzle-wall' | 'hack-tables' | 'voices' | 'sequence' | 'contribution-graph';
 
@@ -222,5 +223,11 @@ export const EVENTS: EventRecord[] = [
   },
 ];
 
-export const FLAGSHIPS = EVENTS.filter((e) => e.flagship);
 export const eventBySlug = (slug: string) => EVENTS.find((e) => e.slug === slug);
+
+/** Where an event's record leads outside the site: its report first, once the chapter has given its link (reports.ts). */
+export const linksOf = (event: EventRecord): EventLink[] => {
+  const report = reportOf(event.slug);
+  return report ? [{ label: REPORT_LABEL, href: report }, ...event.links] : event.links;
+};
+export const REPORT_LABEL = 'View the event report';

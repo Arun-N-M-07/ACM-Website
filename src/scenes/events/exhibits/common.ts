@@ -59,6 +59,8 @@ export interface WallInfo {
   ev: EventRecord;
   index: number;
   total: number;
+  /** Drawn for an upright phone (EventRoom). */
+  tall?: boolean;
 }
 
 /** Draws one wall of a room's projection for visit progress `u` at time `t`. */
@@ -74,6 +76,8 @@ export interface PieceProps {
   depth: number;
   height: number;
   clock: MutableRefObject<RoomClock>;
+  /** Laid out for an upright phone (EventRoom): `width` is then what is seen of the wall. */
+  tall?: boolean;
 }
 
 export interface Exhibit {
@@ -124,6 +128,12 @@ const titleFrom = (index: number) => ((index % 3) === 2 ? 0.25 : 0.045);
 /** The exhibit's title, painted across the top of its back wall. Returns the y where the installation can start. */
 export function titleBand(ctx: CanvasRenderingContext2D, w: number, h: number, info: WallInfo, ink: string = BONE, dim: string = DIM) {
   const u = h / 100;
+  // (On an upright phone the wall is the screen: its name by itself, from the edge; the line over it would be too small to read.)
+  if (info.tall) {
+    const left = w * 0.05;
+    text(ctx, info.ev.title, left, u * 17, { family: 'serif', size: fitSize(ctx, info.ev.title, w * 0.9, { family: 'serif', size: u * 13 }, u * 13, u * 5), color: ink });
+    return u * 26;
+  }
   const x = w * titleFrom(info.index);
   ctx.fillStyle = info.ev.accent;
   ctx.fillRect(x, u * 6, u * 5, u * 0.8);

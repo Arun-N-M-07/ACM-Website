@@ -9,7 +9,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Color, type CanvasTexture, type Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D } from 'three';
 import { QUALITY } from '@/config/quality';
-import { experience, useExperience } from '@/store/experience';
+import { building } from '@/experience/backstage';
+import { useExperience } from '@/store/experience';
 import { fx } from '@/systems/camera/effects';
 import { makeCanvas, toTexture } from '@/systems/textures/typeset';
 
@@ -22,12 +23,11 @@ function shown(o: Object3D | null) {
 }
 
 /**
- * First draws of panels made once the journey is running — anything streamed in ahead of the camera
- * — are queued and done a few milliseconds' worth a frame, each with its texture's upload, instead of
- * all in the one commit that builds it (a frame dropped mid-scroll). A queued panel is hidden until it
- * is drawn, never shown blank; under a jump's fade (built where the camera is about to be) everything
- * queued is drawn at once. Panels made while the
- * world loads draw at once, as they always did, so the warm-up uploads them finished.
+ * First draws of panels are queued and done a few milliseconds' worth a frame, each with its texture's
+ * upload, instead of all in the one commit that builds them (a frame dropped mid-scroll; a quarter of a
+ * second's freeze while the world loads). A queued panel is hidden until it is drawn, never shown blank;
+ * under a jump's fade (built where the camera is about to be) everything queued is drawn at once. While
+ * the world loads, its preparations wait for the last of them (experience/backstage).
  */
 type FirstDraw = { run: () => void; cancelled: boolean };
 const firstDraws: FirstDraw[] = [];
@@ -107,10 +107,9 @@ export function CanvasPanel({
   /** Which texture has had its first draw (a redraw of a drawn one — a new drawKey — is never deferred). */
   const drawnFor = useRef<CanvasTexture | null>(null);
   const pending = useRef(false);
-  // (Hidden from the commit itself when its first draw will wait, so no frame can show it blank.)
+  // (Hidden from the commit itself: its first draw will wait, and no frame can show it blank.)
   useLayoutEffect(() => {
-    const ph = experience().phase;
-    if (drawnFor.current !== texture && ph !== 'loading' && ph !== 'ready' && mesh.current) mesh.current.visible = false;
+    if (drawnFor.current !== texture && mesh.current) mesh.current.visible = false;
   }, [texture]);
   useEffect(() => {
     let cancelled = false;
@@ -125,8 +124,7 @@ export function CanvasPanel({
         });
       }
     };
-    const ph = experience().phase;
-    if (drawnFor.current === texture || ph === 'loading' || ph === 'ready') {
+    if (drawnFor.current === texture) {
       paint();
       if (mesh.current) mesh.current.visible = true;
       return () => {
@@ -135,6 +133,7 @@ export function CanvasPanel({
     }
     pending.current = true;
     if (mesh.current) mesh.current.visible = false;
+    const drawn = building();
     const job: FirstDraw = {
       cancelled: false,
       run: () => {
@@ -142,12 +141,14 @@ export function CanvasPanel({
         gl.initTexture(texture);
         pending.current = false;
         if (mesh.current) mesh.current.visible = true;
+        drawn();
       },
     };
     firstDraws.push(job);
     return () => {
       cancelled = true;
       job.cancelled = true;
+      drawn();
       if (pending.current && mesh.current) mesh.current.visible = true;
       pending.current = false;
     };

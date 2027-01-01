@@ -1,178 +1,335 @@
-/* The complete Text Version: one publication, independent of the 3D journey. */
+/* The chapter, as pages to be read: what Read as Page is made of (components/page/page.css adds the rest of it), and the
+   journey's text version. First what every screen shares: the colours, the type (the device's own, as the journey's controls
+   are), the parts, and the panels things are gathered in. Then what is a small screen's own, and what is a wide one's. */
 .publication {
-  --paper: #d2d0c9;
-  --muted: #898883;
-  --rule: #30302d;
-  --gutter: clamp(16px, 1.5vw, 32px);
+  --paper: #f1f0eb;
+  --soft: #c3c1ba;
+  --muted: #98978f;
+  --rule: rgba(255, 255, 255, .1);
+  --panel: #161618;
+  --press: rgba(255, 255, 255, .11);
   container-type: inline-size;
   background: #080808;
   color: var(--paper);
-  font-family: var(--sans);
-  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, var(--font-family);
   text-align: left;
 }
-.publication :is(h1,h2,h3,h4,p,ul,ol,figure,dl,dd) { margin: 0; padding: 0; }
-.publication :is(h1,h2,h3,h4) { font-family: inherit; font-weight: 600; color: inherit; text-transform: none; }
-.publication :is(ul,ol) { list-style: none; }
-.publication a { color: inherit; text-decoration: none; }
-.publication a:hover { text-decoration: underline; text-underline-offset: .15em; }
-.publication :is(a,button,summary):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.publication button { font-family: inherit; color: inherit; font-weight: inherit; cursor: pointer; }
-.publication :is(p,h1,h2,h3,h4,a,dd) { overflow-wrap: anywhere; }
+/* (Nothing here weighs anything: a part's own rule always counts for more.) */
+:where(.publication) :where(h1, h2, h3, h4, p, ul, ol, figure, dl, dd) { margin: 0; padding: 0; }
+:where(.publication) :where(h1, h2, h3, h4) { font-size: inherit; font-weight: 700; }
+:where(.publication) :where(ul, ol) { list-style: none; }
+:where(.publication a) { text-decoration: none; }
+:where(.publication a:hover) { text-decoration: underline; text-underline-offset: .15em; }
+.publication :is(p, h1, h2, h3, h4, a, dd) { overflow-wrap: anywhere; }
+.publication :is(a, button, summary):focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
 .publication [id] { scroll-margin-top: 88px; }
-.publication-kicker { font-size: clamp(12px, .95vw, 16px); line-height: 1.35; letter-spacing: .025em; }
-.publication-label { font-size: clamp(16px, 1.35vw, 24px); line-height: 1.12; letter-spacing: -.025em; color: var(--muted); }
-.publication-copy { font-size: clamp(17px, 1.35vw, 23px); line-height: 1.35; letter-spacing: -.018em; font-weight: 450; text-wrap: pretty; }
-.publication-links { display: flex; flex-wrap: wrap; gap: 12px 24px; font-size: 16px; line-height: 1.3; padding-top: 24px !important; }
-.chapter-mast {
-  background: #080808; color: var(--paper);
-  padding: clamp(32px, 5vw, 96px) var(--gutter) 0;
-}
-.chapter-title { font-size: clamp(58px, 17cqw, 350px); line-height: .86; letter-spacing: -.075em; margin: clamp(36px, 5vw, 96px) 0 32px !important; white-space: nowrap; }
-.chapter-deck { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gutter); align-items: start; }
-.chapter-deck > p:last-child { max-width: 30ch; font-size: clamp(26px, 3.6vw, 64px); line-height: 1.03; letter-spacing: -.045em; }
-.editorial-index { margin-top: clamp(36px, 4vw, 72px); display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-top: 1px solid var(--rule); }
-.editorial-index a { min-height: 62px; padding: 12px 4px 12px 0; font-size: clamp(13px, 1vw, 18px); }
-.editorial-index a span { display: block; margin-bottom: 8px; color: var(--muted); font-size: 11px; }
+/* A photograph's <picture> only chooses its file: the <img> in it is laid out as if it stood alone. Until it comes, its
+   sixteen pixels hold its place (Photo.tsx). */
+.publication picture, .evx-photograph picture { display: contents; }
+.publication source, .evx-photograph source { display: none; }
+.photo { background: center / cover no-repeat; }
+.publication .photo { width: 100%; height: auto; object-fit: cover; filter: grayscale(1); }
+/* (An Apple device's own type has no such arrow, and borrows a very small one.) */
+.publication .out-arrow { font-family: var(--font-family); }
+
+/* Words: a line beside something, a part's title, its first paragraph, and the rest. */
+.publication-kicker { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: 0; color: var(--muted); }
+.publication-label { font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: 0; color: var(--muted); }
+.publication-title, .crew-head h2 { font-size: clamp(27px, 7.6vw, 34px); line-height: 1.12; letter-spacing: -.02em; }
+.publication-section-label { padding: 56px 0 16px; font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
+.publication-lead { font-size: 18px; line-height: 1.5; letter-spacing: -.005em; color: var(--soft); text-wrap: pretty; }
+.publication-copy, .publication-row > p { font-size: 16px; font-weight: 400; line-height: 1.55; letter-spacing: 0; color: var(--soft); text-wrap: pretty; }
+
+/* Panels, and the rows of a list in one. */
+.chapter-membership, .chapter-legacy, .chapter-event, .chapter-reach address { padding: 20px; border-radius: var(--round); background: var(--panel); }
+.publication-facts, .chapter-issues, .chapter-contact, .chapter-alumni ul, .chapter-questions, .chapter-programme { padding: 4px 20px; border-radius: var(--round); background: var(--panel); }
+.publication-facts > div, .chapter-issues li, .chapter-contact li, .chapter-alumni li, .chapter-programme li { padding: 15px 0; }
+:is(.publication-facts > div, .chapter-issues li, .chapter-contact li, .chapter-alumni li, .chapter-programme li, .chapter-questions details) + * { border-top: 1px solid var(--rule); }
+
+/* The head of it. */
+.chapter-mast { padding: 24px var(--gutter) 0; }
+/* (The chapter's name is in the site's own typeface, as it was first set, and is to stay.) */
+.chapter-title { margin-bottom: 14px; font-family: var(--sans); font-size: clamp(56px, 19cqw, 108px); font-weight: 600; line-height: 1; letter-spacing: -.075em; white-space: nowrap; }
+.chapter-whose { max-width: 34ch; font-size: clamp(20px, 5.3vw, 26px); font-weight: 600; line-height: 1.25; letter-spacing: -.015em; text-wrap: balance; }
+.chapter-mast > :is(.publication-kicker, .publication-label) { font-size: 15px; font-weight: 400; line-height: 1.4; }
+.chapter-mast > .publication-kicker { margin-top: 12px; }
+.editorial-index { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 30px; }
+.editorial-index a { display: flex; align-items: center; min-height: 50px; padding: 0 18px; border-radius: 15px; background: var(--panel); font-size: 16px; font-weight: 500; line-height: 1.2; letter-spacing: -.005em; }
+
+/* Its parts. */
 .chapter-body { padding: 0 var(--gutter) calc(28px + env(safe-area-inset-bottom, 0px)); }
-.chapter-section { padding-top: clamp(64px, 7vw, 136px); }
-.publication-intro, .publication-row, .chapter-event {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); align-items: start;
+.chapter-section { padding-top: 60px; }
+.chapter-section > .publication-title { margin-bottom: 18px; }
+.publication-intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.chapter-membership > p:not(.publication-copy) { font-size: 18px; font-weight: 600; line-height: 1.32; letter-spacing: -.01em; text-wrap: pretty; }
+.chapter-membership > p + p { margin-top: 12px; }
+
+/* A photograph, what or whom it is of, and the words. */
+.publication-row { display: flex; flex-direction: column; align-items: flex-start; }
+.publication-row figure { order: -1; aspect-ratio: 3 / 2; overflow: hidden; }
+.publication-row .photo { height: 100%; }
+.publication-row h3 { font-size: 22px; line-height: 1.2; letter-spacing: -.015em; }
+.publication-row > p { margin-top: 8px; }
+.faculty-row header > p { margin-top: 5px; }
+
+.chapter-legacy { margin-top: 14px; }
+.chapter-legacy ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.chapter-legacy strong { display: block; font-size: clamp(27px, 7.6vw, 38px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; }
+.chapter-legacy li span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.3; color: var(--muted); }
+
+/* Programmes. */
+.chapter-event h3 { margin-top: 4px; font-size: 23px; line-height: 1.2; letter-spacing: -.02em; }
+.chapter-event-lede { font-size: 17px; font-weight: 500; line-height: 1.45; letter-spacing: -.005em; }
+.chapter-event-story > p + p { margin-top: 12px; }
+.publication-facts > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 14px; }
+.publication-facts dt { font-size: 15px; line-height: 1.4; color: var(--muted); }
+.publication-facts dd { font-size: 16px; font-weight: 500; line-height: 1.35; letter-spacing: -.005em; text-wrap: pretty; }
+.chapter-event .publication-facts { margin-top: 14px; padding: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; }
+.publication-links { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; }
+.publication-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--round); background: var(--press); font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: -.005em; text-decoration: none; }
+.chapter-subhead { padding: 40px 0 16px; }
+.chapter-subhead h3 { font-size: 22px; line-height: 1.2; letter-spacing: -.015em; }
+.chapter-programme h4 { font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.chapter-programme li > p { margin-top: 4px; }
+
+/* Photographs. */
+.chapter-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 10px; }
+.chapter-gallery .photo { aspect-ratio: 4 / 3; border-radius: 18px; }
+.chapter-gallery figcaption { padding: 8px 4px 0; font-size: 14px; line-height: 1.3; text-transform: capitalize; color: var(--muted); }
+
+/* Lists. */
+.chapter-alumni { display: grid; gap: 30px; }
+.chapter-alumni h3 { padding-bottom: 12px; font-size: 22px; line-height: 1.2; letter-spacing: -.015em; }
+.chapter-alumni li { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 17px; font-weight: 500; line-height: 1.3; letter-spacing: -.01em; }
+.chapter-alumni li .publication-label { flex: none; font-size: 14px; font-weight: 400; }
+.chapter-formerly { padding-bottom: 14px; }
+.chapter-issues li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.chapter-issues a { font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.chapter-issues time { order: 1; font-size: 15px; color: var(--muted); }
+.chapter-latest { flex: none; padding: 5px 11px; border-radius: 99px; background: rgba(255, 255, 255, .12); font-size: 13px; font-weight: 600; line-height: 1; }
+/* (The space around a question is the question's: all of it can be pressed.) */
+.chapter-questions summary { position: relative; padding: 17px 34px 17px 0; list-style: none; cursor: pointer; font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; }
+.chapter-questions summary::-webkit-details-marker { display: none; }
+.chapter-questions summary::after { content: ''; position: absolute; right: 4px; top: 23px; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; border-radius: 1px; transform: rotate(45deg); transition: transform .25s ease; }
+.chapter-questions details[open] summary::after { transform: translateY(4px) rotate(225deg); }
+.chapter-questions details > p { max-width: 65ch; padding: 0 24px 20px 0; }
+.chapter-reach address { font-size: 18px; font-style: normal; font-weight: 600; line-height: 1.42; letter-spacing: -.01em; }
+.chapter-reach address > span { display: block; }
+.chapter-reach address > p { margin-top: 10px; color: var(--muted); }
+.chapter-contact li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; }
+.chapter-contact li > span { font-weight: 400; color: var(--muted); }
+/* (Lines of links: each can be pressed a little above and below its words.) */
+:is(.chapter-contact, .chapter-issues, .chapter-alumni) a { display: inline-block; margin-block: -12px; padding-block: 12px; }
+
+/* (The index and the wall are a wide screen's: below.) */
+.crew-people { display: none; }
+/* The crew: a domain's name, and under it its people, each with their name and office. (Balanced: an initial is never left on
+   a line by itself.) */
+.crew { display: grid; margin-top: 60px; }
+.crew-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; }
+.crew-head p { font-size: 16px; font-weight: 500; line-height: 1.4; color: var(--muted); }
+.crew h3 { padding: 32px 0 14px; font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: -.012em; text-wrap: balance; }
+.crew ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.crew .photo { flex: none; aspect-ratio: 3 / 4; }
+.crew li p { margin-top: 12px; font-size: clamp(14.5px, 4.1vw, 16px); font-weight: 600; line-height: 1.25; letter-spacing: -.012em; text-wrap: balance; }
+.crew li .crew-office { margin-top: 3px; font-size: 14px; font-weight: 400; color: var(--muted); }
+/* Two domains to a row, and the officers before them in one of their own: the names of both, and under them the people of both. */
+@media (min-width: 600px) {
+  .crew { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crew-head, .crew > section:first-of-type > * { grid-column: 1 / -1; }
+  .crew > section { display: contents; }
+  .crew h3 { order: calc(var(--pair) * 2); align-self: end; }
+  .crew ul { order: calc(var(--pair) * 2 + 1); }
+  .crew > section:first-of-type > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-.publication-title, .chapter-section-head h2 { font-size: clamp(56px, 6.2cqw, 120px); line-height: .92; letter-spacing: -.055em; }
-.publication-intro > p, .chapter-membership > p:not(.publication-copy) { font-size: clamp(24px, 2.55vw, 46px); line-height: 1.05; letter-spacing: -.04em; text-wrap: pretty; }
-.chapter-membership > p + p { margin-top: 20px; }
-.publication-section-label { padding: clamp(48px, 5vw, 88px) 0 18px !important; }
-.publication-row { border-top: 1px solid var(--rule); padding: 20px 0 28px; }
-.publication-row h3 { font-size: clamp(48px, 5.4cqw, 104px); line-height: .94; letter-spacing: -.05em; max-width: 11ch; }
-.publication-row figure { aspect-ratio: 1; overflow: hidden; }
-.publication-row img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
-.publication-row > p { font-size: clamp(21px, 1.7vw, 32px); line-height: 1.16; letter-spacing: -.028em; text-wrap: pretty; }
-.chapter-legacy { border-top: 1px solid var(--rule); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gutter); padding-top: 24px; }
-.chapter-legacy ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
-.chapter-legacy strong { display: block; font-size: clamp(44px, 5vw, 88px); line-height: .94; letter-spacing: -.055em; }
-.chapter-legacy li span { display: block; margin-top: 10px; color: var(--muted); font-size: 16px; }
-.chapter-section-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gutter); align-items: start; padding-bottom: 28px; }
-.chapter-section-head h2 { max-width: 18ch; }
-.chapter-event { border-top: 1px solid var(--rule); padding: 24px 0 32px; }
-.chapter-event h3 { font-size: clamp(32px, 3.6cqw, 72px); line-height: 1; letter-spacing: -.045em; margin-top: 16px; }
-.chapter-event .publication-kicker { color: var(--muted); }
-.chapter-event-lede { font-size: clamp(22px, 1.95vw, 34px); line-height: 1.12; letter-spacing: -.03em; }
-.chapter-event-story > p + p { margin-top: 20px; }
-.publication-facts > div { border-top: 1px solid var(--rule); padding: 10px 0 14px; }
-.publication-facts dt { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
-.publication-facts dd { font-size: clamp(17px, 1.35vw, 23px); line-height: 1.2; letter-spacing: -.02em; }
-.chapter-subhead { padding: 40px 0 20px; }
-.chapter-subhead h3 { font-size: clamp(36px, 4vw, 76px); letter-spacing: -.05em; line-height: 1; }
-.chapter-programme li { display: grid; grid-template-columns: minmax(0,.25fr) minmax(0,.75fr) minmax(0,2fr); gap: var(--gutter); border-top: 1px solid var(--rule); padding: 18px 0 24px; }
-.chapter-programme h4 { font-size: clamp(24px, 2vw, 36px); line-height: 1.06; letter-spacing: -.03em; }
-.chapter-gallery { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 28px 12px; border-top: 1px solid var(--rule); padding-top: 20px; }
-.chapter-gallery img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; filter: grayscale(1); }
-.chapter-gallery figcaption { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; font-size: 13px; line-height: 1.3; }
-.chapter-gallery figcaption > span:last-child { color: var(--muted); }
-.chapter-alumni { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--gutter); }
-.chapter-alumni h3 { padding: 18px 0; border-top: 1px solid var(--rule); font-size: clamp(32px, 3vw, 56px); line-height: 1; letter-spacing: -.04em; }
-.chapter-alumni li { padding: 12px 0; border-top: 1px solid var(--rule); font-size: 21px; line-height: 1.15; letter-spacing: -.025em; }
-.chapter-alumni li .publication-label { display: block; margin-top: 8px; font-size: 14px; }
-.chapter-reading { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap: var(--gutter); border-top: 1px solid var(--rule); padding-top: 20px; }
-.chapter-issues li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
-.chapter-issues a { font-size: clamp(22px, 2.4vw, 40px); line-height: 1.08; letter-spacing: -.035em; }
-.chapter-issues time { font-size: 14px; color: var(--muted); }
-.chapter-reading details { border-bottom: 1px solid var(--rule); padding: 0 0 18px; }
-.chapter-reading details + details { padding-top: 18px; }
-.chapter-reading summary { cursor: pointer; font-size: clamp(22px, 2vw, 34px); line-height: 1.15; letter-spacing: -.03em; }
-.chapter-reading details > p { padding-top: 18px; max-width: 65ch; }
-.chapter-reading address { font-style: normal; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; }
-.chapter-reading address > span { display: block; }
-.chapter-reading address > p { margin-top: 20px; max-width: 28ch; color: var(--muted); }
-.chapter-contact li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; border-bottom: 1px solid var(--rule); padding: 16px 0; font-size: clamp(18px, 2vw, 32px); line-height: 1.15; letter-spacing: -.025em; }
-.chapter-contact li > span { color: var(--muted); }
-.faculty-row h3 { font-size: clamp(36px, 4.5cqw, 86px); max-width: none; }
-.faculty-row header > p { margin-top: 16px; }
-.faculty-row figure { aspect-ratio: auto; }
-.faculty-row img { height: auto; max-height: 480px; object-fit: contain; object-position: top; }
-.crew-people { margin-top: clamp(56px, 6vw, 104px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap: var(--gutter); }
-.crew-people-heading { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.6fr) minmax(0,.4fr); gap: var(--gutter); align-items: end; }
-.crew-people-heading h2, .crew-count { font-size: clamp(64px, 7cqw, 132px); line-height: .9; letter-spacing: -.055em; }
-.crew-count { text-align: right; color: var(--muted); }
-.crew-index section + section { margin-top: 24px; }
-.crew-index h3 { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; padding-bottom: 8px; font-size: clamp(15px, 1.35vw, 24px); line-height: 1.08; letter-spacing: -.025em; color: var(--muted); }
-.crew-index h3 > span { font-variant-numeric: tabular-nums; }
-.crew-index li { border-top: 1px solid var(--rule); }
-.crew-index li:last-child { border-bottom: 1px solid var(--rule); }
-.crew-index button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; text-align: left; font-size: clamp(16px, 1.25vw, 22px); letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere; }
-.crew-index button > span { min-width: 0; max-width: 100%; }
-.crew-role { font-size: 11px; text-align: right; color: var(--muted); }
-.crew-photo-wall { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; align-content: start; }
-.crew-photo-wall button { position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 3 / 4; overflow: hidden; border: 1px solid var(--rule); }
-.crew-photo-wall img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); transform: scale(1.8); }
-.crew-photo-name { position: absolute; bottom: 10px; left: 10px; right: 10px; color: #e0dfda; font-size: 14px; line-height: 1.08; overflow-wrap: anywhere; opacity: 0; transition: opacity .2s ease; }
-.crew-people [data-person] { color: inherit; transition: opacity .2s ease, border-color .2s ease; }
-.crew-people[data-has-active='true'] [data-person]:not([data-active='true']) { opacity: .42; }
-.crew-people [data-active='true'] { border-color: #888; color: #e0dfda; }
-.crew-people [data-active='true'] .crew-photo-name { opacity: 1; }
-.chapter-foot { border-top: 1px solid var(--rule); margin-top: clamp(48px,5vw,80px); padding-top: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+.chapter-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.5; color: var(--muted); }
 /* Both ways of reading the same edition use the same restrained return bar. */
 .chapter-edition, .archive-layer { background: #080808; padding-bottom: 0; color-scheme: dark; }
-.chapter-edition .archive-back, .archive-controls { background: #080808; color: #d2d0c9; border-color: #30302d; padding: 12px max(16px, env(safe-area-inset-left, 0px)); font-family: var(--sans); font-size: 13px; font-weight: 600; backdrop-filter: none; }
-.archive-controls { padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.archive-controls .kicker { font-family: inherit; font-size: 13px; text-transform: none; letter-spacing: -.02em; color: inherit; }
-.archive-controls .archive-close { padding: 10px 0; background: transparent; color: inherit; border: 0; border-radius: 0; text-transform: none; letter-spacing: -.02em; font-size: 13px; }
-.chapter-edition .archive-back .text-link { color: inherit; }
+.archive-controls { gap: 12px; padding-block: 8px; border-color: rgba(255, 255, 255, .1); background: #080808; color: #f1f0eb; font-family: -apple-system, BlinkMacSystemFont, var(--font-family); font-weight: 600; backdrop-filter: none; }
+.archive-controls .kicker { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: inherit; font-size: 15px; letter-spacing: -.005em; text-transform: none; color: inherit; }
+.archive-controls .archive-close { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, .11); color: inherit; font-size: 15px; letter-spacing: -.005em; text-transform: none; }
 
+/* ── A phone, either way up, and a tablet held upright ──
+   (Up to the width of the largest phones on their side, where the pages' tabs become a menu: components/page/page.css.) One
+   column; and each photograph in a panel with its words. */
 @media (max-width: 1000px) {
-  .editorial-index { grid-template-columns: repeat(4,minmax(0,1fr)); }
-  .editorial-index a:nth-child(n+5) { border-top: 1px solid var(--rule); }
-  .publication-intro { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .publication-intro > h2 { grid-column: 1 / -1; max-width: 14ch; padding-bottom: 12px; }
-  .publication-row { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); row-gap: 20px; }
-  .publication-row > p { grid-column: 2; }
-  .chapter-event { grid-template-columns: minmax(0,1fr) minmax(0,1.6fr); row-gap: 20px; }
-  .chapter-event > div:last-child { grid-column: 2; }
-  .chapter-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .chapter-alumni { grid-template-columns: minmax(0,1fr); gap: 32px; }
-  .chapter-alumni li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-  .chapter-alumni li .publication-label { margin: 0; }
-  .crew-people { grid-template-columns: minmax(0,1fr); }
-  .crew-people-heading { grid-template-columns: minmax(0,1fr) minmax(0,1.6fr) auto; }
-  .crew-index { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px 16px; }
-  .crew-index section + section { margin: 0; }
-  .crew-index button { flex-direction: column; gap: 5px; }
-  .crew-photo-wall { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .publication { --round: 22px; --gutter: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+  .chapter-membership { margin-top: 8px; }
+  .publication-row { padding: 20px; overflow: hidden; border-radius: var(--round); background: var(--panel); }
+  .publication-row + .publication-row { margin-top: 14px; }
+  .publication-row figure { margin: -20px -20px 18px; }
+  /* (Founder and faculty: the portrait beside the name, whole.) */
+  .faculty-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 16px; align-items: center; }
+  .faculty-row figure { order: 0; grid-area: 1 / 1; aspect-ratio: auto; margin: 0; border-radius: 16px; }
+  .faculty-row .photo { height: auto; }
+  .faculty-row header { grid-area: 1 / 2; }
+  .faculty-row > p { grid-column: 1 / -1; margin-top: 16px; }
+  .chapter-legacy > p { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--rule); }
+  .chapter-event + .chapter-event { margin-top: 12px; }
+  .chapter-event-story { margin-top: 10px; }
+  .chapter-contact { margin-top: 12px; }
+  .crew { column-gap: 12px; }
+  .crew li { display: flex; flex-direction: column; padding-bottom: 14px; overflow: hidden; border-radius: 20px; background: var(--panel); }
+  .crew li p { padding: 0 12px; }
+  .archive-controls { padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px)); }
 }
-@media (max-width: 640px) {
-  .chapter-title { font-size: 17cqw; margin-top: 36px !important; }
-  .chapter-deck, .chapter-section-head, .chapter-reading, .chapter-legacy, .publication-intro, .publication-row, .chapter-event { grid-template-columns: minmax(0,1fr); gap: 24px; }
-  .chapter-deck > p:last-child { font-size: clamp(26px,7vw,42px); }
-  .publication-title, .chapter-section-head h2 { font-size: clamp(48px,12vw,76px); }
-  .publication-row h3 { font-size: clamp(44px,12vw,70px); max-width: none; }
-  .publication-row > p, .chapter-event > div:last-child { grid-column: 1; }
-  .publication-row figure { aspect-ratio: 4 / 3; }
-  .publication-row { padding-bottom: 32px; }
-  .chapter-legacy ul { gap: 12px; }
-  .chapter-legacy strong { font-size: clamp(40px,12vw,68px); }
-  .chapter-legacy li span { font-size: 13px; }
-  .chapter-programme li { grid-template-columns: 28px minmax(0,1fr); gap: 12px; }
-  .chapter-programme li > p { grid-column: 2; }
-  .chapter-gallery { grid-template-columns: minmax(0,1fr); }
-  .chapter-issues li { grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
-  .chapter-issues a { grid-column: 1 / -1; }
-  .chapter-contact li { font-size: 21px; }
-  .faculty-row h3 { font-size: clamp(34px,10vw,56px); }
-  .faculty-row figure { aspect-ratio: auto; }
-  .faculty-row img { max-height: 420px; }
-  .crew-people-heading { grid-template-columns: minmax(0,1fr) auto; }
-  .crew-people-heading > .publication-label { grid-column: 1 / -1; padding-bottom: 10px; }
-  .crew-people-heading h2, .crew-count { font-size: clamp(56px,15vw,92px); }
-  .crew-index { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 16px; }
-  .crew-photo-wall { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-  .crew-photo-name { font-size: 12px; left: 8px; right: 8px; }
+/* Held upright. */
+@media (max-width: 599px) {
+  .line-end { display: block; height: 0; overflow: hidden; }
+  .chapter-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chapter-gallery figure:nth-child(3n + 1) { grid-column: 1 / -1; }
+  /* (One by themselves: beside their photograph, not beside a gap.) */
+  .crew li:only-child { display: grid; grid-column: 1 / -1; grid-template-columns: calc(50% - 6px) minmax(0, 1fr); align-content: center; padding: 0; }
+  .crew li:only-child p { align-self: center; margin: 0; padding: 0 18px; }
 }
-@media (max-width: 360px) {
-  .crew-index, .crew-photo-wall { grid-template-columns: minmax(0,1fr); }
+/* (The smallest there are: a little closer in, so that no name is broken.) */
+@media (max-width: 350px) {
+  .faculty-row { grid-template-columns: 96px minmax(0, 1fr); column-gap: 10px; padding: 14px; }
+  .faculty-row h3 { letter-spacing: -.025em; }
+  .crew ul { gap: 8px; }
+  .crew li p { padding: 0 8px; font-size: 14px; }
 }
-@media (min-width: 641px) and (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) {
-  .crew-photo-wall { grid-template-columns: repeat(2,minmax(0,1fr)); }
+/* On its side, and on a tablet: two of them in the space of one. */
+@media (min-width: 600px) and (max-width: 1000px) {
+  .editorial-index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .chapter-purpose .publication-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 8px 24px; }
+  .chapter-purpose figure { grid-area: 1 / 1 / span 2; position: relative; min-height: 240px; margin: -20px 0 -20px -20px; aspect-ratio: auto; }
+  .chapter-purpose .photo { position: absolute; inset: 0; }
+  .chapter-purpose .publication-row > p { margin: 0; }
+  .publication-intro { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+  .publication-intro > h2 { grid-column: 1 / -1; }
+  .chapter-membership { margin-top: 0; }
+  .crew li p { font-size: clamp(14px, 2.15vw, 16px); }
+}
+
+/* ── A laptop, and anything wider ──
+   The whole of the window, but for a narrow margin, as the chapter first set it; and everything on the same few lines: its
+   edges, its half, its thirds and its quarters. There is one space above every part, and one under its title.
+   There is one size of type, --text, and every other is so many steps from it, a step being a fifth again: whatever it is,
+   what is read, what is said beside it and the titles over it keep their proportions, and so do the spaces round them. It
+   goes with the window's width, as the chapter's name does. */
+@media not all and (max-width: 1000px) {
+  .publication {
+    --gap: clamp(16px, 1.5vw, 32px); --gutter: max(var(--gap), calc((100% - 1940px) / 2));
+    --text: clamp(18px, calc(8px + 1vw), 26px);
+    --fine: calc(var(--text) / 1.44); --small: calc(var(--text) / 1.2);
+    --lead: calc(var(--text) * 1.2); --name: calc(var(--text) * 1.44); --title: calc(var(--text) * 2.074); --page: calc(var(--text) * 3.583);
+    --button: max(44px, calc(var(--text) * 2.1)); --pad: calc(var(--text) * 1.3); --under: calc(var(--text) * 1.3); --above: calc(var(--text) * 4.6);
+    --round: 10px; --round-photo: 12px;
+    font-size: var(--text);
+  }
+  /* (Round its words, as a button's is round the button.) */
+  :where(.publication :is(a, summary):focus-visible) { border-radius: 6px; }
+
+  .publication-kicker, .publication-label { font-size: var(--small); font-weight: 400; line-height: 1.4; }
+  .publication-title, .publication-section-label, .chapter-subhead h3 { font-size: var(--title); line-height: 1.12; letter-spacing: -.026em; }
+  .publication-lead { font-size: var(--lead); line-height: 1.42; letter-spacing: -.014em; }
+  .publication-copy, .publication-row > p { font-size: var(--text); line-height: 1.5; letter-spacing: -.008em; }
+  .publication-section-label, .chapter-subhead { padding: var(--above) 0 var(--under); }
+  .chapter-section { padding-top: var(--above); }
+  .chapter-section > .publication-title { margin-bottom: var(--under); }
+
+  .chapter-membership, .chapter-legacy, .chapter-event, .chapter-reach address { padding: var(--pad); }
+  .publication-facts, .chapter-issues, .chapter-contact, .chapter-alumni ul, .chapter-questions, .chapter-programme { padding: calc(var(--pad) / 5) var(--pad); }
+  .publication-facts > div, .chapter-issues li, .chapter-contact li, .chapter-alumni li, .chapter-programme li { padding: calc(var(--text) * .75) 0; }
+
+  /* The head of it, exactly as it was first set, and in the ink it was: over the name where the chapter is; the name, by the
+     window's width; and under it since when, and whose. */
+  .chapter-mast { --paper: #d2d0c9; --muted: #898883; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: var(--gap); align-items: start; padding-top: clamp(32px, 5vw, 96px); color: var(--paper); font-family: var(--sans); }
+  .chapter-title { grid-area: 2 / 1 / auto / span 2; margin: clamp(36px, 5vw, 96px) 0 32px; font-size: min(17cqw, 350px); line-height: .86; }
+  .chapter-mast > .publication-kicker { grid-area: 1 / 1 / auto / span 2; margin: 0; font-size: clamp(15px, 1.15vw, 20px); font-weight: 600; line-height: 1.35; letter-spacing: .025em; color: inherit; }
+  .chapter-mast > .publication-label { grid-area: 3 / 1; font-size: clamp(16px, 1.35vw, 24px); font-weight: 600; line-height: 1.12; letter-spacing: -.025em; }
+  .chapter-whose { grid-area: 3 / 2; max-width: 30ch; font-size: clamp(26px, 3.6vw, 64px); line-height: 1.03; letter-spacing: -.045em; text-wrap: wrap; }
+  .editorial-index { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--gap) / 2) var(--gap); margin-top: clamp(36px, 4vw, 72px); font-family: -apple-system, BlinkMacSystemFont, var(--font-family); }
+  .editorial-index a { min-height: calc(var(--text) * 2.4); padding: 0 var(--pad); border-radius: var(--round); font-size: var(--small); }
+
+  /* In halves. */
+  .publication-intro, .chapter-legacy, .chapter-reach { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--under) var(--gap); }
+  .publication-intro > h2 { grid-column: 1 / -1; }
+  .chapter-membership > p:not(.publication-copy) { font-size: var(--lead); line-height: 1.32; letter-spacing: -.018em; text-wrap: balance; }
+  .chapter-legacy { align-items: center; margin-top: var(--above); }
+  .chapter-legacy ul { gap: var(--gap); }
+  .chapter-legacy strong { font-size: var(--title); }
+  .chapter-legacy li span { font-size: var(--small); }
+  .publication-facts > div { grid-template-columns: calc(var(--text) * 4.6) minmax(0, 1fr); }
+  .publication-facts dt { font-size: var(--small); line-height: 1.5; }
+  .publication-facts dd { font-size: var(--text); }
+  .publication-links a { min-height: var(--button); padding: 0 calc(var(--text) * .85); font-size: var(--small); }
+  .chapter-programme { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(var(--gap) + var(--pad)); }
+  .chapter-programme li:nth-child(2) { border-top: 0; }
+  .chapter-programme h4 { font-size: var(--text); }
+  /* (An event of the text version: what it is and its facts, and beside them what is said of it.) */
+  .chapter-event { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; column-gap: var(--gap); }
+  .chapter-event + .chapter-event { margin-top: var(--gap); }
+  .chapter-event-story { grid-area: 1 / 2 / span 2; }
+  .chapter-event h3 { font-size: var(--name); letter-spacing: -.024em; }
+  .chapter-event-lede { font-size: var(--lead); line-height: 1.36; letter-spacing: -.014em; }
+
+  /* In thirds. */
+  .chapter-purpose, .chapter-alumni, .chapter-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--text) * 1.8) var(--gap); }
+  .chapter-purpose { display: grid; }
+  .publication-row figure { width: 100%; margin-bottom: calc(var(--text) * .9); border-radius: var(--round-photo); }
+  .publication-row h3 { font-size: var(--name); line-height: 1.18; letter-spacing: -.024em; }
+  .chapter-gallery { row-gap: calc(var(--text) * 1.4); }
+  .chapter-gallery .photo { border-radius: var(--round-photo); }
+  .chapter-gallery figcaption { padding: calc(var(--text) * .45) 0 0; font-size: var(--small); }
+  .chapter-alumni h3 { padding-bottom: calc(var(--text) * .7); font-size: var(--lead); font-weight: 600; }
+  .chapter-alumni a { text-wrap: balance; }
+  .chapter-alumni li, .chapter-issues a, .chapter-contact li { font-size: var(--text); }
+  .chapter-alumni li .publication-label, .chapter-issues time { font-size: var(--small); }
+
+  /* The team, as it was first set, and is to stay: in the site's own typeface, large, somebody to a row; and the crew by name and
+     by face, side by side, one of them lit and the others gone back. */
+  .chapter-faculty, .crew-people { --paper: #d2d0c9; --muted: #898883; --rule: #30302d; color: var(--paper); font-family: var(--sans); }
+  .chapter-faculty { display: block; }
+  .chapter-faculty h3, .crew-people h2, .crew-people h3 { font-weight: 600; }
+  .faculty-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; padding: 20px 0 28px; border-top: 1px solid var(--rule); }
+  .faculty-row h3 { font-size: clamp(36px, 4.5cqw, 86px); line-height: .94; letter-spacing: -.05em; }
+  .faculty-row header > .publication-label { margin-top: 16px; }
+  .faculty-row > * { grid-row: 1; }
+  .faculty-row > header { grid-column: 1; }
+  .faculty-row > figure { grid-column: 2; aspect-ratio: auto; margin: 0; }
+  .faculty-row > p { grid-column: 3; margin: 0; font-size: clamp(21px, 1.7vw, 32px); font-weight: 600; line-height: 1.16; letter-spacing: -.028em; color: inherit; }
+  :is(.chapter-faculty, .crew-people) .publication-label { font-size: clamp(16px, 1.35vw, 24px); font-weight: 600; line-height: 1.12; letter-spacing: -.025em; }
+
+  .crew { display: none; }
+  .crew-people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gap); margin-top: clamp(56px, 6vw, 104px); font-weight: 600; }
+  .crew-people-heading { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, .4fr); gap: var(--gap); align-items: end; }
+  .crew-people-heading h2, .crew-count { font-size: clamp(64px, 7cqw, 132px); line-height: .9; letter-spacing: -.055em; }
+  .crew-count { text-align: right; color: var(--muted); }
+  .crew-index section { scroll-margin-top: 88px; }
+  .crew-index section + section { margin-top: 24px; }
+  .crew-index h3 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding-bottom: 8px; font-size: clamp(15px, 1.35vw, 24px); line-height: 1.08; letter-spacing: -.025em; color: var(--muted); }
+  .crew-index h3 > span { font-variant-numeric: tabular-nums; }
+  .crew-index li { border-top: 1px solid var(--rule); }
+  .crew-index li:last-child { border-bottom: 1px solid var(--rule); }
+  .crew-people button { font: inherit; color: inherit; cursor: pointer; }
+  .crew-index button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; text-align: left; font-size: clamp(16px, 1.25vw, 22px); line-height: 1.15; letter-spacing: -.02em; }
+  .crew-index button > span { min-width: 0; max-width: 100%; }
+  .crew-role { font-size: clamp(12px, .95vw, 16px); text-align: right; color: var(--muted); }
+  .crew-photo-wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-content: start; }
+  .crew-photo-wall button { position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 3 / 4; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--round); }
+  .crew-photo-wall .photo { display: block; height: 100%; }
+  .crew-photo-name { position: absolute; right: 10px; bottom: 10px; left: 10px; font-size: clamp(14px, 1.1vw, 18px); line-height: 1.08; color: #e0dfda; opacity: 0; transition: opacity .2s ease; }
+  .crew-people [data-person] { transition: opacity .2s ease, border-color .2s ease; }
+  .crew-people[data-has-active='true'] [data-person]:not([data-active='true']) { opacity: .42; }
+  .crew-people [data-active='true'] { border-color: #888; color: #e0dfda; }
+  .crew-people [data-active='true'] .crew-photo-name { opacity: 1; }
+
+  .chapter-reach address { display: flex; flex-direction: column; font-size: var(--text); }
+  .chapter-reach address > p { margin-top: auto; padding-top: var(--text); }
+  .chapter-latest { border-radius: 6px; font-size: var(--fine); }
+  .chapter-questions summary { padding: calc(var(--text) * .85) calc(var(--text) * 2) calc(var(--text) * .85) 0; font-size: var(--lead); letter-spacing: -.016em; }
+  .chapter-questions summary::after { top: calc(var(--text) * 1.4); width: .36em; height: .36em; }
+  .chapter-questions details > p { max-width: min(32em, calc(50% - var(--gap) / 2)); padding: 0 0 var(--text); }
+  .chapter-foot { margin-top: calc(var(--text) * 2.6); font-size: var(--fine); }
+  .archive-controls { padding-inline: max(clamp(16px, 1.5vw, 32px), calc((100% - 1940px) / 2)); }
+  .archive-controls .archive-close { border-radius: 10px; }
+}
+/* (On a small laptop a name and an office aren't as narrow as their column: the one under the other, as they first were.) */
+@media (min-width: 1001px) and (max-width: 1340px) {
+  .chapter-alumni li { flex-direction: column; align-items: flex-start; gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .crew-people [data-person], .crew-photo-name { transition: none; }

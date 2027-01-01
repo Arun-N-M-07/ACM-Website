@@ -35,7 +35,7 @@
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const [, , url = 'http://localhost:3100', out = '/tmp/acm-teams', steps = 'portal,shot:portal'] = process.argv;
+const [, , url = 'http://localhost:3100/journey', out = '/tmp/acm-teams', steps = 'portal,shot:portal'] = process.argv;
 const W = Number(process.env.W ?? 1440);
 const H = Number(process.env.H ?? 900);
 const MOBILE = !!process.env.MOBILE;
@@ -246,3 +246,5 @@ logs.push(`[render] ${JSON.stringify(mem)}`);
 writeFileSync(`${out}/log.txt`, logs.join('\n'));
 console.log(logs.join('\n'));
 await browser.close();
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

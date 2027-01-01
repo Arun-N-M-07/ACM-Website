@@ -36,7 +36,7 @@ import { TUNNEL_LENGTH } from '../camera';
 import { currentTunnel } from '../controller';
 import { teams, teamsFrame } from '../state';
 
-const COUNT = { high: 2600, medium: 1700, low: 900 } as const;
+const COUNT = { high: 2600, medium: 1700, phone: 1500, low: 900 } as const;
 const GATES = 11;
 
 const VERT = /* glsl */ `

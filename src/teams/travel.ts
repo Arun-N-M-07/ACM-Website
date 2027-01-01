@@ -124,7 +124,6 @@ export function travelChannels() {
   } else {
     tr.inTunnel = false;
     tr.speed = tr.warp = tr.aberration = tr.flash = 0;
-    // (The return is lost in the mist, not the dark: JourneyLoop, fx.mist.)
     tr.dark = 0;
   }
 }
@@ -283,5 +282,3 @@ export function placeOutside() {
   teamsFrame.arrival = 0;
   teams().set({ state: 'outside', selected: null });
 }
-
-export const travelBusy = () => tl !== null;

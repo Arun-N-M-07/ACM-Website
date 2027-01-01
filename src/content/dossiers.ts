@@ -8,6 +8,8 @@
  * room performs), not the programme's syllabus, and the dossier labels it so.
  */
 
+import type { EventRecord } from './events';
+
 export interface DossierStep {
   title: string;
   note?: string;
@@ -179,3 +181,14 @@ export const DOSSIERS: Record<string, Dossier> = {
     ],
   },
 };
+
+/**
+ * A flow that only restates the record's facts — a set whose every part is a fact's label or named in a fact (the details
+ * say it: it isn't said twice).
+ */
+export const restatesFacts = (flow: DossierFlow, event: EventRecord) =>
+  flow.kind === 'set' &&
+  flow.steps.every((step) => {
+    const t = step.title.toLowerCase();
+    return event.facts.some((f) => f.label.toLowerCase() === t || f.value.toLowerCase().includes(t));
+  });

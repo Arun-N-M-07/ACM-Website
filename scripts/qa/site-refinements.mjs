@@ -13,7 +13,7 @@ try {
     await p.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: w < 500, hasTouch: w < 500 });
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await p.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+    await p.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
     await p.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
     await p.click('[aria-label="Enter silently"]');
     await wait(1000);
@@ -24,7 +24,8 @@ try {
         return { intro: a.intro.snapshot(), visible: g?.visible, letters: g?.children.map((m) => ({ y: m.position.y, visible: m.visible, rotation: m.rotation.toArray().slice(0, 3) })), material: g?.children[0].material.type, count: g?.children.length, overflow: document.documentElement.scrollWidth > innerWidth };
       });
     };
-    const rise = await poseAt(141), whole = await poseAt(144.6), reverse = await poseAt(141);
+    // (Whole from beat 144.6: just past it, as the page can only be put on a whole pixel.)
+    const rise = await poseAt(141), whole = await poseAt(144.7), reverse = await poseAt(141);
     check(rise.visible && rise.count === 7 && rise.letters[0].visible && !rise.letters.at(-1).visible, `${label}: seven physical letters emerge sequentially`, rise);
     check(whole.letters.every((m) => m.visible && Math.abs(m.y) < 1e-5), `${label}: full wordmark settles into place`, whole);
     check(whole.material === 'ShaderMaterial' && whole.letters.every((m) => m.rotation.every((n) => n === 0)), `${label}: imported lacquer material and straight physical rise`, whole);
@@ -32,9 +33,10 @@ try {
     await poseAt(150.5); await p.screenshot({ path: `${out}/${label}-wordmark.png` });
     const fonts = await p.evaluate(() => {
       const s = getComputedStyle(document.documentElement);
-      return { body: getComputedStyle(document.body).fontFamily, rail: getComputedStyle(document.querySelector('.rail')).fontFamily, canvas: ['--font-serif', '--font-sans', '--font-mono'].map((v) => s.getPropertyValue(v)), count: document.querySelectorAll('canvas').length };
+      return { body: getComputedStyle(document.body).fontFamily, bar: getComputedStyle(document.querySelector('.topbar')).fontFamily, canvas: ['--font-serif', '--font-sans', '--font-mono'].map((v) => s.getPropertyValue(v)), count: document.querySelectorAll('canvas').length };
     });
-    check(fonts.body.includes('Geist') && fonts.rail.includes('Geist') && fonts.canvas.every((f) => f.includes('Geist')), `${label}: page/navigation and every canvas-text role share Geist`, fonts);
+    // (The controls speak in the device's own type, where it is SF; in the site's anywhere else.)
+    check(fonts.body.includes('Geist') && /^-apple-system,.*Geist/.test(fonts.bar) && fonts.canvas.every((f) => f.includes('Geist')), `${label}: the page and every canvas-text role share Geist, and the controls fall back to it`, fonts);
     check(fonts.count === 1, `${label}: no second rendering canvas`, fonts);
     // Normal physical scrolling from the opening door, at different input speeds.
     for (const [name, delta, n, gap] of [['slow', 30, 8, 80], ['fast', 120, 6, 20], ['reverse', -30, 8, 40]]) {
@@ -69,3 +71,5 @@ finally { await browser.close(); }
 writeFileSync(`${out}/results.json`, JSON.stringify({ passed, failures, errors, observations }, null, 2));
 console.log(JSON.stringify({ passed: passed.length, failures, errors, observations }, null, 2));
 if (failures.length || errors.length) process.exitCode = 1;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

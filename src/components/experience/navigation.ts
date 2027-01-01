@@ -14,13 +14,14 @@ import { EVENTS } from '@/content/events';
 import { DOMAIN_COUNT } from '@/content/teams';
 import { resetEvents, roomProgress } from '@/scenes/events/controller';
 import { experience } from '@/store/experience';
-import { activeStops, REDUCED_MOTION_STOPS } from '@/systems/camera/shots';
+import { activeStops } from '@/systems/camera/shots';
 import { progress } from '@/systems/scroll/progress';
-import { jumpToProgress, scrollToProgress, shiftProgress } from '@/systems/scroll/ScrollTimeline';
+import { jumpToProgress, scrollToProgress } from '@/systems/scroll/ScrollTimeline';
 import { closeDomain, resetFocus } from '@/teams/focus';
 import { progressForDomain } from '@/teams/layout';
 import { teams, teamsFrame } from '@/teams/state';
-import { enterTeams, onArrival, placeInside, placeOutside } from '@/teams/travel';
+import { enterTeams, onArrival, placeOutside } from '@/teams/travel';
+import { atTheEnd, goOn } from './passage';
 
 function close() {
   experience().set({ menuOpen: false, dossier: null });
@@ -43,13 +44,6 @@ function jumpOutside(p: number) {
 
 /** Standing before the portal. */
 const PORTAL_STAND = SEGMENTS.portal.start + (SEGMENTS.portal.end - SEGMENTS.portal.start) * (PORTAL_DWELL + 0.1);
-
-/** Resume the journey at progress p (default: standing before the portal). */
-export function backToJourney(p = PORTAL_STAND) {
-  close();
-  resetEvents();
-  jumpOutside(p);
-}
 
 /**
  * Into the Teams world — optionally straight to a domain. From outside,
@@ -117,85 +111,16 @@ export function goToDomain(i: number) {
   enterTeamsWorld(Math.max(0, Math.min(DOMAIN_COUNT - 1, i)));
 }
 
-/**
- * The journey is a loop: past the end of the Teams world's return (down the
- * spine, into the dark) it begins again with the opening — one finite track
- * read cyclically, nothing appended (JourneyLoop decides when).
- *
- * Forward: out of the world and to the opening's first frame. Both are dark
- * (the return ends in the dark the opening begins in); the cut is behind the
- * jump's own fade from black. Nothing of the last pass is carried over: no
- * open card, room, dossier or menu, no Teams state.
- */
-export function loopToStart() {
-  close();
-  resetEvents();
-  leaveTeams();
-  teams().set({ state: 'outside', selected: null });
-  experience().set({ activeRoom: -1 });
-  // Made inside the mist that has swallowed the world, landing inside the same mist at the track's
-  // start (before the film's first frame): no dip to black — the scroll carries on from there.
-  jumpToProgress(4 * LOOP_EDGE, 0, { fade: false });
-}
-
-/** …and backwards: from the start of the track, in the mist, to its end, in the same mist. */
-export function loopToEnd() {
-  close();
-  resetEvents();
-  resetFocus();
-  const p = placeInside(1);
-  jumpToProgress(p - 4 * LOOP_EDGE, 0, { fade: false });
-}
-
-/** How close to an end of the track (progress) counts as having reached it (the jumps above). */
-export const LOOP_EDGE = 1e-4;
-
-/**
- * The loop's own wraps, made where the track's two ends meet inside the mist (JourneyLoop): the
- * world is exchanged for the other end's while nothing can be seen, and the journey moves on by
- * exactly the seam's length — `shiftProgress`: no cut, the scroll's own motion carried across — so
- * the visitor's scroll simply continues on the other side.
- */
-export function wrapToStart(delta: number) {
-  close();
-  resetEvents();
-  leaveTeams();
-  teams().set({ state: 'outside', selected: null });
-  experience().set({ activeRoom: -1 });
-  shiftProgress(delta);
-}
-export function wrapToEnd(delta: number) {
-  close();
-  resetEvents();
-  resetFocus();
-  placeInside(1);
-  // (The orbit takes up its place on this frame — a cut, not a spring through every card.)
-  progress.cut = true;
-  shiftProgress(delta);
-}
-
-/**
- * With reduced motion the ends meet still to still: on past the last still, the opening's first; back
- * before the first, the last — landed on exactly, clear of where JourneyLoop makes this cut from the
- * scroll, with the world exchanged in the dark (CameraRig: a pending change of place goes dark first).
- */
-export function loopStill(dir: 1 | -1) {
-  const stops = REDUCED_MOTION_STOPS;
-  const land = dir > 0 ? stops[0] : stops[stops.length - 1];
-  progress.pending = () => (dir > 0 ? wrapToStart(land - progress.target) : wrapToEnd(land - progress.target));
-}
-
 /** Step to the next / previous framed stop (keyboard N / P). */
 export function stepStop(dir: 1 | -1) {
   const p = progress.target;
   // (While an event is visited, its stills — and none past its end: the choice there is the visitor's.)
   const stops = activeStops();
   const next = dir > 0 ? stops.find((s) => s > p + 0.0005) : [...stops].reverse().find((s) => s < p - 0.0005);
-  // The ends meet: past the last still, the first; before the first, the last.
+  // The two ends: past the last still, the chapter's pages; before the first, nothing.
   if (next === undefined) {
-    if (dir > 0 && !teamsFrame.inside) return;
-    if (experience().reducedMotion) return loopStill(dir);
-    return dir > 0 ? loopToStart() : loopToEnd();
+    if (dir > 0 && atTheEnd()) goOn();
+    return;
   }
   // At the portal, N means "go through".
   if (!teamsFrame.inside && next > progress.lock.max) return enterTeamsWorld();

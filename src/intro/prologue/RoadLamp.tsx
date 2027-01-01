@@ -24,6 +24,7 @@ import { introFrame } from '../state';
 import { T } from '../timeline';
 import { glowTexture } from '../world/noise';
 import { GROUND_Y, PX } from './layout';
+import { softTexture } from '@/systems/textures/soft';
 
 /** The lamp: at the road's edge, some way down it. */
 export const LAMP = { x: PX + 4.7, z: 141, y: GROUND_Y + 4.25 } as const;
@@ -42,13 +43,14 @@ function puddleTexture() {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const blobs = Array.from({ length: 22 }, () => ({ x: rnd() * size, y: rnd() * size, r: 12 + rnd() * 40 }));
-  for (let y = 0; y < size; y++)
+  for (let y = 0; y < size; y++) {
+    // (Only the ones this row crosses; each only where it reaches.)
+    const row = blobs.map((b) => ({ b, dy: Math.min(Math.abs(y - b.y), size - Math.abs(y - b.y)) })).filter(({ b, dy }) => dy < b.r);
     for (let x = 0; x < size; x++) {
       let dry = 0;
-      for (const b of blobs) {
+      for (const { b, dy } of row) {
         const dx = Math.min(Math.abs(x - b.x), size - Math.abs(x - b.x));
-        const dy = Math.min(Math.abs(y - b.y), size - Math.abs(y - b.y));
-        dry = Math.max(dry, 1 - Math.min(1, Math.hypot(dx, dy) / b.r));
+        if (dx < b.r) dry = Math.max(dry, 1 - Math.min(1, Math.hypot(dx, dy) / b.r));
       }
       const grain = rnd() * 0.18;
       const v = Math.min(255, (0.16 + 0.42 * dry * dry + grain) * 255);
@@ -56,6 +58,7 @@ function puddleTexture() {
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
       img.data[i + 3] = 255;
     }
+  }
   g.putImageData(img, 0, 0);
   const t = new CanvasTexture(c);
   t.wrapS = t.wrapT = RepeatWrapping;
@@ -84,7 +87,7 @@ function edgeAlpha() {
   gy.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gy;
   g.fillRect(0, 0, 64, 256);
-  return new CanvasTexture(c);
+  return softTexture(c);
 }
 
 export function RoadLamp() {

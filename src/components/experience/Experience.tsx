@@ -6,6 +6,7 @@
  * missing or the context dies, the printed edition takes over.
  */
 import { fx } from '@/systems/camera/effects';
+import { passage } from './passage';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { EVENTS_TRACK, SEGMENTS } from '@/config/timeline';
@@ -16,10 +17,12 @@ import { music } from '@/systems/audio/music';
 import { progress } from '@/systems/scroll/progress';
 import { jumpToProgress, ScrollTimeline, scrollToProgress } from '@/systems/scroll/ScrollTimeline';
 import { fontsReady } from '@/systems/textures/typeset';
+import { ClockStrip } from './ClockStrip';
 import { MusicDirector } from './MusicDirector';
+import { PlaceSounds } from './PlaceSounds';
 import { SoundDirector } from './SoundDirector';
-import { JourneyLoop } from './JourneyLoop';
-import { ChapterRail } from './ChapterRail';
+import { JourneyEnds } from './JourneyEnds';
+import { JourneyLine } from './JourneyProgress';
 import { Dossier } from './Dossier';
 import { IndexMenu } from './IndexMenu';
 import { KeyboardNav } from './KeyboardNav';
@@ -33,6 +36,14 @@ import { IntroExperience } from '@/intro/IntroExperience';
 import { introDebug } from '@/intro/debug';
 import { teamsDebug } from '@/teams/debug';
 import { TopBar } from './TopBar';
+import { TravelCue } from './TravelCue';
+// (In this order: where two of them speak of the same thing, the later is meant.)
+import './journey.css';
+import '@/teams/ui/teams.css';
+import '@/teams/ui/cards.css';
+import '@/intro/ui/intro.css';
+import '@/scenes/events/events.css';
+import '@/components/editorial/editorial.css';
 
 const ExperienceCanvas = dynamic(() => import('@/experience/ExperienceCanvas'), { ssr: false });
 
@@ -49,7 +60,8 @@ function FallbackNotice({ reason }: { reason: 'unsupported' | 'failed' }) {
   );
 }
 
-export function Experience() {
+/** `threshold`: the loader and its Enter, in front of the world while it is built. (The front door puts its film there instead: components/offer/World.) */
+export function Experience({ threshold = true }: { threshold?: boolean }) {
   const webgl = useExperience((s) => s.webgl);
   const textOpen = useExperience((s) => s.textVersionOpen);
   const [fontsOk, setFontsOk] = useState(false);
@@ -60,6 +72,7 @@ export function Experience() {
     const ok = detectWebGL();
     st.set({
       quality: device.tier,
+      pace: device.pace,
       isTouch: device.isTouch,
       guided: device.guided,
       reducedMotion: prefersReducedMotion(),
@@ -83,7 +96,7 @@ export function Experience() {
         if (!(p >= EVENTS_TRACK.branch.start && p <= EVENTS_TRACK.branch.end)) resetEvents();
         jumpToProgress(p, lead, opts);
       };
-      (window as unknown as { __acm: unknown }).__acm = { jump, scroll: scrollToProgress, store: useExperience, progress, segments: SEGMENTS, music, roomProgress, events: eventsDebug, teams: teamsDebug, intro: introDebug, fx };
+      (window as unknown as { __acm: unknown }).__acm = { jump, scroll: scrollToProgress, store: useExperience, progress, segments: SEGMENTS, music, roomProgress, events: eventsDebug, teams: teamsDebug, intro: introDebug, fx, passage };
     }
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onChange = () => useExperience.getState().set({ reducedMotion: mq.matches });
@@ -93,6 +106,12 @@ export function Experience() {
       mq.removeEventListener('change', onChange);
     };
   }, []);
+
+  // A phone, and a computer that can't keep up, are spared the blur behind the controls (journey.css: data-plain).
+  const plain = useExperience((s) => s.quality === 'low' || s.quality === 'phone' || s.degrade > 0);
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-plain', plain);
+  }, [plain]);
 
   // The printed edition lives in the server-rendered #archive layer; show it
   // when asked for, or when there is no WebGL.
@@ -113,6 +132,7 @@ export function Experience() {
     document.documentElement.dataset.fallback = webgl === 'unsupported' || webgl === 'failed' ? 'true' : 'false';
     const layer = document.getElementById('archive');
     if (layer) {
+      if (archiveOpen) layer.removeAttribute('data-unread');
       if (archiveOpen) layer.removeAttribute('inert');
       else layer.setAttribute('inert', '');
     }
@@ -132,7 +152,8 @@ export function Experience() {
 
   return (
     <>
-      <div className="stage" tabIndex={-1}>
+      <div className="stage" tabIndex={-1} aria-label="The journey" aria-describedby="how-to-travel">
+        <p id="how-to-travel" className="sr-only">Press Space to travel on to the next stop, Shift and Space to go back.</p>
         {fontsOk && webgl === 'ok' && (
           <SafeBoundary name="canvas" fallback={null} onError={() => useExperience.getState().set({ webgl: 'failed' })}>
             <ExperienceCanvas key={canvasKey} />
@@ -140,19 +161,22 @@ export function Experience() {
         )}
       </div>
       <ScreenFx />
+      <ClockStrip />
       <ScrollTimeline />
       <IntroExperience />
       <EventsUI />
       <TeamsExperience />
-      <ChapterRail />
+      <JourneyLine />
       <TopBar />
+      <TravelCue />
       <IndexMenu />
       <Dossier />
-      <LoadingScreen />
+      {threshold && <LoadingScreen />}
       <KeyboardNav />
       <MusicDirector />
       <SoundDirector />
-      <JourneyLoop />
+      <PlaceSounds />
+      <JourneyEnds />
     </>
   );
 }

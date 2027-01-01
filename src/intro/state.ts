@@ -25,8 +25,6 @@ interface IntroStore {
   chapter: IntroChapterId;
   /** Index of the story fragment currently readable (−1: none). */
   line: number;
-  /** Show the quiet "scroll" cue (the visitor hasn't scrolled for a while). */
-  hint: boolean;
   set: (p: Partial<Omit<IntroStore, 'set'>>) => void;
 }
 
@@ -34,7 +32,6 @@ export const useIntro = create<IntroStore>((set) => ({
   active: false,
   chapter: 'arrival',
   line: -1,
-  hint: false,
   set: (p) => set(p),
 }));
 

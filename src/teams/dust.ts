@@ -35,12 +35,6 @@ export function pushImpulse(x: number, y: number, z: number, vx: number, vy: num
   next = (next + 1) % DUST_IMPULSES;
 }
 
-/** Forget everything (leaving the world). */
-export function clearImpulses() {
-  impulsePos.fill(-1e4);
-  impulseVel.fill(0);
-}
-
 /** QA: the impulses still acting (age < 1.5 s) and the fastest of them (m/s). */
 export function activeImpulses() {
   const t = now();

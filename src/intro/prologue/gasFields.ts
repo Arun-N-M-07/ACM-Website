@@ -23,39 +23,58 @@ export function noise3D(size = 64) {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const octaves = [4, 8, 16, 32].filter((p) => p <= size);
   const lattices = octaves.map((p) => Float32Array.from({ length: p * p * p }, rnd));
-  const fade = (x: number) => x * x * (3 - 2 * x);
-  let k = 0;
+  // An octave at a time, over the whole volume. Where each cell falls between the lattice's points is the same along all
+  // three axes: worked out once.
+  const sum = new Float64Array(size * size * size);
+  let amp = 0.55;
+  octaves.forEach((p, o) => {
+    const L = lattices[o];
+    const from = new Uint8Array(size);
+    const to = new Uint8Array(size);
+    const t = new Float64Array(size);
+    for (let i = 0; i < size; i++) {
+      const f = (i / size) * p;
+      const at = Math.floor(f);
+      const d = f - at;
+      from[i] = at % p;
+      to[i] = (at + 1) % p;
+      t[i] = d * d * (3 - 2 * d);
+    }
+    let k = 0;
+    for (let z = 0; z < size; z++) {
+      const z0 = from[z] * p;
+      const z1 = to[z] * p;
+      const tz = t[z];
+      const sz = 1 - tz;
+      for (let y = 0; y < size; y++) {
+        const r00 = (z0 + from[y]) * p;
+        const r10 = (z0 + to[y]) * p;
+        const r01 = (z1 + from[y]) * p;
+        const r11 = (z1 + to[y]) * p;
+        const ty = t[y];
+        const sy = 1 - ty;
+        for (let x = 0; x < size; x++, k++) {
+          const a = from[x];
+          const b = to[x];
+          const tx = t[x];
+          const sx = 1 - tx;
+          const c00 = L[r00 + a] * sx + L[r00 + b] * tx;
+          const c10 = L[r10 + a] * sx + L[r10 + b] * tx;
+          const c01 = L[r01 + a] * sx + L[r01 + b] * tx;
+          const c11 = L[r11 + a] * sx + L[r11 + b] * tx;
+          sum[k] += amp * ((c00 * sy + c10 * ty) * sz + (c01 * sy + c11 * ty) * tz);
+        }
+      }
+    }
+    amp *= 0.5;
+  });
   let min = 1e9;
   let max = -1e9;
-  const tmp = new Float32Array(size * size * size);
-  for (let z = 0; z < size; z++)
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        let v = 0;
-        let amp = 0.55;
-        octaves.forEach((p, o) => {
-          const L = lattices[o];
-          const fx = (x / size) * p;
-          const fy = (y / size) * p;
-          const fz = (z / size) * p;
-          const x0 = Math.floor(fx);
-          const y0 = Math.floor(fy);
-          const z0 = Math.floor(fz);
-          const tx = fade(fx - x0);
-          const ty = fade(fy - y0);
-          const tz = fade(fz - z0);
-          const at = (i: number, j: number, l: number) => L[((l % p) * p + (j % p)) * p + (i % p)];
-          const c00 = at(x0, y0, z0) * (1 - tx) + at(x0 + 1, y0, z0) * tx;
-          const c10 = at(x0, y0 + 1, z0) * (1 - tx) + at(x0 + 1, y0 + 1, z0) * tx;
-          const c01 = at(x0, y0, z0 + 1) * (1 - tx) + at(x0 + 1, y0, z0 + 1) * tx;
-          const c11 = at(x0, y0 + 1, z0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1, z0 + 1) * tx;
-          v += amp * ((c00 * (1 - ty) + c10 * ty) * (1 - tz) + (c01 * (1 - ty) + c11 * ty) * tz);
-          amp *= 0.5;
-        });
-        tmp[k++] = v;
-        if (v < min) min = v;
-        if (v > max) max = v;
-      }
+  for (let i = 0; i < sum.length; i++) {
+    if (sum[i] < min) min = sum[i];
+    if (sum[i] > max) max = sum[i];
+  }
+  const tmp = Float32Array.from(sum);
   for (let i = 0; i < tmp.length; i++) data[i] = Math.round(((tmp[i] - min) / (max - min)) * 255);
   const tex = new Data3DTexture(data, size, size, size);
   tex.format = RedFormat;
@@ -169,28 +188,42 @@ export function letterField(words: string, portrait: boolean): LetterField {
   const body = soften(c, portrait ? 0.34 : 0.25, 1);
   const halo = soften(c, 1 / 14, 3);
   const data = new Uint8Array(W * H * 4);
-  for (let y = 0; y < H; y++)
+  // Order: which word a point is nearest to, and a little later further along it. Both but the nearness depend only on how
+  // far across it is: worked out once for every row.
+  const n = spans.length;
+  const across = new Float64Array(n * W);
+  const order = new Uint8Array(n * W);
+  spans.forEach(([x0, x1, , , k], s) => {
     for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      // (Canvas rows run top-down; the texture's run bottom-up.)
-      const o = ((H - 1 - y) * W + x) * 4;
-      data[o] = body[i + 3];
-      data[o + 1] = halo[i + 3];
-      // Order: which word, and a little later further along it.
-      let ord = 1;
+      across[s * W + x] = x < x0 ? x0 - x : x > x1 ? x - x1 : 0;
+      order[s * W + x] = Math.round(Math.min(1, k * 0.82 + 0.16 * Math.min(1, Math.max(0, (x - x0) / Math.max(1, x1 - x0)))) * 255);
+    }
+  });
+  const down = new Float64Array(n);
+  for (let y = 0; y < H; y++) {
+    for (let s = 0; s < n; s++) {
+      const [, , y0, y1] = spans[s];
+      down[s] = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
+    }
+    // (Canvas rows run top-down; the texture's run bottom-up.)
+    let i = y * W * 4 + 3;
+    let o = (H - 1 - y) * W * 4;
+    for (let x = 0; x < W; x++, i += 4, o += 4) {
       let best = 1e9;
-      for (const [x0, x1, y0, y1, k] of spans) {
-        const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0;
-        const dy = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
-        const d = dx + dy;
+      let ord = 255;
+      for (let s = 0, at = x; s < n; s++, at += W) {
+        const d = across[at] + down[s];
         if (d < best) {
           best = d;
-          ord = Math.min(1, k * 0.82 + 0.16 * Math.min(1, Math.max(0, (x - x0) / Math.max(1, x1 - x0))));
+          ord = order[at];
         }
       }
-      data[o + 2] = Math.round(ord * 255);
+      data[o] = body[i];
+      data[o + 1] = halo[i];
+      data[o + 2] = ord;
       data[o + 3] = 255;
     }
+  }
   const texture = new DataTexture(data, W, H, RGBAFormat, UnsignedByteType);
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;

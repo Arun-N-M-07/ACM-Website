@@ -19,7 +19,7 @@ try {
     await page.setViewport({ width, height, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
     page.on('pageerror', (e) => errors.push(`${device}: ${e.message}`));
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/audio/')) errors.push(`${r.status()} ${r.url()}`); });
-    await page.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
     await page.click('[aria-label="Enter silently"]');
     await wait(600);
@@ -56,7 +56,9 @@ try {
       const vh = (from, to) => (a.intro.progressAt(to) - a.intro.progressAt(from)) * span;
       return { prologue: vh(-44, -28), story: vh(4, 19), reveal: vh(84, 103), ascent: vh(120, 155.5), descent: vh(155.5, 201), arrival: (a.events.track.arrival.end - a.events.track.arrival.start) * span };
     });
-    for (const [key, expected] of Object.entries({ prologue: 150.4, story: 141, reveal: 190, ascent: 355, descent: 455, arrival: 180 })) {
+    // (Ten viewport-heights a beat, at each stretch's own density: intro/timeline INTRO_SCROLL. The hall keeps its real walk.)
+    const early = 0.82 * 0.68, slow = 0.94 * early, opening = 0.68;
+    for (const [key, expected] of Object.entries({ prologue: 160 * slow, story: 150 * slow, reveal: 190 * early, ascent: 355 * opening, descent: 165 * opening + 30 * (opening + 1) / 2 + 260, arrival: 180 })) {
       assert.ok(Math.abs(pacing[key] - expected) < 0.1, `${device}: localized ${key} distance ${pacing[key]}`);
     }
     const logo = await page.$eval('.wordmark-logo', (img) => ({ loaded: img.complete && img.naturalWidth > 0, width: img.getBoundingClientRect().width, label: img.closest('button').getAttribute('aria-label') }));
@@ -98,7 +100,8 @@ try {
         await page.evaluate(() => window.__acm.events.room(0, 1));
         const fixed = [];
         for (const t of [0, 0.5, 1, 0.5, 0]) {
-          await page.evaluate((t) => window.__acm.jump(window.__acm.events.at('room', t), 0, { fade: false }), t);
+          // (Under a finger there is no such interval left: the record comes with the next swipe, and it is while that goes up over the room that the camera holds.)
+          await page.evaluate((t) => { const a = window.__acm, E = a.events, way = E.snapshot().entry; a.jump(way ? way.to + (t * 0.9 * E.record.screen) / E.span : E.at('room', t), 0, { fade: false }); }, t);
           await wait(180); fixed.push((await snap(page)).camera);
         }
         assert.ok(fixed.every((c) => JSON.stringify(c) === JSON.stringify(fixed[0])), 'Room interval holds one stable camera in both directions');
@@ -125,8 +128,9 @@ try {
     await page.keyboard.press('Escape'); await wait(700);
     assert.equal((await snap(page)).visiting, false);
     await page.click('.wordmark'); await page.waitForSelector('.index');
-    assert.equal(await page.$('.index a[href="/archive"]'), null, 'Redundant printed-edition link is removed');
-    await page.click('.index-more button');
+    // (It was once a redundant printed edition. It is a website now, and Explore is the way to its pages.)
+    assert.deepEqual(await page.$$eval('.index-pages a', (l) => l.map((a) => a.getAttribute('href'))), ['/archive', '/about', '/events', '/gallery', '/team', '/alumni', '/newsletter', '/faq', '/contact']);
+    await page.click('.index-text');
     await page.waitForFunction(() => document.documentElement.dataset.archive === 'open');
     assert.ok((await page.$eval('#archive .chapter-title', h => h.textContent)).includes('ACM'));
     await page.screenshot({ path: `${out}/${device}-text-version.png` });
@@ -139,3 +143,5 @@ try {
   writeFileSync(`${out}/results.json`, JSON.stringify({ results, errors }, null, 2));
   console.log(JSON.stringify({ passed: results.length, errors, results }, null, 2));
 }
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

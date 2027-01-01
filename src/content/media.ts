@@ -34,13 +34,6 @@ export function siteMedia(id: string, path: string, alt: string, caption?: strin
 }
 const fromSite = siteMedia;
 
-export const BRAND_LOGO: MediaAsset = {
-  id: 'brand.logo',
-  src: '/brand/acm-ceg-logo-white.png',
-  sourceUrl: `${SITE_ORIGIN}/assets/img/LOGO_white.png`,
-  alt: 'ACM-CEG Student Chapter logo',
-};
-
 export const MEDIA = {
   about: fromSite('about', 'about/about1.jpg', 'ACM-CEG Student Chapter members at an event'),
 
@@ -51,5 +44,3 @@ export const MEDIA = {
   eventHeadStart: fromSite('event.headstart', 'events/headfirst.png', 'Head Start programme'),
   eventMasterclass: fromSite('event.masterclass', 'events/masterclass.png', 'MasterClass sessions'),
 } as const satisfies Record<string, MediaAsset>;
-
-export type MediaId = keyof typeof MEDIA;

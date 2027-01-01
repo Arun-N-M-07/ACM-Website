@@ -20,7 +20,6 @@ export const introDebug = {
       target: Math.round(progress.target * 1e5) / 1e5,
       chapter: s.chapter,
       line: s.line,
-      hint: s.hint,
       music: music.running ? Math.round(music.time * 100) / 100 : null,
     };
   },

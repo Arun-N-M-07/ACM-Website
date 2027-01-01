@@ -15,13 +15,14 @@
  * Also returned, for the ash: points on the sheet and the moment the fire
  * reaches each.
  */
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Vector4 } from 'three';
+import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, type Texture, Vector4 } from 'three';
+import { softTexture } from '@/systems/textures/soft';
 import { applyType, type TypeSpec } from '@/systems/textures/typeset';
 import { hash } from '../world/noise';
 import type { Fragment, LineStyle } from './fragments';
 
 export interface ParchmentArt {
-  texture: CanvasTexture;
+  texture: Texture;
   /** Each line's box in texture UV (x0, y0, x1, y1), for the ink's order of appearance. */
   lines: Vector4[];
   /** Ash: sheet UV and burn time per particle. */
@@ -114,41 +115,64 @@ function spec(style: LineStyle, size: number): TypeSpec {
 
 // ─── the sheet ────────────────────────────────────────────────────────────────
 
-export function drawParchment(f: Fragment, pxPerMetre: number, ashCount: number): ParchmentArt {
+/**
+ * (In steps — it yields wherever it may be put down: a sheet is a third of a second's drawing — for experience/backstage's
+ * `unhurried`.) `soft`: how many times smaller the paper's mottling is drawn, and then stretched over the sheet. It is most
+ * of the work — hundreds of wide blurs, one over another — and has no edge to lose by it.
+ */
+export function* drawParchment(f: Fragment, pxPerMetre: number, ashCount: number, soft = 1): Generator<void, ParchmentArt> {
   const W = Math.round(f.size[0] * pxPerMetre);
   const H = Math.round(f.size[1] * pxPerMetre);
   const seed = f.seed;
   const shape = outline(W, H, seed);
-  const mk = () => {
+  const mk = (w = W, h = H) => {
     const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
+    c.width = w;
+    c.height = h;
     return { c, x: c.getContext('2d', { willReadFrequently: true })! };
   };
+  // (Drawing on a canvas is only noted down; it is done when something reads it, or all together at the end of the
+  // frame. Read a pixel back, so that each step really is done in its step.)
+  const settle = (x: CanvasRenderingContext2D) => void x.getImageData(0, 0, 1, 1);
 
   // A — silhouette.
   const sil = mk();
   sil.x.fillStyle = '#fff';
   sil.x.fill(shape);
+  settle(sil.x);
+  yield;
 
   // R — paper tone (drawn in greys; 0.5 = the paper's own colour).
   const tone = mk();
   const tx = tone.x;
-  tx.fillStyle = 'rgb(150,150,150)';
-  tx.fillRect(0, 0, W, H);
   // Mottling (large, soft).
+  const mw = Math.round(W / soft);
+  const mh = Math.round(H / soft);
+  const mottled = soft > 1 ? mk(mw, mh) : tone;
+  const mx = mottled.x;
+  mx.fillStyle = 'rgb(150,150,150)';
+  mx.fillRect(0, 0, mw, mh);
   const cells = 26;
   for (let i = 0; i < cells * cells * 0.5; i++) {
-    const x = hash(i, 1, seed) * W;
-    const y = hash(i, 2, seed) * H;
-    const r = (0.06 + hash(i, 3, seed) * 0.16) * W;
+    const x = hash(i, 1, seed) * mw;
+    const y = hash(i, 2, seed) * mh;
+    const r = (0.06 + hash(i, 3, seed) * 0.16) * mw;
     const light = hash(i, 4, seed) > 0.5;
-    const g = tx.createRadialGradient(x, y, 0, x, y, r);
+    const g = mx.createRadialGradient(x, y, 0, x, y, r);
     const a = 0.05 + hash(i, 5, seed) * 0.08;
     g.addColorStop(0, light ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
-    tx.fillStyle = g;
-    tx.fillRect(x - r, y - r, r * 2, r * 2);
+    mx.fillStyle = g;
+    mx.fillRect(x - r, y - r, r * 2, r * 2);
+    if (i % 6 === 5) {
+      settle(mx);
+      yield;
+    }
+  }
+  if (soft > 1) {
+    tx.imageSmoothingQuality = 'high';
+    tx.drawImage(mottled.c, 0, 0, W, H);
+    mottled.c.width = 0;
   }
   // Fibres.
   tx.lineWidth = Math.max(1, W / 1400);
@@ -162,6 +186,10 @@ export function drawParchment(f: Fragment, pxPerMetre: number, ashCount: number)
     tx.moveTo(x, y);
     tx.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (hash(i, 12, seed) - 0.5) * l * 0.4, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
     tx.stroke();
+    if (i % 200 === 199) {
+      settle(tx);
+      yield;
+    }
   }
   // Stains: small tide-marked blots, faint (large pale rings read as lens bokeh, not as paper).
   for (let i = 0; i < 2; i++) {
@@ -197,6 +225,8 @@ export function drawParchment(f: Fragment, pxPerMetre: number, ashCount: number)
   cg.addColorStop(0.6, 'rgba(0,0,0,0)');
   tx.fillStyle = cg;
   tx.fillRect(0, cy - H * 0.02, W, H * 0.04);
+  settle(tx);
+  yield;
 
   // G — ink.
   const ink = mk();
@@ -255,6 +285,9 @@ export function drawParchment(f: Fragment, pxPerMetre: number, ashCount: number)
     lines.push(new Vector4((sx - sw / 2) / W, 1 - (sy + H * 0.03) / H, (sx + sw / 2) / W, 1 - (sy - H * 0.06) / H));
   }
 
+  settle(ix);
+  yield;
+
   // B — burn time: distance from the ignition point, made irregular, with a
   // couple of holes that burn through on their own.
   const lw = Math.max(64, Math.round(W / 4));
@@ -268,7 +301,7 @@ export function drawParchment(f: Fragment, pxPerMetre: number, ashCount: number)
   const aspect = W / H;
   const field = new Float32Array(lw * lh);
   let maxT = 0;
-  for (let j = 0; j < lh; j++)
+  for (let j = 0; j < lh; j++) {
     for (let i = 0; i < lw; i++) {
       const u = i / (lw - 1);
       const v = 1 - j / (lh - 1);
@@ -279,6 +312,8 @@ export function drawParchment(f: Fragment, pxPerMetre: number, ashCount: number)
       field[j * lw + i] = t;
       maxT = Math.max(maxT, t);
     }
+    if (j % 16 === 15) yield;
+  }
   for (let k = 0; k < field.length; k++) {
     const t = Math.max(0, field[k] / maxT);
     field[k] = t;
@@ -293,23 +328,31 @@ export function drawParchment(f: Fragment, pxPerMetre: number, ashCount: number)
   burnFull.x.imageSmoothingEnabled = true;
   burnFull.x.imageSmoothingQuality = 'high';
   burnFull.x.drawImage(burn, 0, 0, W, H);
+  settle(burnFull.x);
+  yield;
 
   // Pack.
   const out = mk();
   const pack = out.x.createImageData(W, H);
   const T = tone.x.getImageData(0, 0, W, H).data;
+  yield;
   const I = ink.x.getImageData(0, 0, W, H).data;
+  yield;
   const B = burnFull.x.getImageData(0, 0, W, H).data;
+  yield;
   const A = sil.x.getImageData(0, 0, W, H).data;
+  yield;
   const P = pack.data;
   for (let k = 0; k < P.length; k += 4) {
     P[k] = T[k];
     P[k + 1] = I[k];
     P[k + 2] = B[k];
     P[k + 3] = A[k + 3];
+    if (k % 1600000 === 1599996) yield;
   }
   out.x.putImageData(pack, 0, 0);
-  const texture = new CanvasTexture(out.c);
+  yield;
+  const texture = softTexture(out.c, P);
   texture.colorSpace = NoColorSpace;
   texture.premultiplyAlpha = false;
   texture.minFilter = LinearMipmapLinearFilter;

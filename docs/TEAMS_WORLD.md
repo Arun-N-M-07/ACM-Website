@@ -30,8 +30,7 @@ post-processing library.
   derives from `config/timeline.ts` (segment vh weights).
 - **Residency.** `experience/SceneDirector.tsx` builds every world chunk once
   (the Teams world at the threshold) and keeps it resident, hiding what the
-  camera can't see — the journey loops, so either end is always one short
-  scroll away. `useDisposable` frees GPU memory on unmount (leaving the page).
+  camera can't see: Explore leads from anywhere to anywhere. `useDisposable` frees GPU memory on unmount (leaving the page).
 - **Global look.** `Atmosphere` (fog, background, environment) and
   `WorldLights` (a constant light set plus `LightPool` point lights) blend by
   `world.underground`.
@@ -264,7 +263,7 @@ the observed behaviour plus the documented techniques were enough.
   - The membrane is a shader disc: a receding "depth well" of faint filaments
     in polar space.
   - Idle motes drift in front of it.
-- **Prompt.** The DOM label reads `TOUCH & HOLD`. The hit target is the
+- **Prompt.** The DOM label reads “Touch and hold”. The hit target is the
   portal's projected disc: a real `<button>` that works with pointer, touch,
   pen and keyboard (Space/Enter held).
 
@@ -442,6 +441,7 @@ and checks renderer memory across repeated enter/exit cycles.
 | `focus.ts` | Select, close, and hop between domains (GSAP-eased focus blend). |
 | `portal/` | `Portal.tsx` (wall, ring, light channel, membrane, motes) and `shaders.ts`. |
 | `world/` | `TeamsWorld` (mount, compile, lights), `Spine` + `spineGeometry`, `ParticleField`, `DomainCards` + `cardFace`, `Tunnel`, `Backdrop`, `environment`. |
+| `beads/`, `ice/` | what a cursor does to the cards (11 and 12). |
 | `post/` | `PostProcessing`: bloom and the final pass; only mounted near the portal and inside. |
 | `ui/` | `PortalHold`, `TeamsHud` (the six-domains nav, pull, outro), `DomainDetail`, `TeamsInput`, `TypeIn`, `teams.css` — mounted together by `TeamsExperience.tsx`. |
 | `debug.ts` | `window.__acm.teams` for the QA harness. |
@@ -454,7 +454,7 @@ outside ─(stand before the portal)→ portalIdle ─(press)→ portalHolding �
    │                                   │                                           ▼
    │                                   └──────────── portalExiting ←─(pull)── teamsEntering → teamsActive
    │                                                                                   ⇅ select / close
-   └──(menu / rail jump to an earlier chapter: instant, behind the jump fade)   cardFocused ⇄ domainDetail
+   └──(jump to an earlier chapter: instant, behind the jump fade)          cardFocused ⇄ domainDetail
 ```
 
 - Scroll is locked in `portalEntering`, `teamsEntering`, `cardFocused`, `domainDetail` and `portalExiting`.
@@ -701,7 +701,7 @@ This supersedes the room design in §9. The rooms were visually overbuilt for wh
 - **The deal:** the member cards rise out of the aperture as a stack and fan out while the camera settles (focus 0.66 → 1). The domain's identity arrives with them, and the controls come last.
 - **Reversible:** it is all keyed on the focus scalar, so closing collapses the hand back into the opening, and Next / Previous collapse one hand and deal the next.
 
-### The hand (`ui/MemberHand.tsx`, styles in `ui/teams.css`)
+### The hand (`ui/MemberHand.tsx`, styles in `ui/cards.css`)
 
 - **Cards:** DOM and CSS 3D, no WebGL. Each is a dark, faintly tinted coated surface with:
   - a thin body plate behind it (a turned card shows its edge);
@@ -744,5 +744,99 @@ This supersedes the room design in §9. The rooms were visually overbuilt for wh
 
 ### Still open
 
-- **Phone (390×844):** the pair fits, but CORE's four-card fan runs off both sides. The phone layout was deferred at the user's request.
+- ~~**Phone (390×844):** the pair fits, but CORE's four-card fan runs off both sides.~~ Done (December 2026): a small screen has its own cards, side by side, every face and name whole (`ui/MemberCards.tsx`; which screens: `ui/small.ts`).
 - **Real device:** not yet measured on a real device.
+
+## 9 · On from the last card (December 2026)
+
+The orbit ends at the last card (`layout.ts: carouselAt`). What the scroll does past it is the way out, into the chapter as a page: the camera goes on a little, round and down the spine (`teamsFrame.sink`, a sixth of the way to the next card there would be), as fast as the orbit was going, and the picture lets go. All of that is in [ARCHITECTURE.md](ARCHITECTURE.md), *Where the journey and the pages meet*. (For a few days there was a ring of letters below the card, and before that the journey came round to its beginning through the mist; neither is there any more.)
+
+---
+
+## 11 · Cards that come apart (December 2026)
+
+A cursor drawn through the card of one of the Crew's people takes it apart into beads: they go with it as water does with an oar, light as ice the faster they
+fly, leave a hole behind them, and find their way home; two or three seconds later it is the card it was. (After the figure of beads at
+igloo.inc.) All of it is in `src/teams/beads/`:
+
+| file | what it is |
+| --- | --- |
+| `matter.ts` | the beads: two small textures a card, moved by one pass (`Beads.step`: carried, adrift, home), and the GLSL every card shares — which bead is which (`BEADS_GLSL`), where the card has a hole (`AWAKE`), how a bead is lit (`LIT`, `STATE`) |
+| `stage.ts` | the people's cards: a canvas over the hand, shown only while beads are awake, on which the whole hand is drawn in the page's stead |
+| `picture.ts` | a person's card as a picture, read off the page word by word; only the coat is painted from numbers of its own (the same as `teams.css`) |
+| `useBeads.ts` | when that is prepared, for `MemberHand` and `MemberCards`; what each tier gets (`MATTER`) |
+
+What holds it together:
+
+- **At rest a card is only a card.** The people's are the page's own elements, sharp, read out and pressed as before; their canvas is hidden and
+  nothing is worked out. An asleep bead is flat and shows the card as it is under it, so there is no moment at which one becomes the other.
+- **A slow cursor moves nothing** (`SLOW`, `STROKE`): under it the surface shows its grain, and a name stays to be read. It is a stroke that tears.
+- **Every click does what it did**, in the middle of it too.
+- **A finger** does on a phone's cards what a cursor does here. Straight up or down is still the swipe that takes you back; across, or to and fro, is
+  play (`TeamsInput`, `swiped`). On the spine a finger opens a card and there is nothing for it to stir.
+- **The glass cards on the spine** came apart too, for a day. They are of ice now (12).
+- **What it costs**: on an M3 Max 0.6 ms a frame for CORE's four cards at 1496 × 860 and 2×, nothing at rest. A machine that shows it can't keep up does
+  without the haze, then the beads further in, then half the pixels. With reduced motion, and where the browser draws on the CPU, there is none of it.
+
+The hand is laid out on whole pixels since (`MemberHand`, `whole`): off them a browser moves what it paints by up to half a pixel, and the picture and
+the page would not quite meet. And the coat of a card is its face's, not the button's: Safari gives a button no depth, and had the card's dark back
+in front of it.
+
+Tested by `scripts/qa/beads.mjs` (Chrome: a laptop, a phone, reduced motion) and in Firefox and Safari's engine by `browsers.mjs`.
+
+---
+
+## 12 · The ice of the Crew's cards (December 2026)
+
+A cursor that goes over one of the seven glass cards on the spine, CORE's or a domain's, sends a wave of light through a net of triangles in its glass. The frost gives way where
+the wave has been, so that the spine is seen sharp behind the card for a moment, and comes back; and it crackles, as loud as the cursor is
+fast. At rest the card is the card it always was. (After the block of ice round the penguin at igloo.inc. The
+people's cards are elements of the page, and nothing here knows of them.)
+
+### What the ice at igloo.inc does
+
+Filmed at sixty pictures a second in a browser of our own, with its audio graph listened to, while a cursor crept, walked, swept, scribbled and
+went in and out. Lengths are in heights of the window.
+
+| | seen, or heard | here |
+| --- | --- | --- |
+| **The net** | irregular triangles, their threads about 0.0125 long, a point of light in every knot; not there until it is touched | the same length on the screen (`net`), tied by Delaunay's rule |
+| **The wave** | a front one triangle wide runs out from the cursor's *way*, not from the cursor, at an even 0.15 a second, slightly uneven; it fades as it goes and is gone after about a second | `wave`: in a window 939 px high theirs runs 140 px a second, ours 143 |
+| **How bright** | with the cursor's pace: next to nothing at 0.05 a second, half at 0.1, all of it from about 0.2 | `hand` |
+| **A cursor at rest** | sends nothing more | the same; nor does a card that goes by under one, when it is the scroll that moves |
+| **Again and again** | a place that has only just been lit answers dimmer | `wave.rested` |
+| **Behind the front** | the net glows on at about a fifth and is gone within a second | `light.left`, `leftFor` |
+| **The frost** | gone at once where the front has passed; stays away 0.7 s, back within 1.6 | `frost` |
+| **The block itself** | neither tilts, swells nor glows; it turns by itself all the time | nothing was added: the cards keep the slight lean they had |
+| **The sound** | one crackle of ice, 3.8 s of it, always running, and only turned up and down in every frame: up with the cursor's pace, down to a third in 0.31 s. No pitch, no place, nothing on coming or going | `sound`, by the same rule (fitted to seven recordings) |
+
+What is not the same: theirs is a block of ice and ours a flat card, so there is no relief that melts, only the blur of the glass; the wave there
+bends with the block's surface, here its front is a little uneven by chance; and a card of ours is twice as wide as the block, so that a stroke
+across it is longer, and louder for longer.
+
+**Nothing of theirs is in it.** Their code was not read, and their sound was only measured: how loud each third of an octave is, how many ticks
+there are a second (66) and how long they last, that it rings at a few notes. Ours is made from chance in `systems/audio/foley/ice.ts`, with
+notes of its own: 66 ticks a second, and within 1.4 dB on the whole (63 Hz to 13 kHz).
+
+### How it is made (`src/teams/ice/`)
+
+| file | what it is |
+| --- | --- |
+| `config.ts` | every number of it, the sound's too |
+| `net.ts` | the net, once for all cards: 4560 knots and 12660 threads, tied in 4 ms while the world is being built |
+| `wave.ts` | the wave: as the cursor goes by, every knot is told *when* the front will be with it, and how strong. So it is the same at any frame rate (at 30, 60 and 120 a second, to within a hundredth). Out of it come four bytes a knot. No three.js, no screen |
+| `Ice.tsx` | follows the cursor, keeps each card's wave, and draws the threads: one instanced draw a card, added to the light of the scene, under the lettering |
+| `glass.ts` | where the frost is gone, for the card's own shader (`DomainCards`: `bare`), read from the same small picture |
+| `sound.ts` | how loud it is just now; `PlaceSounds` plays it ([SOUND.md](SOUND.md)) |
+
+- **One sound, whatever happens.** There is one source for all the cards, in the one audio context there is; it is only made louder and softer, so
+  nothing can pile up, and it is stopped after four silent seconds. It is made for whoever switches sound on, and is silent at once in a tab
+  nobody sees.
+- **At rest it costs nothing**: nothing is worked out, uploaded or drawn, and the card's shader takes the way it always took.
+- **What it costs under a cursor** (M3 Max, 1496 × 939 at 2×, one frame drawn forty times over and waited for: `teams.frameCost()`): 8.1 ms a frame
+  against 8.0 at rest, and 0.07 ms of the page's own thread. Seen through bare glass, the picture behind needs one look where frost needs eight:
+  that pays for the net.
+- **None of it** on a phone, whose finger opens a card and has nothing to stir there; where less motion is asked for; and where the browser draws
+  on the CPU. A finger on a laptop's screen doesn't stir it either.
+
+Tested by `scripts/qa/ice.mjs`, and in Firefox and Safari's engine by `browsers.mjs`.

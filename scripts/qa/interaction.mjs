@@ -20,7 +20,7 @@ try {
     await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: name === 'phone', hasTouch: name === 'phone' });
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
     page.on('response', (r) => { if (r.status() >= 400) errors.push(`${name}: ${r.status()} ${r.url()}`); });
-    await page.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.loader[data-state="ready"]', { timeout: 120000 });
     await settle();
     assert.equal(await page.evaluate(() => document.querySelector('.loader').textContent.includes('public/audio')), false);
@@ -49,7 +49,7 @@ try {
     // (The dossier: opened from the index, over the room.)
     await page.click('.ctl-index');
     await page.waitForSelector('.index');
-    await page.click('.index-rooms .text-link');
+    await page.click('.index-info');
     await page.waitForSelector('.dossier');
     const before = await page.evaluate(() => window.__acm.progress.value);
     await page.mouse.wheel({ deltaY: 800 });
@@ -76,8 +76,8 @@ try {
     const reversed = await signal(hub);
     assert.deepEqual(reversed, first, 'Light route rewinds exactly');
 
-    // The portal: walled until held. The Teams world has no closing plate or footer: past the sixth
-    // card the return runs on down the spine, and at its end the journey begins again (the loop).
+    // The portal: walled until held. The Teams world has no closing plate or footer: the journey ends on
+    // its last card (ending.mjs: on into the pages from there), and from Explore it begins again.
     await page.evaluate(() => { const g = window.__acm.segments.portal; window.__acm.jump(g.start + (g.end - g.start) * .9); });
     await settle(3000);
     assert.equal(await page.evaluate(() => window.__acm.teams.snapshot().state), 'portalIdle');
@@ -86,13 +86,19 @@ try {
     assert.equal(await page.evaluate(() => window.__acm.teams.snapshot().inside), false, 'The gate holds without the portal');
     await page.evaluate(() => window.__acm.teams.at(5.9));
     await settle(3000);
-    assert.equal(await page.$('.teams-outro'), null, 'No closing plate or footer at the end of the ring');
+    assert.equal(await page.$('.teams-outro'), null, 'No closing plate or footer at the end of it');
     await page.screenshot({ path: `${out}/${name}-finale.png` });
-    await page.evaluate(() => window.__acm.jump(1));
-    await settle(3500);
-    // (Past the end's seam the scroll carries on past the start's by as much: back in the opening, at its first beats.)
+    await page.evaluate(() => window.__acm.teams.domain(6));
+    await settle(1200);
+    const held = await page.evaluate(() => ({ at: location.pathname, c: window.__acm.teams.snapshot().c, is: window.__acm.passage.is, dusk: window.__acm.fx.dusk }));
+    assert.ok(held.at === '/journey' && Math.abs(held.c - 6) < 0.02 && held.is === 'here' && held.dusk === 0, `The last card holds (${JSON.stringify(held)})`);
+    await page.keyboard.press('m');
+    await page.waitForSelector('.index-chapters');
+    await page.click('.index-chapters li:first-child button');
+    await page.waitForFunction(() => !window.__acm.teams.snapshot().inside && window.__acm.fx.fade < 0.01, { timeout: 15000 });
+    await settle(600);
     const wrapped = await page.evaluate(() => ({ p: window.__acm.progress.value, beat: window.__acm.intro.snapshot().t, chapter: window.__acm.store.getState().chapter, inside: window.__acm.teams.snapshot().inside, room: window.__acm.store.getState().activeRoom, dossier: window.__acm.store.getState().dossier }));
-    assert.ok(wrapped.p < 0.05 && wrapped.beat < -40 && wrapped.chapter === 'arrival' && !wrapped.inside && wrapped.room === -1 && wrapped.dossier === null, `The journey loops back to its beginning (${JSON.stringify(wrapped)})`);
+    assert.ok(wrapped.p < 0.05 && wrapped.beat < -40 && wrapped.chapter === 'arrival' && !wrapped.inside && wrapped.room === -1 && wrapped.dossier === null, `From Explore, the journey is at its beginning again (${JSON.stringify(wrapped)})`);
     await page.evaluate(() => { window.__acm.store.getState().set({ reducedMotion: true }); });
     await settle(2500);
     assert.equal(await page.evaluate(() => window.__acm.store.getState().reducedMotion), true);
@@ -102,7 +108,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.dataset.archive), 'open');
     assert.ok(await page.$eval('#archive', (el) => el.textContent.includes('Head Start')));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    results.push(`${name}: entrance, navigation, focus, dossier, exact signal rewind, portal gate, the loop at the end, reduced motion and archive passed`);
+    results.push(`${name}: entrance, navigation, focus, dossier, exact signal rewind, portal gate, the last card, the beginning again, reduced motion and archive passed`);
     await page.close();
   }
   const fallback = await browser.newPage();
@@ -112,7 +118,7 @@ try {
       return /webgl/i.test(kind) ? null : getContext.call(this, kind, ...args);
     };
   });
-  await fallback.goto(`${base}/?debug`, { waitUntil: 'networkidle0' });
+  await fallback.goto(`${base}/journey?debug`, { waitUntil: 'networkidle0' });
   await fallback.waitForSelector('html[data-fallback="true"]');
   assert.ok(await fallback.$eval('#archive', (el) => el.textContent.includes('ACM')));
   await fallback.setJavaScriptEnabled(false);
@@ -127,3 +133,5 @@ try {
 } finally {
   await browser.close();
 }
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

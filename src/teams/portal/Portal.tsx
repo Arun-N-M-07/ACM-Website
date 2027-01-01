@@ -20,7 +20,6 @@ import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   CircleGeometry,
   Color,
   CylinderGeometry,
@@ -40,6 +39,7 @@ import { CanvasPanel } from '@/scenes/shared/CanvasPanel';
 import { useKit } from '@/scenes/underground/kit';
 import { useLightAnchor } from '@/systems/lighting/lightPool';
 import { useDisposable } from '@/systems/performance/useDisposable';
+import { softTexture } from '@/systems/textures/soft';
 import { fitSize, text } from '@/systems/textures/typeset';
 import { smoothstep } from '@/systems/camera/pose';
 import { rng } from '@/lib/random';
@@ -113,7 +113,7 @@ export function Portal() {
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
-    const poolMap = new CanvasTexture(c);
+    const poolMap = softTexture(c);
     return {
       poolMap,
       frame: new MeshStandardMaterial({ color: '#1d2024', roughness: 0.3, metalness: 0.95 }),

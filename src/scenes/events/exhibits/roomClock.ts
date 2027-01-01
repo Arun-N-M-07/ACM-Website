@@ -34,11 +34,14 @@ export function readRoomClock(index: number, out: RoomClock) {
     out.presence = v.enter < 1 ? 0.2 + 0.8 * v.enter : 1;
     return out;
   }
+  // (Left for another, it goes back to how it stands unvisited by itself, never at once.)
   const lit = eventsFrame.lit[index] ?? 0;
+  const been = eventsFrame.been[index] ?? 0;
+  const played = eventsFrame.played[index] ?? 0;
   out.here = false;
-  out.u = -0.3;
-  out.near = lit > 0.02;
-  out.presence = 0.15 * lit;
+  out.u = played > 0 ? played : -0.3 + 0.3 * been;
+  out.near = lit > 0.02 || been > 0 || played > 0;
+  out.presence = Math.max(0.15 * lit, been > 0 ? 0.2 + 0.8 * been : 0);
   return out;
 }
 

@@ -119,8 +119,10 @@ export const teamsFrame = {
   focusK: 0,
 
   // ── Orbit ─────────────────────────────────────────────────────────────────
-  /** The orbit coordinate: < 0 the entrance (THE CREW), 0 = card 01 centred … 6 = card 07, beyond = outro. */
+  /** The orbit coordinate: < 0 the entrance (THE CREW), 0 = card 01 centred … 6 = card 07, the last. */
   c: -0.35,
+  /** How far the camera has gone on from the last card as the picture lets go (cards: components/experience/JourneyEnds). */
+  sink: 0,
   /** dc/dt (cards per second), smoothed at the camera's rate (bank, particles). */
   cVel: 0,
   /** The orbit follower's own velocity (critically damped; the primary response). */
@@ -155,17 +157,4 @@ export const teamsFrame = {
 export function teamsWorldActive() {
   const state = teams().state;
   return teamsFrame.inside || state === 'portalEntering' || state === 'portalExiting';
-}
-
-type Listener = () => void;
-const rectListeners = new Set<Listener>();
-/** Subscribe to per-frame updates of teamsFrame.cardRect (fires after the camera is placed). */
-export function onCardRect(l: Listener) {
-  rectListeners.add(l);
-  return () => {
-    rectListeners.delete(l);
-  };
-}
-export function emitCardRect() {
-  for (const l of rectListeners) l();
 }

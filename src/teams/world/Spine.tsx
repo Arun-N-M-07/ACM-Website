@@ -29,11 +29,13 @@ import {
   TubeGeometry,
   Vector3,
 } from 'three';
+import { QUALITY } from '@/config/quality';
 import { smoothstep } from '@/systems/camera/pose';
 import { useDisposable } from '@/systems/performance/useDisposable';
 import { teamsFrame, teamsWorldActive } from '../state';
 import { useExperience } from '@/store/experience';
 import { cardY, O, spineAxis, type Composition } from '../layout';
+import { lean, unsmoothed } from './lean';
 import { filamentPoints, spineGeometry } from './spineGeometry';
 
 const _ax = new Vector3();
@@ -58,7 +60,7 @@ vec2 twistXZ(vec2 xz, float y, vec2 cs) {
 }
 `;
 
-function spineMaterial(env: Texture | null) {
+function spineMaterial(env: Texture | null, small: boolean) {
   const mat = new MeshPhysicalMaterial({
     color: new Color('#cbc5d9'),
     metalness: 0.68,
@@ -101,8 +103,9 @@ function spineMaterial(env: Texture | null) {
           gl_FragColor.rgb *= 1.0 + uEmph * (0.32 * band - 0.28 * (1.0 - band));
         }`,
       );
+    if (small) lean(shader);
   };
-  mat.customProgramCacheKey = () => 'teams-spine-v3';
+  mat.customProgramCacheKey = () => (small ? 'teams-spine-lean' : 'teams-spine-v3');
   return { mat, uniforms };
 }
 
@@ -118,8 +121,9 @@ export function Spine({ env, comp }: { env: Texture | null; comp: Composition })
     };
   }, []);
 
+  const small = useExperience((s) => QUALITY[s.quality].lens === 'single');
   const res = useDisposable(() => {
-    const { mat, uniforms } = spineMaterial(env);
+    const { mat, uniforms } = spineMaterial(env, small);
     const curve = new CatmullRomCurve3(filamentPoints(), false, 'centripetal');
     const tube = new TubeGeometry(curve, 640, 0.012, 5, false);
     const thread = new MeshBasicMaterial({ color: new Color('#83bbff').multiplyScalar(1.3), transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false });
@@ -135,7 +139,7 @@ export function Spine({ env, comp }: { env: Texture | null; comp: Composition })
     const bead = new SphereGeometry(0.035, 10, 8);
     const beadMat = new MeshBasicMaterial({ color: new Color('#eef5ff').multiplyScalar(2), toneMapped: false });
     return { mat, uniforms, curve, tube, thread, bead, beadMat };
-  }, [env]);
+  }, [env, small]);
   const bead = useRef<Group>(null);
   const beadT = useRef(0);
 
@@ -187,7 +191,7 @@ export function Spine({ env, comp }: { env: Texture | null; comp: Composition })
 
   return (
     <group ref={group} name="spine">
-      {geo && <mesh geometry={geo} material={res.mat} frustumCulled={false} />}
+      {geo && <mesh geometry={geo} material={res.mat} frustumCulled={false} {...(small ? { onBeforeRender: unsmoothed } : null)} />}
       <mesh geometry={res.tube} material={res.thread} frustumCulled={false} />
       <group ref={bead}>
         <mesh geometry={res.bead} material={res.beadMat} />

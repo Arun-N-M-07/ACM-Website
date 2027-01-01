@@ -16,7 +16,7 @@
  * so the camera always arcs around the ring instead of cutting through it.
  */
 import { Vector3 } from 'three';
-import { CAMERA_STATES } from '@/config/camera';
+import { portalStates } from '@/config/camera';
 import { PORTAL } from '@/config/world';
 import { clamp01, easeOutCubic, lerp, lerpAngle, lerpPose, smoothstep, type CameraPose } from '@/systems/camera/pose';
 import { C_ENTRY, DWELL_SLOPE, ENTRY_Z, cardAngle, cardCenter, cardRadius, cardY, spineAxis, LAST, O, type Composition } from './layout';
@@ -51,23 +51,19 @@ export function shotToPose(s: Shot, out: CameraPose) {
   out.pitch = Math.atan2(dy, Math.hypot(dx, dz));
   out.roll = s.roll;
   out.fov = s.fov;
+  out.shift = 0;
   return out;
 }
 
 const frac = (x: number) => x - Math.floor(x);
-const _a = new Vector3();
 const _b = new Vector3();
 
 /**
  * The orbit: where the camera stands for orbit coordinate `c`.
- * c < 0 is the establishing approach, 0..5 the cards, > 5 the pull-back.
+ * c < 0 is the establishing approach, 0..LAST the cards, and past the last one a little further round and down the spine, as it goes out of sight (teamsFrame.sink).
  */
 export function orbitShot(c: number, comp: Composition, out: Shot) {
   if (c < 0) return entryShotAt(c, comp, out);
-  // Past the last card the camera does not move on — no pull-back, no travel: it stays on the last
-  // card, exactly as it came to rest there, while the scroll carries the world into the mist
-  // (JourneyLoop, fx.mist).
-  if (c > LAST) c = LAST;
   const onCards = c >= 0 && c <= LAST ? 1 : 0;
   // Between two cards the camera eases back a little, then in again: a breath.
   const breath = onCards * Math.sin(Math.PI * frac(c)) ** 2 * (comp.portrait ? 0.35 : 0.5);
@@ -216,16 +212,6 @@ export const FOCUS_PUSH = 0.55;
 export const BEYOND_EYE = 0.9;
 /** The lens once through the card. */
 export const beyondFov = (comp: Composition) => (comp.portrait ? 64 : 52);
-
-/** Settled just through the card, looking on towards the spine. */
-export function focusShot(k: number, comp: Composition, out: Shot) {
-  const a = cardAngle(k);
-  cardCenter(k, comp, out.pos, FOCUS_PUSH - BEYOND_EYE);
-  out.target.set(out.pos.x - Math.sin(a) * 4, out.pos.y, out.pos.z - Math.cos(a) * 4);
-  out.fov = beyondFov(comp);
-  out.roll = 0;
-  return out;
-}
 
 /** Where each key falls on the focus scalar (key 2 moves with the distances: see entryShot). */
 const ENTRY_U = [0, 0.14, 0.5, 0.8, 1];
@@ -419,7 +405,7 @@ export const EXIT_CROSS = 0.6;
 
 const plunge = (u: number) => 0.3 * u + 0.7 * u * u * u;
 
-const _membrane: CameraPose = { x: MEMBRANE.x, y: MEMBRANE.y, z: MEMBRANE.z, yaw: 0, pitch: 0, roll: 0, fov: 104 };
+const _membrane: CameraPose = { x: MEMBRANE.x, y: MEMBRANE.y, z: MEMBRANE.z, yaw: 0, pitch: 0, roll: 0, fov: 104, shift: 0 };
 const _t = makeShot();
 
 /**
@@ -465,8 +451,9 @@ export function travelOutPose(t: number, from: Shot, tunnel: TunnelFrame, comp: 
   }
   // Out of the membrane backwards, braking to stand before the portal again.
   const u = easeOutCubic((t - EXIT_CROSS) / (1 - EXIT_CROSS));
-  lerpPose(_membrane, CAMERA_STATES.portalStand, u, out);
-  out.fov = lerp(104, CAMERA_STATES.portalStand.fov, u);
+  const { stand } = portalStates(comp.aspect);
+  lerpPose(_membrane, stand, u, out);
+  out.fov = lerp(104, stand.fov, u);
   return out;
 }
 

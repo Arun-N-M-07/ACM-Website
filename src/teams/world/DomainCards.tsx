@@ -22,7 +22,7 @@
  */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import { Color, CylinderGeometry, ExtrudeGeometry, type Group, Matrix4, type Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Shape, type Texture, Vector2, Vector3 } from 'three';
+import { Color, CylinderGeometry, ExtrudeGeometry, type Group, Matrix4, type Mesh, MeshPhysicalMaterial, MeshStandardMaterial, ShaderChunk, Shape, type Texture, Vector2, Vector3 } from 'three';
 import { QUALITY } from '@/config/quality';
 import { DOMAIN_COUNT, TEAM_DOMAINS, type TeamDomain } from '@/content/teams';
 import { useExperience } from '@/store/experience';
@@ -31,10 +31,13 @@ import { useDisposable } from '@/systems/performance/useDisposable';
 import { fontsReady, makeCanvas, toTexture } from '@/systems/textures/typeset';
 import { FOCUS_PUSH } from '../camera';
 import { cardPick } from '../controller';
+import { ICE } from '../ice/config';
+import { BARED, iceGlass, iceUniforms } from '../ice/glass';
 import { cardAngle, cardCenter, cardY, O, spineAxis, type Composition } from '../layout';
 import { stepSpring } from '../pointer';
 import { teamsFrame, teamsWorldActive } from '../state';
 import { drawCardFace } from './cardFace';
+import { lean, swap } from './lean';
 
 function roundedRect(w: number, h: number, r: number) {
   const s = new Shape();
@@ -54,6 +57,18 @@ export const appearAt = (i: number, arrival: number) => {
   const start = 0.3 + (i / Math.max(1, DOMAIN_COUNT - 1)) * 0.35;
   return smoothstep(start, start + 0.2, arrival);
 };
+
+/**
+ * What lies behind the glass, where the cursor's wave has taken the frost off (`bare`: ice/glass): seen sharp, under a veil of what it was
+ * (`frosted`: how rough). Seen sharp it needs none of the care three takes with a blur, so this costs no more than the frost does.
+ */
+const BEHIND = swap(
+  ShaderChunk.transmission_pars_fragment,
+  'return textureBicubic( transmissionSamplerMap, fragCoord.xy, lod );',
+  `if (bare <= 0.0) return textureBicubic( transmissionSamplerMap, fragCoord.xy, lod );
+		vec4 sharp = lod < 1.5 ? textureLod( transmissionSamplerMap, fragCoord.xy, lod ) : textureBicubic( transmissionSamplerMap, fragCoord.xy, lod );
+		return mix( sharp, textureLod( transmissionSamplerMap, fragCoord.xy, log2( transmissionSamplerSize.x ) * applyIorToRoughness( frosted, ior ) ), ${ICE.frost.veil.toFixed(3)} * bare );`,
+);
 
 /** The print's colour (bone), before the coat. */
 const INK = new Color('#f4f1ea');
@@ -92,6 +107,7 @@ function DomainCard({ d, i, comp, env, geo }: { d: TeamDomain; i: number; comp: 
   const wasActive = useRef(false);
   const quality = useExperience((s) => s.quality);
   const scale = QUALITY[quality].textureScale;
+  const small = QUALITY[quality].lens === 'single';
 
   const tex = useDisposable(() => {
     const w = Math.round((comp.portrait ? 900 : 1280) * Math.max(0.6, scale));
@@ -108,7 +124,7 @@ function DomainCard({ d, i, comp, env, geo }: { d: TeamDomain; i: number; comp: 
       metalness: 0,
       roughness: frost,
       // Every tier frosts (the low tier renders the transmission at half resolution — it's blurred anyway).
-      transmission: quality === 'high' ? 0.9 : quality === 'medium' ? 0.86 : 0.84,
+      transmission: quality === 'medium' ? 0.86 : quality === 'low' ? 0.84 : 0.9,
       thickness: 0.8,
       ior: 1.5,
       attenuationColor: tone.clone().lerp(new Color('#ffffff'), 0.4),
@@ -133,6 +149,7 @@ function DomainCard({ d, i, comp, env, geo }: { d: TeamDomain; i: number; comp: 
       /** The card's commit: its edges catch the light as it comes forward. */
       uCommit: { value: 0 },
       uTone: { value: new Color(d.tone) },
+      ...iceUniforms(),
     };
     glass.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -207,11 +224,25 @@ material.specularColor *= 1.0 - 0.9 * opened;`,
           `#include <transmission_fragment>
 totalDiffuse = mix(totalDiffuse, uInk * uInkLight, inkA);`,
         );
+      if (small) lean(shader);
+      // Where the cursor's wave has been, the frost is not (ice).
+      else
+        shader.fragmentShader = shader.fragmentShader
+          .replace('varying vec3 vCardP;', `varying vec3 vCardP;\n${BARED}`)
+          .replace('roughnessFactor = mix(roughnessFactor, 0.55, inkA);', `bare = uIce > 0.5 ? bared(vCardP.xy) : 0.0;\nfrosted = roughnessFactor;\nroughnessFactor = mix(mix(roughnessFactor, ${ICE.frost.bare.toFixed(3)}, bare), 0.55, inkA);`)
+          .replace('#include <transmission_pars_fragment>', `float bare = 0.0, frosted = 1.0;\n${BEHIND}`);
     };
-    glass.customProgramCacheKey = () => 'teams-card-v5';
+    glass.customProgramCacheKey = () => (small ? 'teams-card-lean' : 'teams-card-v8');
     const mountMaterial = new MeshStandardMaterial({ color: '#5f676a', metalness: 0.75, roughness: 0.34, envMap: env, envMapIntensity: 0.9 });
     return { glass, uniforms, mountMaterial, base: glass.color.clone(), frost, transmission: glass.transmission };
-  }, [d.tone, i, quality, env, tex, comp.cardW, comp.cardH]);
+  }, [d.tone, i, quality, small, env, tex, comp.cardW, comp.cardH]);
+
+  useEffect(() => {
+    if (!small) iceGlass[i] = mats.uniforms;
+    return () => {
+      iceGlass[i] = null;
+    };
+  }, [i, mats, small]);
 
   useEffect(() => {
     let alive = true;

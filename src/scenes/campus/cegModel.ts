@@ -103,8 +103,6 @@ function pointInRing(ring: V2[], x: number, z: number) {
   return inside;
 }
 
-const solid = (x: number, z: number) => pointInRing(CEG_OUTER, x, z) && !pointInRing(CEG_INNER, x, z);
-
 /** A face frame along an edge: origin a, unit direction u, outward normal n, facing yaw. */
 interface Face {
   ax: number;
@@ -553,10 +551,4 @@ export function buildCegModel(detail: Detail = { mullions: true, clerestory: tru
     clocks,
     sign,
   };
-}
-
-/** Simplified massing (miniature in the core): body, roofs, tower and dome. */
-export function buildCegMassing() {
-  const m = buildCegModel({ mullions: false, clerestory: false });
-  return { mass: m.mass, roofs: m.roofs, dome: merge([m.dome, m.drum]), porch: m.porchWalls };
 }

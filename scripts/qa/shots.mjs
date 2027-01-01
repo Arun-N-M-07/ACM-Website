@@ -12,7 +12,7 @@
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const [, , url = 'http://localhost:3100', out = '/tmp/acm-shots', list = '0,0.1,0.2'] = process.argv;
+const [, , url = 'http://localhost:3100/journey', out = '/tmp/acm-shots', list = '0,0.1,0.2'] = process.argv;
 const width = Number(process.env.W ?? 1600);
 const height = Number(process.env.H ?? 1000);
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

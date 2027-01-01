@@ -59,7 +59,7 @@ const tint = colorTrack([
 export function Motes() {
   const quality = useExperience((s) => s.quality);
   const reduced = useExperience((s) => s.reducedMotion);
-  const count = quality === 'high' ? 1400 : quality === 'medium' ? 900 : 450;
+  const count = quality === 'high' ? 1400 : quality === 'low' ? 450 : 900;
   const mesh = useRef<Mesh>(null);
 
   const res = useDisposable(() => {

@@ -33,7 +33,7 @@ async function boot(name, width, height, { touch = false, reduced = false } = {}
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/audio/')) errors.push(`${name}: ${r.status()} ${r.url()}`); });
-  await page.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
   await sleep(600);
   await page.click('[aria-label="Enter silently"]');
@@ -232,7 +232,9 @@ async function desktop() {
 
   // Keyboard: a bay by Tab, in by Enter, out by Esc, and focus back at the bay.
   await toHub(page);
-  await page.evaluate(() => document.querySelectorAll('.evx-bay')[2].focus());
+  // (By the key itself, from the bay before it: it is the key that takes over from a mouse left lying on the wall.)
+  await page.evaluate(() => document.querySelectorAll('.evx-bay')[1].focus());
+  await page.keyboard.press('Tab');
   await sleep(500);
   s = await snap(page);
   check(s.hover === 2 && s.lit[2] > 0.8, `${name}: keyboard focus lights a bay`, s.hover);
@@ -253,7 +255,8 @@ async function desktop() {
     await sleep(200);
     tr = await record(page, async () => {
       await page.mouse.click(c.x, c.y);
-      await sleep(600);
+      // (A quarter of the way through the approach's 3.2 seconds, which start gently.)
+      await sleep(800);
       for (let k = 0; k < 30; k++) { await page.mouse.wheel({ deltaY: -120 }); await sleep(30); }
       await sleep(2500);
     });
@@ -411,6 +414,17 @@ async function phone(name, width, height) {
   s = await snap(page);
   check(s.view.unfold > 0.99 && s.view.read > 0.05, `${name}: swiping — the record risen over the room, and read`, s.view);
   await page.screenshot({ path: `${out}/${name}-record.png` });
+  // The way back stays at the top of the screen: pressed where the reading has got to. And in again.
+  tr = await record(page, async () => {
+    await (await page.$('.evx-toplink')).tap();
+    await until(page, () => { const s = window.__acm.events.snapshot(); return !s.visiting && s.view.hub > 0.99; }, null, 12000);
+  }, 200);
+  cut = cuts(tr, { label: `${name} back, half-way` });
+  s = await snap(page);
+  check(!cut && !s.visiting && s.view.hub > 0.99, `${name}: the way back is there half-way down the record, and leads to the matrix`, cut);
+  await sleep(600);
+  await page.touchscreen.tap(c.x, c.y);
+  await until(page, () => window.__acm.events.snapshot().view.play > 0.999, null, 15000);
   // To the end, and the choice by touch.
   await page.evaluate(() => window.__acm.jump(window.__acm.events.wall));
   await sleep(1800);
@@ -477,17 +491,26 @@ async function cycles() {
   const m1 = await page.evaluate(() => ({ ...window.__acm.memory(), dom: document.getElementsByTagName('*').length }));
   check(m1.geometries <= m0.geometries + 4 && m1.textures <= m0.textures + 4 && m1.programs <= m0.programs, `${name}: ten visits and returns — GPU resources steady`, { m0, m1 });
   check(Math.abs(m1.dom - m0.dom) < 60, `${name}: …and the page's own elements`, { d0: m0.dom, d1: m1.dom });
-  // Events → the Crew → the loop, twice.
+  // Events → the Crew → its last card, where it holds → the beginning again, from Explore, twice.
   for (let n = 0; n < 2; n++) {
     await toHub(page);
     await page.click('.evx-crew-btn');
     await until(page, () => window.__acm.teams.snapshot().state === 'portalIdle', null, 12000);
     await page.evaluate(() => window.__acm.teams.enter());
     await until(page, () => window.__acm.teams.snapshot().state === 'teamsActive', null, 15000);
-    await page.evaluate(() => window.__acm.jump(1));
-    await sleep(3500);
+    // (Arrived, the page is put where the first card is: only then on to the end.)
+    await sleep(1200);
+    await page.evaluate(() => window.__acm.teams.domain(6));
+    check(await until(page, () => window.__acm.teams.snapshot().inside && Math.abs(window.__acm.teams.snapshot().c - 6) < 0.02 && window.__acm.passage.k === 0, null, 5000), `${name}: the last card (${n + 1})`);
+    await sleep(500);
+    await page.keyboard.press('m');
+    await page.waitForSelector('.index-chapters');
+    await page.click('.index-chapters li:first-child button');
+    await until(page, () => !window.__acm.teams.snapshot().inside && window.__acm.fx.fade < 0.01, null, 12000);
+    // (The rooms at the far end of the corridor are put away a moment later.)
+    await sleep(3000);
     const w = await page.evaluate(() => ({ p: window.__acm.progress.value, inside: window.__acm.teams.snapshot().inside, e: window.__acm.events.snapshot() }));
-    check(!w.inside && w.p < 0.1 && !w.e.visiting && w.e.selected === -1, `${name}: Events → Crew → the loop (${n + 1}) leaves nothing behind`, w);
+    check(!w.inside && w.p < 0.1 && !w.e.visiting && w.e.selected === -1, `${name}: Events → Crew → the beginning again (${n + 1}) leaves nothing behind`, w);
   }
   const m2 = await page.evaluate(() => ({ ...window.__acm.memory(), dom: document.getElementsByTagName('*').length }));
   notes.push(`memory: start ${JSON.stringify(m0)} · after visits ${JSON.stringify(m1)} · after two loops ${JSON.stringify(m2)}`);
@@ -515,3 +538,5 @@ for (const f of failures) console.log('FAIL', f);
 for (const e of errors) console.log('ERROR', e);
 for (const n of notes) console.log('NOTE', n);
 process.exitCode = failures.length || errors.length ? 1 : 0;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

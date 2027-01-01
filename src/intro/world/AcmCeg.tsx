@@ -31,12 +31,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useRef } from 'react';
 import { BufferAttribute, type BufferGeometry, Color, ExtrudeGeometry, type Group, type Mesh, Path, type PerspectiveCamera, ShaderMaterial, Shape, Vector2, Vector3 } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CHAPTERS } from '@/config/timeline';
 import { useDisposable } from '@/systems/performance/useDisposable';
 import { ACM_CEG, introCameraAt, portraitOpen } from '../camera';
 import { look } from '../look';
 import { introFrame } from '../state';
-import { ease, ease5, introChapterAt, T } from '../timeline';
+import { ease, ease5, T } from '../timeline';
 import { WORDMARK, WORDMARK_TRACKING, type WordmarkGlyph } from './acmWordmark';
 import { CLOUD_TOP } from './Clouds';
 
@@ -63,24 +62,6 @@ const HOLD = (() => {
  * — so the brightest of the cloud it lights rises from under the name, not straight behind its letters.
  */
 const LIGHT_FROM_DASH = new Vector3(0, -24, -50);
-
-/** The chapter rail's row for the chapter the name stands in (its label is shown while the name is). */
-const RAIL_ROW = CHAPTERS.findIndex((c) => c.id === introChapterAt(T.acmCeg));
-
-/**
- * How much of the frame's width the name, centred in it, may take and still stand clear of the chapter
- * rail's type: from where the label of its chapter begins. Infinity where the rail is hidden (small
- * landscape screens); null before the rail has come up.
- */
-function railShare(width: number) {
-  const rail = document.querySelector('.rail');
-  if (!rail) return null;
-  const label = rail.querySelectorAll('li')[RAIL_ROW]?.querySelector('.label');
-  const r = label?.getBoundingClientRect();
-  if (!r || !r.width) return Infinity;
-  const gap = Math.max(24, width * 0.02);
-  return (2 * (r.left - gap - width / 2)) / width;
-}
 
 /** A glyph's ink, left and right (cap units, from its origin). */
 function inkX(g: WordmarkGlyph) {
@@ -316,8 +297,6 @@ void main() {
 
 export function AcmCeg() {
   const portrait = useThree((s) => s.size.width / Math.max(1, s.size.height) < 0.9);
-  // (The rail is fixed: it is measured once it is up, and again only after a resize.)
-  const rail = useRef({ share: Infinity, w: 0, h: 0 });
   const group = useRef<Group>(null);
   const letters = useRef<(Mesh | null)[]>([]);
 
@@ -362,7 +341,7 @@ export function AcmCeg() {
     return { placed, geos, mat, uniforms, span: (hi - lo) * CAP, foot, dash };
   }, [portrait]);
 
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera }) => {
     const g = group.current;
     if (!g) return;
     const t = introFrame.t;
@@ -373,17 +352,10 @@ export function AcmCeg() {
     // Fitted to the frame (stacked on a portrait screen): its widest line takes no more of the
     // frame's width, as seen from where the camera holds it (with the lens it holds it with, so the
     // name — and the cloud round it — never change size as the camera comes in), than leaves it clear
-    // of the edges and of the chapter rail at the right (on a phone turned sideways, or a tablet,
-    // the rail takes more of the frame than on a desktop) — huge on any screen, never cut. (Never
-    // enlarged past its size.)
-    const R = rail.current;
-    if (R.w !== size.width || R.h !== size.height) {
-      const measured = railShare(size.width);
-      if (measured !== null) Object.assign(R, { share: measured, w: size.width, h: size.height });
-    }
+    // of the edges — huge on any screen, never cut. (Never enlarged past its size.)
     const cam = camera as PerspectiveCamera;
     const tanH = Math.tan((HOLD.fov * Math.PI) / 360) * portraitOpen(cam.aspect) * cam.aspect;
-    const share = Math.min(portrait ? 0.84 : 0.73, R.share);
+    const share = portrait ? 0.84 : 0.73;
     const scale = Math.min(1, (share * 2 * HOLD.distance * tanH) / res.span);
     g.scale.setScalar(scale);
     // The light lies in the cloud behind the name (the world's gold is placed by it).

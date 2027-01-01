@@ -59,7 +59,7 @@ async function run(w, h, touch) {
   await p.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await p.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
+  await p.goto(`${base}/journey?debug`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.loader[data-state="ready"]', { timeout: 240000 });
   await p.click('[aria-label="Enter silently"]'); await wait(1000);
   const overlap = await geometry(p); data.push({ name, overlap });
@@ -152,3 +152,5 @@ writeFileSync(`${out}/results.json`, JSON.stringify({ passed, failures, errors, 
 console.log(`${passed.length} passed; ${failures.length} failed; ${errors.length} browser errors`);
 for (const f of failures) console.log('FAIL', f);
 process.exitCode = failures.length || errors.length ? 1 : 0;
+// (Said: it needn't wait for the browser to have gone.)
+process.exit(process.exitCode ?? 0);

@@ -6,7 +6,8 @@
  * tree canopy scattered everywhere they aren't — as seen from the air over
  * Guindy. All of it merges to a handful of draw calls.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -14,6 +15,7 @@ import {
   Color,
   CylinderGeometry,
   ExtrudeGeometry,
+  type FogExp2,
   IcosahedronGeometry,
   type InstancedMesh,
   Matrix4,
@@ -28,10 +30,12 @@ import {
 } from 'three';
 import { QUALITY } from '@/config/quality';
 import { CAMPUS } from '@/config/world';
+import { unhurried } from '@/experience/backstage';
 import { rng } from '@/lib/random';
 import { experience, useExperience } from '@/store/experience';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { merge, paint, place } from '@/systems/geometry/build';
-import { useDisposable } from '@/systems/performance/useDisposable';
+import { disposeDeep, useDisposable } from '@/systems/performance/useDisposable';
 import { makeCanvas, toTexture } from '@/systems/textures/typeset';
 import { ModelSlot } from '../shared/ModelSlot';
 import { type CampusData, GridIndex, loadCampus, pointInRing } from './campusData';
@@ -134,7 +138,19 @@ interface Built {
   palms: { x: number; z: number; h: number; lean: number }[];
 }
 
-function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Built {
+/** A ring, and the box it is in: a point outside the box needn't be tried against the ring. */
+const boxed = (ring: [number, number][]) => {
+  const xs = ring.map((p) => p[0]);
+  const zs = ring.map((p) => p[1]);
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const z0 = Math.min(...zs);
+  const z1 = Math.max(...zs);
+  return (x: number, z: number) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && pointInRing(ring, x, z);
+};
+
+/** (In steps: it yields wherever it may be put down, for experience/backstage's `unhurried`.) */
+function* buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Generator<void, Built> {
   const r = rng(1794);
   const walls: BufferGeometry[] = [];
   const roofs: BufferGeometry[] = [];
@@ -163,7 +179,9 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
       z1 = Math.max(z1, z);
     }
     blockers.insert(b.p, x0 - 2, z0 - 2, x1 + 2, z1 + 2);
+    if (walls.length % 12 === 0) yield;
   }
+  yield;
 
   // Roads: ribbons with rounded joints.
   const roadGeos: BufferGeometry[] = [];
@@ -190,7 +208,9 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
       roadIndex.insert({ a, b: bb, w: road.w }, Math.min(a[0], bb[0]) - road.w, Math.min(a[1], bb[1]) - road.w, Math.max(a[0], bb[0]) + road.w, Math.max(a[1], bb[1]) + road.w);
     }
     for (const p of road.p) roadGeos.push(paint(place(new CircleGeometry(road.w / 2, 10), { position: [p[0], y - 0.002, p[1]], rotation: [-Math.PI / 2, 0, 0] }), col));
+    if (roadGeos.length % 6 === 0) yield;
   }
+  yield;
 
   // Grounds.
   const AREA: Record<string, { c: string; y: number; blocks: boolean }> = {
@@ -206,7 +226,7 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     pool: { c: '#3f8fb0', y: 0.09, blocks: true },
   };
   const areaGeos: BufferGeometry[] = [];
-  const areaBlockers: [number, number][][] = [];
+  const areaBlockers: ((x: number, z: number) => boolean)[] = [];
   for (const a of data.areas) {
     const spec = AREA[a.k];
     if (!spec) continue;
@@ -220,7 +240,8 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     g.rotateX(-Math.PI / 2);
     g.translate(0, spec.y, 0);
     areaGeos.push(paint(g, spec.c));
-    if (spec.blocks) areaBlockers.push(a.p);
+    if (spec.blocks) areaBlockers.push(boxed(a.p));
+    yield;
   }
 
   // Trees: dense canopy wherever nothing else is, thinning with distance.
@@ -235,7 +256,8 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     return false;
   };
   const inBuilding = (x: number, z: number) => blockers.query(x, z).some((ring) => pointInRing(ring, x, z));
-  const inMain = (x: number, z: number) => pointInRing(CEG_OUTER, x, z) && !pointInRing(CEG_INNER, x, z);
+  const inOuter = boxed(CEG_OUTER);
+  const inMain = (x: number, z: number) => inOuter(x, z) && !pointInRing(CEG_INNER, x, z);
   const inGarden = (x: number, z: number) => x > GARDEN.x0 - 1 && x < GARDEN.x1 + 1 && z > GARDEN.z0 - 1 && z < GARDEN.z1 + 1;
   const trees: Built['trees'] = [];
   const greens = ['#3e5c2b', '#48672f', '#53723a', '#35502a', '#5a773b', '#415f33', '#4d6a2c'];
@@ -250,13 +272,16 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
       candidates.push({ x: px, z: pz, w: (1.25 - d / CAMPUS.radius) * r() });
     }
   candidates.sort((a, b) => b.w - a.w);
+  yield;
+  let tried = 0;
   for (const c of candidates) {
     if (trees.length >= treeCap) break;
+    if (++tried % 300 === 0) yield;
     const { x, z } = c;
     if (inMain(x, z) || inGarden(x, z) || inBuilding(x, z) || near(x, z)) continue;
     // Keep procedural crowns out of the opening camera's immediate flight envelope.
     if (Math.abs(x) < 9 && z > GARDEN.z1 && z < GARDEN.z1 + 24) continue;
-    if (areaBlockers.some((ring) => pointInRing(ring, x, z))) continue;
+    if (areaBlockers.some((inside) => inside(x, z))) continue;
     // Keep the forecourt mostly open.
     if (x > -60 && x < 60 && z > 6 && z < 31 && r() > 0.12) continue;
     const flowering = r();
@@ -279,7 +304,13 @@ function buildCampus(data: CampusData, treeCap: number, lowDetail: boolean): Bui
     palms.push({ x: side * (GARDEN.x1 - 2.5 - r() * 3), z, h: 9 + r() * 4, lean: (r() - 0.5) * 0.25 });
   }
 
-  return { walls: merge(walls, true), roofs: merge(roofs, true), roads: merge(roadGeos, true), areas: merge(areaGeos, true), trees, palms };
+  const allWalls = merge(walls, true);
+  yield;
+  const allRoofs = merge(roofs, true);
+  yield;
+  const allRoads = merge(roadGeos, true);
+  yield;
+  return { walls: allWalls, roofs: allRoofs, roads: allRoads, areas: merge(areaGeos, true), trees, palms };
 }
 
 function canopyGeometry() {
@@ -290,6 +321,63 @@ function canopyGeometry() {
     place(new IcosahedronGeometry(0.58, 1), { position: [0.1, 0.35, -0.5] }),
   ]);
 }
+
+/**
+ * The same crown for the few trees the camera walks under, where the plain one is a handful of flat sides across half
+ * of an upright screen: many more of them, moved in and out into clumps of leaves.
+ */
+function closeCanopyGeometry() {
+  const clumps = (x: number, y: number, z: number) =>
+    0.075 * Math.sin(x * 5.1 + 1.3 * Math.sin(y * 3.7)) * Math.sin(y * 4.6 + 1.1 * Math.sin(z * 4.1)) * Math.sin(z * 5.3 + 1.2 * Math.sin(x * 3.9)) +
+    0.05 * Math.sin(x * 11.3 + 2.1) * Math.sin(y * 10.1 + 0.7) * Math.sin(z * 12.7 + 1.9) +
+    0.03 * Math.sin(x * 23.9) * Math.sin(y * 21.7 + 1.1) * Math.sin(z * 26.3 + 0.4);
+  const crown = merge([
+    new IcosahedronGeometry(1, 8),
+    place(new IcosahedronGeometry(0.72, 6), { position: [0.62, -0.22, 0.28] }),
+    place(new IcosahedronGeometry(0.66, 6), { position: [-0.55, -0.12, -0.38] }),
+    place(new IcosahedronGeometry(0.58, 5), { position: [0.1, 0.35, -0.5] }),
+  ]);
+  const p = crown.getAttribute('position') as BufferAttribute;
+  const n = crown.getAttribute('normal') as BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const k = clumps(p.getX(i), p.getY(i), p.getZ(i)) * 1.7;
+    p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k);
+  }
+  const whole = mergeVertices(crown.deleteAttribute('uv').deleteAttribute('normal'), 1e-3);
+  crown.dispose();
+  whole.computeVertexNormals();
+  return whole;
+}
+
+/** …and for a tree a street away or more: rounded still, with a third of the sides, and its corners shared. */
+function farCanopyGeometry() {
+  const ball = (r: number, detail: number, at: [number, number, number]) => {
+    const g = mergeVertices(new IcosahedronGeometry(r, detail).deleteAttribute('uv').deleteAttribute('normal'));
+    const n = g.getAttribute('position').clone() as BufferAttribute;
+    for (let i = 0; i < n.array.length; i++) n.array[i] /= r;
+    g.setAttribute('normal', n);
+    return place(g, { position: at });
+  };
+  const all = [ball(1, 1, [0, 0, 0]), ball(0.72, 0, [0.62, -0.22, 0.28]), ball(0.66, 0, [-0.55, -0.12, -0.38]), ball(0.58, 0, [0.1, 0.35, -0.5])];
+  const whole = mergeGeometries(all);
+  all.forEach((g) => g.dispose());
+  return whole;
+}
+
+/** How far from the camera's path a tree is (m): the walk up the garden to the light-well, and the climb over it. */
+function fromPath(x: number, z: number) {
+  const k = Math.max(0, Math.min(1, (z - CAMPUS.well.z) / 110));
+  return Math.hypot(x + 7 * k, z - (CAMPUS.well.z + 110 * k));
+}
+/** Nearer the path than this a tree has every side it can; than this, the plain crown's; past it, fewer. */
+const CLOSE_TREES = 26;
+const NEAR_TREES = 95;
+/** The far trees go by where they lie, a ring and a part of it: those behind the camera, or lost in the mist, aren't drawn. */
+const SECTORS = 10;
+const RINGS = 260;
+const partOf = (x: number, z: number) => Math.floor(((Math.atan2(z - 60, x) + Math.PI) / (Math.PI * 2)) * SECTORS) % SECTORS + (Math.hypot(x, z - 60) > RINGS ? SECTORS : 0);
+/** What is this far off (in the film's haze, density × distance) is the haze's own colour, to less than one part in five hundred. */
+const LOST = 2.5;
 
 function palmFrondGeometry() {
   // Eight drooping fronds, each a folded quad strip.
@@ -326,7 +414,22 @@ function ProceduralCampus() {
     };
   }, []);
 
-  const built = useDisposable(() => (data ? buildCampus(data, q.trees, quality === 'low') : null), [data, q.trees, quality]);
+  const [built, setBuilt] = useState<Built | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    let made: Built | null = null;
+    let alive = true;
+    void unhurried(buildCampus(data, q.trees, quality === 'low')).then((b) => {
+      if (!alive) return disposeDeep(b);
+      made = b;
+      setBuilt(b);
+    });
+    return () => {
+      alive = false;
+      setBuilt(null);
+      if (made) disposeDeep(made);
+    };
+  }, [data, q.trees, quality]);
   const res = useDisposable(() => {
     const facade = facadeTextures(q.textureScale);
     facade.map.repeat.set(1 / facade.tile, 1 / facade.tile);
@@ -340,8 +443,12 @@ function ProceduralCampus() {
       mFlat: new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
       mGround: new MeshStandardMaterial({ map: ground.texture, roughness: 1 }),
       groundGeo: groundWithWell(CAMPUS.groundSize),
-      canopy: canopyGeometry(),
+      // (Its corners shared, where every one of them counts: a fifth of the work, the same shape.)
+      canopy: q.farTrees ? mergeVertices(canopyGeometry().deleteAttribute('uv')) : canopyGeometry(),
+      closeCanopy: q.farTrees ? closeCanopyGeometry() : null,
+      farCanopy: q.farTrees ? farCanopyGeometry() : null,
       trunk: place(new CylinderGeometry(0.16, 0.3, 1, 6), { position: [0, 0.5, 0] }),
+      farTrunk: place(new CylinderGeometry(0.16, 0.3, 1, 4, 1, true), { position: [0, 0.5, 0] }),
       palmTrunk: place(new CylinderGeometry(0.14, 0.22, 1, 7, 4), { position: [0, 0.5, 0] }),
       frond: palmFrondGeometry(),
       mCanopy: new MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 }),
@@ -349,20 +456,32 @@ function ProceduralCampus() {
       mPalmTrunk: new MeshStandardMaterial({ color: '#8a7b64', roughness: 1 }),
       mFrond: new MeshStandardMaterial({ color: '#4f7a2e', roughness: 0.85, side: 2 }),
     };
-  }, [q.textureScale]);
+  }, [q.textureScale, q.farTrees]);
 
-  const trunks = useRef<InstancedMesh>(null);
-  const canopies = useRef<InstancedMesh>(null);
+  /** The trees, in the groups they are drawn in: all of them alike — or the close, the near, and the far ones by where they lie. */
+  const groves = useMemo(() => {
+    if (!built) return [];
+    const kinds = new Map<string, { key: string; crown: 'close' | 'plain' | 'far'; trees: number[] }>();
+    built.trees.forEach(({ x, z }, i) => {
+      const away = q.farTrees ? fromPath(x, z) : NEAR_TREES - 1;
+      const crown = away < CLOSE_TREES ? 'close' : away < NEAR_TREES ? 'plain' : 'far';
+      const key = crown === 'far' ? `far-${partOf(x, z)}` : crown;
+      if (!kinds.has(key)) kinds.set(key, { key, crown, trees: [] });
+      kinds.get(key)!.trees.push(i);
+    });
+    return [...kinds.values()];
+  }, [built, q.farTrees]);
+
+  const trunks = useRef<(InstancedMesh | null)[]>([]);
+  const canopies = useRef<(InstancedMesh | null)[]>([]);
   const palmTrunks = useRef<InstancedMesh>(null);
   const fronds = useRef<InstancedMesh>(null);
 
   useLayoutEffect(() => {
     if (!built) return;
-    const t = trunks.current;
-    const c = canopies.current;
     const pt = palmTrunks.current;
     const pf = fronds.current;
-    if (!t || !c || !pt || !pf) return;
+    if (!pt || !pf) return;
     const m = new Matrix4();
     const qn = new Quaternion();
     const s = new Vector3();
@@ -370,7 +489,13 @@ function ProceduralCampus() {
     const col = new Color();
     const up = new Vector3(0, 1, 0);
     const r = rng(5);
-    built.trees.forEach((tree, i) => {
+    /** Tree i's place: which grove it is drawn in, and where in it. */
+    const spot = new Map(groves.flatMap((g, k) => g.trees.map((i, at) => [i, [k, at]] as const)));
+    built.trees.forEach((tree, n) => {
+      const [k, i] = spot.get(n)!;
+      const t = trunks.current[k];
+      const c = canopies.current[k];
+      if (!t || !c) return;
       const trunkH = tree.h * 0.45;
       m.compose(p.set(tree.x, 0, tree.z), qn.identity(), s.set(1 + tree.r * 0.06, trunkH, 1 + tree.r * 0.06));
       t.setMatrixAt(i, m);
@@ -386,13 +511,27 @@ function ProceduralCampus() {
       m.compose(top, qn.setFromAxisAngle(up, i * 1.7), s.set(1.2, 1.2, 1.2));
       pf.setMatrixAt(i, m);
     });
-    for (const mesh of [t, c, pt, pf]) {
+    for (const mesh of [...trunks.current, ...canopies.current, pt, pf]) {
+      if (!mesh) continue;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    if (c.instanceColor) c.instanceColor.needsUpdate = true;
     experience().set({ campusReady: true });
-  }, [built]);
+  }, [built, groves]);
+
+  useFrame(({ scene, camera }) => {
+    if (!q.farTrees) return;
+    const density = (scene.fog as FogExp2 | null)?.density ?? 0;
+    groves.forEach((g, k) => {
+      const crowns = canopies.current[k];
+      const ball = crowns?.boundingSphere;
+      if (g.crown !== 'far' || !ball) return;
+      const shown = density * (ball.center.distanceTo(camera.position) - ball.radius) < LOST;
+      crowns.visible = shown;
+      if (trunks.current[k]) trunks.current[k].visible = shown;
+    });
+  });
 
   return (
     <group name="campus">
@@ -403,8 +542,12 @@ function ProceduralCampus() {
           <mesh geometry={built.roads} material={res.mFlat} receiveShadow />
           <mesh geometry={built.walls} material={res.mWalls} castShadow={q.shadows} receiveShadow />
           <mesh geometry={built.roofs} material={res.mFlat} castShadow={q.shadows} receiveShadow />
-          <instancedMesh ref={trunks} args={[res.trunk, res.mTrunk, built.trees.length]} castShadow={q.shadows} />
-          <instancedMesh ref={canopies} args={[res.canopy, res.mCanopy, built.trees.length]} castShadow={q.shadows} receiveShadow />
+          {groves.map((g, k) => (
+            <group key={g.key}>
+              <instancedMesh ref={(el) => void (trunks.current[k] = el)} args={[g.crown === 'far' ? res.farTrunk : res.trunk, res.mTrunk, g.trees.length]} castShadow={q.shadows && g.crown !== 'far'} />
+              <instancedMesh ref={(el) => void (canopies.current[k] = el)} args={[(g.crown === 'far' ? res.farCanopy : g.crown === 'close' ? res.closeCanopy : null) ?? res.canopy, res.mCanopy, g.trees.length]} castShadow={q.shadows && g.crown !== 'far'} receiveShadow />
+            </group>
+          ))}
           <instancedMesh ref={palmTrunks} args={[res.palmTrunk, res.mPalmTrunk, built.palms.length]} castShadow={q.shadows} />
           <instancedMesh ref={fronds} args={[res.frond, res.mFrond, built.palms.length]} castShadow={q.shadows} />
         </>

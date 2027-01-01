@@ -41,7 +41,7 @@
  * (story/paperOccluders).
  */
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   BackSide,
   BoxGeometry,
@@ -59,14 +59,17 @@ import {
   Vector3,
   WebGLRenderTarget,
 } from 'three';
+import { QUALITY, type QualityTier } from '@/config/quality';
 import { useExperience } from '@/store/experience';
 import { useDisposable } from '@/systems/performance/useDisposable';
 import { look } from '../look';
 import { introFrame } from '../state';
 import { T } from '../timeline';
 import { letterField, noise3D } from './gasFields';
+import { backstage, onStage, onView } from '@/experience/backstage';
 import { activePaper } from '../story/paperOccluders';
 import { CAN, dissolveAt, floodRadius, formAt, unstableAt, gasAmount, GROUND_Y, LETTERS, ROLL_AXLE, ROLL_FROM, rollAt, type RollState, smogOn, WORDS } from './layout';
+import { Quarters } from './quarters';
 import { LAMP, LAMP2 } from './RoadLamp';
 
 /** The volume around the camera: this far to each side, and from the road to this height. */
@@ -102,6 +105,8 @@ uniform vec3 uLamp, uLampCol, uLamp2, uLamp2Col, uSky, uFogCol, uGasDeep, uGasLi
 uniform float uMistD;
 uniform int uStepsA, uShadows;
 uniform int uDebug;
+uniform vec3 uDots;
+uniform float uRound, uFine;
 varying vec3 vWorld;
 
 float nz(vec3 p) { return texture(uNoise, p).r; }
@@ -330,7 +335,7 @@ void march(vec3 ro, vec3 rd, float t0, float t1, float jitter, inout vec3 acc, i
     float nearFade = smoothstep(0.3, 1.3, t);
     float mist = f.x * nearFade;
     float smoke = (f.y + f.z) * nearFade;
-    float ds = clamp(coarse / (1.0 + 14.0 * smoke), 0.035, coarse);
+    float ds = clamp(coarse / (1.0 + uFine * smoke), 0.035, coarse);
     ds = min(ds, t1 - t);
     float sigma = mist * 1.1 + smoke * 2.0;
     dbg += vec3(f.y, f.z, f.x) * nearFade * ds;
@@ -378,7 +383,8 @@ void main() {
   float t0 = bx.x;
   if (t1 <= t0) discard;
   // Interleaved-gradient jitter: an even pattern (no clumps of dots).
-  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // (Of the whole picture's dots: this may be a quarter of them, quarters.ts.)
+  float jitter = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy) * uDots.x + uDots.yz + 0.5, vec2(0.06711056, 0.00583715))) + uRound);
   vec3 acc = vec3(0.0);
   float trans = 1.0;
   march(ro, rd, t0, t1, jitter, acc, trans);
@@ -396,6 +402,24 @@ void main() {
   gl_FragColor = texture2D(uGas, vUv);
 }`;
 
+/**
+ * How finely the smog is marched: the share of a 1440×900 frame's pixels it may spend, the most steps a ray
+ * may take (adaptive: coarse in clear air, shorter the denser the smoke, by `fine`), and how many of the light's. The
+ * first three are a phone's, which are always marched a quarter at a time (quarters.ts): evened out over their rounds,
+ * their steps may be longer in the smoke, and so reach as far with fewer of them. (It is sized in CSS pixels: a lower
+ * pixel ratio would never lighten it.)
+ */
+const RUNGS = [
+  { share: 0.36, steps: 44, shadows: 1, fine: 7 },
+  { share: 0.44, steps: 48, shadows: 1, fine: 8 },
+  { share: 0.52, steps: 58, shadows: 1, fine: 9 },
+  { share: 0.42, steps: 44, shadows: 1, fine: 14 },
+  { share: 0.52, steps: 64, shadows: 2, fine: 14 },
+  { share: 0.62, steps: 84, shadows: 2, fine: 14 },
+] as const;
+/** The rung each tier stands on, and where it goes when it can't keep up (experience.degrade 0, 1, 2). */
+const RUNG: Record<QualityTier, readonly [number, number, number]> = { high: [5, 4, 3], medium: [4, 3, 3], phone: [2, 1, 0], low: [1, 0, 0] };
+
 const roll: RollState = { s: 0, v: 0, angle: 0, x: 0, z: 0, lift: 0, tilt: 0, yaw: 0, seen: 0 };
 
 export function GasVolume() {
@@ -410,8 +434,7 @@ export function GasVolume() {
   const fields = useDisposable(() => ({ noise: noise3D(quality === 'low' ? 32 : 64), letters: letterField(WORDS, portrait) }), [quality, portrait]);
 
   const res = useDisposable(() => {
-    // The most steps a ray may take (adaptive: fine in smoke, coarse in clear air).
-    const steps = quality === 'high' ? 84 : quality === 'medium' ? 64 : 44;
+    const { steps, shadows, fine } = RUNGS[RUNG[quality][0]];
     const mat = new ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
@@ -453,7 +476,7 @@ export function GasVolume() {
         uLampCol: { value: new Color() },
         uLamp2: { value: new Vector3(LAMP2.x, LAMP2.y, LAMP2.z) },
         uLamp2Col: { value: new Color() },
-        uShadows: { value: quality === 'low' ? 1 : 2 },
+        uShadows: { value: shadows },
         uSky: { value: new Color() },
         uFogCol: { value: new Color() },
         // Deep, a little desaturated: violet smog, not neon.
@@ -463,6 +486,10 @@ export function GasVolume() {
         uMistD: { value: 0.08 },
         uStepsA: { value: steps },
         uDebug: { value: 0 },
+        // Which dot of the whole a ray is for (every one, unless it is one of four), and how far on it begins.
+        uDots: { value: new Vector3(1, 0, 0) },
+        uRound: { value: 0 },
+        uFine: { value: fine },
       },
     });
     // A unit box, placed around the camera each frame.
@@ -483,6 +510,8 @@ export function GasVolume() {
     return { mat, box, target, compMat, quad: new PlaneGeometry(2, 2) };
   }, [fields, quality, portrait]);
 
+  const quarters = useDisposable(() => new Quarters(), []);
+
   // The gas lives in a scene of its own: rendered apart, then laid over the world.
   const volume = useMemo(() => {
     const scene = new Scene();
@@ -492,7 +521,10 @@ export function GasVolume() {
     return { scene, mesh };
   }, [res]);
 
-  useEffect(() => {
+  const thrifty = QUALITY[quality].lens === 'single';
+  /** Whether it is set up to be marched a quarter at a time (null: not set up). */
+  const by4 = useRef<boolean | null>(null);
+  const fit = useCallback(() => {
     // The march runs at a fraction of the screen, set by a budget of pixels — what the tier spends on
     // a 1440×900 frame — rather than a fixed share of its width: at the same share a phone's narrow
     // frame left the words only a few pixels tall (the stacked second line a smudge), while drawing a
@@ -500,36 +532,55 @@ export function GasVolume() {
     // to 1920×1080 are drawn as they always were; a 2560×1440 one drew 1.4 million marched pixels, 19 ms
     // a frame on a fast laptop GPU. Never above the screen's own.) A device that can't keep up
     // (experience.degrade) is marched as the tiers below it are: coarser, fewer steps — uniforms and the
-    // target's size only, nothing rebuilt. The lowest tier (phones) has two rungs of its own below it,
-    // coarser only — the march is sized in CSS pixels, so a lower pixel ratio would never lighten it;
-    // and never fewer steps than the tier's own, which would march past the words' thin sheet.
-    const tier = quality === 'high' ? 2 : quality === 'medium' ? 1 : 0;
-    const level = tier === 0 ? -degrade : Math.max(0, tier - degrade);
-    const share = [0.3, 0.36, 0.42, 0.52, 0.62][level + 2];
+    // target's size only, nothing rebuilt.
+    const { share, steps, shadows, fine } = RUNGS[RUNG[quality][degrade]];
     const budget = 1440 * 900 * share * share;
     const px = Math.max(1, size.width * size.height);
     const scale = Math.min(1, Math.max(share, Math.sqrt(budget / px)), Math.sqrt((2 * budget) / px));
-    res.target.setSize(Math.max(2, Math.round(size.width * scale)), Math.max(2, Math.round(size.height * scale)));
-    res.mat.uniforms.uStepsA.value = [44, 44, 44, 64, 84][level + 2];
-    res.mat.uniforms.uShadows.value = level <= 0 ? 1 : 2;
-  }, [res, size.width, size.height, quality, degrade]);
+    const w = Math.max(2, Math.round(size.width * scale));
+    const h = Math.max(2, Math.round(size.height * scale));
+    by4.current = thrifty || backstage.quarters;
+    if (by4.current) quarters.resize(w, h);
+    else res.target.setSize(w, h);
+    res.mat.uniforms.uStepsA.value = steps;
+    res.mat.uniforms.uShadows.value = shadows;
+    res.mat.uniforms.uFine.value = fine;
+  }, [res, quarters, thrifty, size.width, size.height, quality, degrade]);
+  useEffect(fit, [fit]);
 
-  // Warm: one march into the gas's own target as soon as it is built (behind the loader), so its
-  // program is linked — for that target — and its fields uploaded before the film's first frame.
-  // (It lives in a scene of its own, which the world's shader warm-up never sees.)
+  // Warm: one march into the gas's own target behind the loader, so its program is linked — for that
+  // target — and its fields uploaded before the film's first frame. (It lives in a scene of its own,
+  // which the world's shader warm-up never sees.)
   const camera = useThree((s) => s.camera);
-  useEffect(() => {
-    const prev = gl.getRenderTarget();
-    gl.setRenderTarget(res.target);
-    gl.render(volume.scene, camera);
-    gl.setRenderTarget(prev);
-  }, [gl, res, volume, camera]);
+  useEffect(
+    () =>
+      onStage({
+        roots: () => [volume.scene, quarters.scene],
+        draw: () => {
+          const prev = gl.getRenderTarget();
+          const { uDots, uRound } = res.mat.uniforms;
+          quarters.draw(gl, volume.scene, camera, 0, uDots, uRound);
+          if (!by4.current) {
+            uDots.value.set(1, 0, 0);
+            uRound.value = 0;
+            gl.setRenderTarget(res.target);
+            gl.render(volume.scene, camera);
+          }
+          gl.setRenderTarget(prev);
+        },
+      }),
+    [gl, res, quarters, volume, camera],
+  );
 
+  useEffect(() => () => void (backstage.smog = false), []);
   useFrame(({ camera, clock }) => {
     const t = introFrame.t;
     const on = introFrame.active && t < T.release - 0.5 ? t >= T.prologue - 1 : introFrame.active && smogOn(t);
     if (composite.current) composite.current.visible = on;
-    if (!on) return;
+    backstage.smog = on;
+    if (!on) quarters.fresh = true;
+    if (!on || !onView()) return;
+    if (by4.current !== (thrifty || backstage.quarters)) fit();
     const u = res.mat.uniforms;
     rollAt(t, roll);
     u.uTime.value = clock.elapsedTime * (reduced ? 0.2 : 1);
@@ -571,10 +622,13 @@ export function GasVolume() {
     }
     const prev = gl.getRenderTarget();
     const clear = gl.getClearAlpha();
-    gl.setRenderTarget(res.target);
     gl.setClearAlpha(0);
-    gl.clear(true, false, false);
-    gl.render(volume.scene, camera as PerspectiveCamera);
+    if (by4.current) res.compMat.uniforms.uGas.value = quarters.draw(gl, volume.scene, camera, t, u.uDots as { value: Vector3 }, u.uRound as { value: number });
+    else {
+      gl.setRenderTarget(res.target);
+      gl.clear(true, false, false);
+      gl.render(volume.scene, camera as PerspectiveCamera);
+    }
     gl.setRenderTarget(prev);
     gl.setClearAlpha(clear);
   });

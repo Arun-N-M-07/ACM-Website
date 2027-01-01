@@ -4,8 +4,8 @@
  * The opening is the first stretch of the journey's scroll track
  * (config/timeline.ts): the visitor's scroll is the only clock. Every beat
  * below is a position on that stretch, in "beats" — one beat normally takes
- * INTRO_VH_PER_BEAT viewport-heights of scrolling, about one notch of a mouse
- * wheel — so the whole film is a pure function of scroll progress: stop
+ * INTRO_VH_PER_BEAT viewport-heights of scrolling (a wheel's notch is worth
+ * about three) — so the whole film is a pure function of scroll progress: stop
  * scrolling and it stops, scroll back and it plays backwards, at the
  * visitor's own speed.
  *
@@ -33,23 +33,24 @@
  * ground is far away.
  */
 
-/** Viewport-heights of scrolling per beat (≈ one wheel notch). */
+/** Viewport-heights of scrolling per beat. (What a wheel's notch is worth: systems/scroll/filmGlide.) */
 export const INTRO_VH_PER_BEAT = 10;
 /**
- * The fastest the opening's camera follows the scroll (beats per second):
- * a hard fling still reads as a move, not a cut. Ordinary scrolling never
- * reaches it.
+ * The fastest the opening's camera follows the page (beats per second), where the page isn't already moved at the film's own
+ * pace (introPaceAt): by the browser's keys, a scrollbar, a fling that comes in from the hall. It never cuts; and it goes
+ * faster by INTRO_CATCH_UP for every beat it is more than INTRO_REACH behind, so that it is never seconds behind.
  */
-export const INTRO_MAX_BEATS_PER_SECOND = 10;
+export const INTRO_MAX_BEATS_PER_SECOND = 16;
+export const INTRO_REACH = 6;
+export const INTRO_CATCH_UP = 2;
 
 /** Where the score starts when the visitor enters with sound (s into the recording). */
 export const SCORE_IN = 70.0;
 
 export const T = {
   /**
-   * Before the film: the mist the journey comes round through (JourneyLoop). Scrolling back from
-   * the film's first frame thickens it; at the very start of the track the journey continues from
-   * its end, inside the same mist. (Entering, the film starts at `prologue`, clear.)
+   * Before the film: a margin of its mist, which nobody scrolls into. (The page has something of itself above
+   * the film's first frame, so a pull there is no pull at the top of a page.)
    */
   mist: -55,
   // 01 Arrival — the prologue lives on the beats before 0, so every beat of the story keeps its place.
@@ -140,15 +141,40 @@ export const T = {
   end: 201,
 } as const;
 
-/** The track's first beat (the mist before the film — the film itself begins at T.prologue) and its last. */
+/** Values at beats, eased from each to the next. */
+export const keyed = (keys: readonly (readonly [beat: number, value: number])[]) => (beat: number) => {
+  let i = 0;
+  while (i < keys.length - 1 && keys[i + 1][0] <= beat) i++;
+  const [a, x] = keys[i];
+  if (i === keys.length - 1) return x;
+  const [b, y] = keys[i + 1];
+  return x + (y - x) * ease(beat, a, b);
+};
+
+/**
+ * The film's pace: how fast it goes at the most, moved by hand (beats a second: systems/scroll/filmGlide). It is set by the
+ * eye. In a beat of the story the picture moves by one to three hundredths of the screen; where the camera turns — aside to
+ * the stone, out of the cloud, down into the drop, tipping up at the foot of the shaft — by thirty to fifty. So it is
+ * quickest where little moves (the building, held) and slowest in those turns, and seems the same all the way.
+ */
+export const introPaceAt = keyed([
+  [T.prologue - 2, 6], [T.prologue, 12], [-10, 12], [T.mixed, 14], [T.story1, 12.5],
+  [30, 12.5], [T.acmTurn, 9.5], [T.acm, 9.5], [39, 12],
+  [T.clearing, 12.5], [T.reveal, 15.5], [114, 15.5],
+  [T.rise + 2, 12], [131, 9], [134, 7.5], [T.apex - 1, 7.5], [T.acmCegIn, 12], [T.acmCegHold, 13],
+  [153, 7], [157, 6.5], [161, 8.5], [T.cloudBase, 6.5], [167, 8.2], [T.plaza, 8.2], [T.shaft, 6.5], [181, 6.5],
+  [184, 11.5], [T.door, 11], [192, 9], [T.doorway, 9.5], [T.end, 13],
+  // (On into the hall, for what set off before the door.)
+  [T.end + 5, 16],
+]);
+
+/** The track's first beat (the margin before the film — the film itself begins at T.prologue) and its last. */
 export const INTRO_START = T.mist;
 export const INTRO_END = T.end;
-export const INTRO_SPAN = INTRO_END - INTRO_START;
-
 /** Preserve the previous early-only 18% reduction within the opening's authored cadence. */
 const EARLY_SCROLL_SCALE = 0.82;
-/** ~20% less scroll from the film's first frame through shaft entry, not a playback-rate change. */
-const OPENING_SCROLL_SCALE = 0.8;
+/** About a third less scroll from the film's first frame through shaft entry than it was authored at, not a playback-rate change. */
+const OPENING_SCROLL_SCALE = 0.68;
 const INTRO_SCROLL = [
   [INTRO_START, T.prologue, 1],
   [T.prologue, T.clearing, 0.94 * EARLY_SCROLL_SCALE * OPENING_SCROLL_SCALE],

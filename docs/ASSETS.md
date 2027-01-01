@@ -16,6 +16,16 @@ Every photo slot mirrors a path on the current site's `assets/img/` folder. **Co
 
 Until a file exists, rooms show a typographic poster and the archive shows a captioned slot.
 
+### How they are sent
+
+Nobody is sent an original (some are 6000 pixels wide, 2 MB each). `scripts/photos.mjs` cuts every photograph beforehand into the sizes it is shown at — AVIF, with WebP for browsers that don't know it — in `public/photos/`, and writes the tables the pages read (`src/content/generated/photos.json`, `photos-tiny.json`). It runs by itself before `npm run dev` and `npm run build` and cuts only what has changed; `npm run photos` runs it alone. **Commit what it makes**: that way nothing is encoded while a visitor waits, on any host.
+
+- **To add or replace a photograph:** put the file in its folder under `public/media/` (keep the name to replace one), then run `npm run photos`. Any size will do.
+- Its file names carry a mark of the photograph, so browsers keep them for good and a replaced photograph is always fetched anew.
+- The crew's wall is cut close about each face (the faces found by `crew-portraits.mjs`), as it is shown.
+- `<PagePhoto>` (`components/editorial`) puts one on a page: it picks the size for the screen, holds its place, and asks for it only as it nears the screen.
+- `node scripts/qa/photos.mjs <url> <page,page…>` checks all of that in a browser.
+
 ## 1a. Crew portraits (the member cards)
 
 The member cards in THE CREW carry the chapter's own portraits, made from its photographs by `scripts/crew-portraits.mjs`:
@@ -32,12 +42,20 @@ node scripts/crew-portraits.mjs "acm photos"
 
 The source folder (`acm photos/`) holds full-size photographs (~1.5 MB each); keep it out of the repository — only the generated prints and table are needed.
 
+## 1b. Explore's pictures of the chapters
+
+`public/chapters/<chapter>.webp`: eight frames of the journey itself, 47 KB in all, fetched when Explore is first opened. If a chapter comes to look different, take them again with the site running: `npm run chapters -- http://localhost:3000` (`scripts/chapters.mjs` says which moment each is).
+
+## 1c. Former credits portrait
+
+`public/media/sign/portrait.webp` is retained as an unused source asset. The credits/tile transition has been removed at the user's request; the new continuous curtain neither references nor fetches this photograph.
+
 ## 2. The soundtrack
 
-The site plays **one track** in music mode — *The Batman* by Michael Giacchino (`src/config/music.ts`) — and nothing else. Entering with sound starts it about 1:10 into the recording (`SCORE_IN` in `src/intro/timeline.ts`), from inside the Enter click (the user gesture browsers require), and it plays on under the whole journey. The audio file is **not** in this repository and must not be committed.
+The journey's score is **one track** — *The Batman* by Michael Giacchino (`src/config/music.ts`). (Every other sound of the site is made in code, and is its own: [SOUND.md](SOUND.md).) Entering with sound starts it about 1:10 into the recording (`SCORE_IN` in `src/intro/timeline.ts`), from inside the Enter click (the user gesture browsers require), and it plays on under the whole journey. It is fetched as it plays, and until then only looked up — in Safari, which is every browser on an iPhone, not even that: asked what the file is, it takes all ten megabytes, ahead of the world itself (`music.preload`). The audio file is **not** in this repository and must not be committed.
 
 1. Put your copy at `public/audio/the-batman.mp3` (`public/audio/` is git-ignored).
-2. Restart `npm run dev` (or rebuild) so `scripts/scan-media.mjs` records it. Until then the opening plays in silence and the music controls stay hidden.
+2. Restart `npm run dev` (or rebuild) so `scripts/scan-media.mjs` records it. Until then the journey has its other sounds and no music.
 
 Because the file is git-ignored, a fresh clone or a deployment built from the repository has **no soundtrack** until the file is supplied there too.
 

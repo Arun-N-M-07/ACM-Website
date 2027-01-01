@@ -11,21 +11,15 @@
  */
 import { INTRO_PROGRESS_END, SCROLL_LENGTH_VH, SEGMENTS } from '@/config/timeline';
 import { experience } from '@/store/experience';
-import { progress } from '@/systems/scroll/progress';
 import { jumpToProgress } from '@/systems/scroll/ScrollTimeline';
 import { intro, introFrame } from './state';
-import { introBeatAt, introScrollAt, introChapterAt, T } from './timeline';
+import { introBeatAt, introScrollAt, introChapterAt } from './timeline';
 import { STORY_LINES } from './story/fragments';
 
 /** The beat at scroll progress p (the film runs from INTRO_START — the prologue's beats are negative — to INTRO_END). */
 export const introTimeAt = (p: number) => introBeatAt(Math.max(0, p) * SCROLL_LENGTH_VH);
 /** The scroll progress at beat t. */
 export const progressAtIntroTime = (t: number) => introScrollAt(t) / SCROLL_LENGTH_VH;
-
-/** Idle time (s) before the quiet scroll cue shows: at the very start, and later on. */
-const HINT_AT_START = 2.4;
-const HINT_LATER = 9;
-let shownAt = 0;
 
 /** Called once per frame by the camera rig with the damped progress, before the shot is evaluated. */
 export function syncIntro(p: number) {
@@ -36,22 +30,12 @@ export function syncIntro(p: number) {
   const s = intro();
   const st = experience();
   const onScreen = f.active && st.phase === 'cinematic';
-  if (onScreen !== s.active) {
-    s.set({ active: onScreen });
-    if (onScreen) shownAt = performance.now();
-  }
-  if (!onScreen) {
-    if (s.hint) s.set({ hint: false });
-    return;
-  }
+  if (onScreen !== s.active) s.set({ active: onScreen });
+  if (!onScreen) return;
   const ch = introChapterAt(f.t);
   if (ch !== s.chapter) s.set({ chapter: ch });
   const line = STORY_LINES.findIndex((l) => f.t >= l.readable[0] && f.t <= l.readable[1]);
   if (line !== s.line) s.set({ line });
-  const idle = (performance.now() - Math.max(progress.lastInputAt, shownAt)) / 1000;
-  const settled = st.reducedMotion || Math.abs(progress.target - progress.value) < 1e-4;
-  const hint = idle > (f.t < T.prologue + 1.5 ? HINT_AT_START : HINT_LATER) && settled;
-  if (hint !== s.hint) s.set({ hint });
 }
 
 /** Skip the opening: cut (behind the fade) to the start of the Events. */

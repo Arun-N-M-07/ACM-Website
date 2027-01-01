@@ -26,11 +26,13 @@ interface ExperienceState {
   webgl: WebGLStatus;
   /** The device tier, chosen once at start-up: everything built for the world is built at it. */
   quality: QualityTier;
+  /** How long a phone's GPU took over the work it was tried with (ms: systems/performance/quality); none: not a phone, or it couldn't be asked. */
+  pace: number | null;
   /**
-   * Runtime relief for a device that can't keep up even at its lowest pixel ratio (0 none … 2
-   * most). It only turns knobs that cost nothing to turn — how finely the smog is marched, bloom,
-   * the glass's transmission resolution — never anything that rebuilds or recompiles
-   * (see ExperienceCanvas).
+   * Runtime relief for a device that can't keep up (0 none … 2 most): a computer's once it is at its
+   * lowest pixel ratio, a phone's before it gives up any of its sharpness. It only turns knobs that cost
+   * nothing to turn — how finely the smog is marched, bloom, the glass's transmission resolution, a
+   * phone's smoothed edges — never anything that rebuilds or recompiles (see ExperienceCanvas).
    */
   degrade: 0 | 1 | 2;
   isTouch: boolean;
@@ -43,6 +45,8 @@ interface ExperienceState {
   loadLabel: string;
   /** The campus model (OSM data) has been built. */
   campusReady: boolean;
+  /** Ready, and out of sight (behind the front door's film: components/offer/World): the world doesn't run at all. */
+  asleep: boolean;
 
   segment: SegmentId;
   chapter: ChapterId;
@@ -61,6 +65,7 @@ export const useExperience = create<ExperienceState>((set, get) => ({
   phase: 'loading',
   webgl: 'unknown',
   quality: 'medium',
+  pace: null,
   degrade: 0,
   isTouch: false,
   guided: false,
@@ -70,6 +75,7 @@ export const useExperience = create<ExperienceState>((set, get) => ({
   loadProgress: 0,
   loadLabel: 'Initialising',
   campusReady: false,
+  asleep: false,
 
   segment: 'arrival',
   chapter: 'arrival',

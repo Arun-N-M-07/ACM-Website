@@ -6,12 +6,17 @@
   "scripts": {
     "media:scan": "node scripts/scan-media.mjs",
     "campus:build": "node scripts/build-campus.mjs",
-    "predev": "node scripts/scan-media.mjs",
+    "photos": "node scripts/photos.mjs",
+    "chapters": "node scripts/chapters.mjs",
+    "reports": "node scripts/reports.mjs",
+    "predev": "node scripts/scan-media.mjs && node scripts/photos.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/scan-media.mjs",
+    "prebuild": "node scripts/scan-media.mjs && node scripts/photos.mjs && node scripts/reports.mjs --quiet",
     "build": "next build",
+    "build:files": "npm run prebuild && BUILD_AS_FILES=1 next build && cp scripts/htaccess out/.htaccess",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "qa": "node scripts/qa/all.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.0",

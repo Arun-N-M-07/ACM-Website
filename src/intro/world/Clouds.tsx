@@ -140,8 +140,8 @@ const NAME_MASSES = nameMasses();
 
 export function Clouds() {
   const quality = useExperience((s) => s.quality);
-  const near = quality === 'high' ? 150 : quality === 'medium' ? 100 : 60;
-  const far = quality === 'high' ? 70 : quality === 'medium' ? 50 : 30;
+  const near = quality === 'high' ? 150 : quality === 'low' ? 60 : 100;
+  const far = quality === 'high' ? 70 : quality === 'low' ? 30 : 50;
   const mesh = useRef<InstancedMesh>(null);
   const masses = useMemo(() => makeMasses(near, far), [near, far]);
   // (As many instances as the sea had before the name's masses joined it, and room for those. The sea
